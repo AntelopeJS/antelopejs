@@ -146,7 +146,7 @@ describe("test-module", () => {
       expect(result).to.equal(0);
       expect(setupEnvStub.calledOnce).to.equal(true);
       expect(executeStub.calledOnce).to.equal(true);
-      expect(executeStub.firstCall.args[4]).to.deep.equal({
+      expect(executeStub.firstCall.args[4]).to.deep.include({
         files,
         timeout: 5000,
       });

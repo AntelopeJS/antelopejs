@@ -10,6 +10,7 @@ import path from "node:path";
 import { setupAntelopeProjectLogging } from "../../logging";
 import type { IFileSystem } from "../../types";
 import {
+  isFunction,
   isObject,
   isPlainObject,
   isString,
@@ -44,6 +45,7 @@ const DEFAULT_TEST_FOLDER = "test";
 const TEST_FILE_PATTERN = /\.(test|spec)\.(js|ts)$/;
 const STUB_INTERFACE_PATH = path.resolve(__dirname, "stub-interface");
 const TEST_MODULE_ID = "__antelope_test__";
+const MOCHA_INSTALL_COMMAND = "npm install --save-dev mocha";
 
 interface LoadedTestConfig {
   config: LoadedConfig;
@@ -237,12 +239,14 @@ export function runInTestModuleContext<T>(
   return testModule ? testModule.runInContext(callback) : callback();
 }
 
-/** The files one test run is limited to, and the timeout of its tests and hooks. */
+/** The Mocha class one test run uses, the files it is limited to, and the timeout of its tests and hooks. */
 interface TestRun {
   /** Test files to run instead of the discovered ones; none runs them all. */
   files: string[];
   /** Milliseconds each test and hook may take; mocha's default when absent. */
   timeout?: number;
+  /** The Mocha class that {@link loadMocha} found for the module. */
+  Mocha: MochaClass;
 }
 
 async function executeTests(
@@ -262,8 +266,7 @@ async function executeTests(
     return EXIT_CODE_ERROR;
   }
 
-  const Mocha = (await import("mocha")).default;
-  const mocha = new Mocha({ timeout: run.timeout });
+  const mocha = new run.Mocha({ timeout: run.timeout });
   for (const file of testFiles) {
     mocha.addFile(file);
   }
@@ -276,6 +279,52 @@ async function executeTests(
         mocha.run((count) => resolve(count));
       }),
   );
+}
+
+interface MochaRunner {
+  addFile(file: string): void;
+  run(onDone: (failures: number) => void): void;
+}
+
+type MochaClass = new (options: { timeout?: number }) => MochaRunner;
+
+function isMochaClass(value: unknown): value is MochaClass {
+  if (!isFunction(value)) {
+    return false;
+  }
+  const prototype: unknown = value.prototype;
+  return (
+    isObject(prototype) &&
+    isFunction(prototype.addFile) &&
+    isFunction(prototype.run)
+  );
+}
+
+function loadMocha(moduleRoot: string): MochaClass {
+  let entry: string;
+  try {
+    entry = require.resolve("mocha", { paths: [moduleRoot, __dirname] });
+  } catch (error) {
+    throw new CliError(
+      {
+        title: `mocha is not installed for the module in ${moduleRoot}`,
+        reason:
+          "ajs module test runs the module's tests with mocha, and @antelopejs/core does not install it.",
+        fixes: [`Add it to the module: ${MOCHA_INSTALL_COMMAND}`],
+      },
+      { cause: error },
+    );
+  }
+  const loaded: unknown = require(entry);
+  if (!isMochaClass(loaded)) {
+    throw new CliError({
+      title: `${entry} does not export the Mocha class`,
+      reason:
+        "ajs module test creates a Mocha instance and calls its addFile and run methods.",
+      fixes: [`Reinstall it in the module: ${MOCHA_INSTALL_COMMAND}`],
+    });
+  }
+  return loaded;
 }
 
 async function discoverTestFiles(
@@ -391,6 +440,7 @@ function clearStubModulePath(manager: ModuleManager | null): void {
 export const testSteps = {
   collectInterfaceTestFiles,
   executeTests,
+  loadMocha,
   loadTestConfig,
   setupTestEnvironment,
 };
@@ -415,6 +465,7 @@ export async function TestModule(
   if (!loadedConfig) {
     return EXIT_CODE_ERROR;
   }
+  const Mocha = testSteps.loadMocha(moduleRoot);
 
   let manager: ModuleManager | null = null;
   let managerActive = false;
@@ -442,7 +493,7 @@ export async function TestModule(
       loadedConfig.test,
       manager,
       fs,
-      { files, timeout },
+      { files, timeout, Mocha },
     );
     if (failures === EXIT_CODE_ERROR) {
       await manager.destroyAll();

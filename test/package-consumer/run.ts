@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { type SpawnSyncReturns, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -104,6 +104,73 @@ function inspectManifest(tarball: string): void {
   if (/github:AntelopeJS\/interface-core|patches\//.test(content)) {
     throw new Error(
       "Packed core contains a workspace-only dependency override.",
+    );
+  }
+  const manifest: unknown = JSON.parse(content);
+  const dependencies = isObject(manifest) ? manifest.dependencies : undefined;
+  if (isObject(dependencies) && "mocha" in dependencies) {
+    throw new Error(
+      "Packed core installs mocha, whose minimatch ^10 carries GHSA-g3hv-75wg-m249; the module that runs ajs module test installs it.",
+    );
+  }
+}
+
+function runModuleTest(moduleFolder: string): SpawnSyncReturns<string> {
+  const cli = path.join(
+    consumerFolder,
+    "node_modules",
+    "@antelopejs",
+    "core",
+    "dist",
+    "core",
+    "cli",
+    "index.js",
+  );
+  return spawnSync(process.execPath, [cli, "module", "test", moduleFolder], {
+    cwd: consumerFolder,
+    encoding: "utf8",
+  });
+}
+
+function verifyModuleTestMocha(): void {
+  const moduleFolder = path.join(temp, "mocha-module");
+  fs.mkdirSync(path.join(moduleFolder, "test"), { recursive: true });
+  fs.writeFileSync(
+    path.join(moduleFolder, "package.json"),
+    JSON.stringify({
+      name: "mocha-module",
+      version: "1.0.0",
+      private: true,
+      antelopeJs: { test: "antelope.test.js" },
+      devDependencies: { mocha: "12.0.3" },
+    }),
+  );
+  fs.writeFileSync(
+    path.join(moduleFolder, "antelope.test.js"),
+    'module.exports = { name: "mocha-module", modules: {}, test: { folder: "test" } };\n',
+  );
+  fs.writeFileSync(
+    path.join(moduleFolder, "test", "pass.test.js"),
+    'describe("mocha-module", () => { it("passes", () => {}); });\n',
+  );
+
+  const missing = runModuleTest(moduleFolder);
+  if (
+    missing.status === 0 ||
+    !`${missing.stdout}${missing.stderr}`.includes(
+      "npm install --save-dev mocha",
+    )
+  ) {
+    throw new Error(
+      `ajs module test without mocha exited with ${missing.status} and did not say to install it:\n${missing.stdout}${missing.stderr}`,
+    );
+  }
+
+  run(pnpm, ["install", "--ignore-workspace"], moduleFolder);
+  const installed = runModuleTest(moduleFolder);
+  if (installed.status !== 0 || !installed.stdout.includes("1 passing")) {
+    throw new Error(
+      `ajs module test with the module's mocha exited with ${installed.status}:\n${installed.stdout}${installed.stderr}`,
     );
   }
 }
@@ -238,13 +305,14 @@ try {
   verifyConsumer("verify.cjs");
   verifyConsumer("verify-cli.cjs");
   verifyConsumer("verify-cli-api.cjs");
+  verifyModuleTestMocha();
   verifyEs2020Types();
   verifyCliTypes();
   for (const version of pinnedInterfaceCores) {
     verifyPinnedConsumer(tarball, version);
   }
   process.stdout.write(
-    "Package consumer routing, CLI startup, CLI API, ES2020 types, CLI types and pinned interface-core verified.\n",
+    "Package consumer routing, CLI startup, CLI API, module test mocha, ES2020 types, CLI types and pinned interface-core verified.\n",
   );
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });

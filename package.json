@@ -77,7 +77,6 @@
     "@types/proper-lockfile": "^4.1.4",
     "commander": "^13.1.0",
     "jiti": "^2.6.1",
-    "mocha": "^12.0.3",
     "picocolors": "^1.1.1",
     "picomatch": "^4.0.7",
     "proper-lockfile": "^4.1.2",
@@ -109,6 +108,7 @@
     "fast-check": "4.11.0",
     "knip": "^6.34.0",
     "lefthook": "^2.2.2",
+    "mocha": "^12.0.3",
     "oxfmt": "^0.80.0",
     "oxlint": "1.95.0",
     "oxlint-tsgolint": "^7.0.2001",
@@ -117,6 +117,14 @@
     "rimraf": "^6.1.3",
     "sinon": "^17.0.2",
     "ts-node": "^10.9.2"
+  },
+  "peerDependencies": {
+    "mocha": "^11.0.0 || ^12.0.0"
+  },
+  "peerDependenciesMeta": {
+    "mocha": {
+      "optional": true
+    }
   },
   "c8": {
     "exclude": [
