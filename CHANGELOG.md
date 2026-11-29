@@ -1,5 +1,45 @@
 # Changelog
 
+## v1.25.0
+
+[compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.24.12...v1.25.0)
+
+### 🚀 Enhancements
+
+- **runtime:** Print "Started modules" once every module has started ([#609](https://github.com/AntelopeJS/antelopejs/pull/609))
+
+### 🩹 Fixes
+
+- **deps:** Override minimatch below 11.0.1 to ^11.0.1 ([#622](https://github.com/AntelopeJS/antelopejs/pull/622))
+- **runtime:** Keep the display silent until every embedded launch ends ([#623](https://github.com/AntelopeJS/antelopejs/pull/623))
+- **deps:** Resolve mocha from the module instead of installing it with core ([#624](https://github.com/AntelopeJS/antelopejs/pull/624))
+
+### 📦 Build
+
+- **deps:** Bump @antelopejs/tooling-configs to 0.10.15 ([#619](https://github.com/AntelopeJS/antelopejs/pull/619))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.16 ([#625](https://github.com/AntelopeJS/antelopejs/pull/625))
+
+### ✅ Tests
+
+- **formal:** Model the project .env loads of overlapping launches ([#621](https://github.com/AntelopeJS/antelopejs/pull/621))
+
+### 🤖 CI
+
+- **stale:** Choose the runner from the repository visibility ([#620](https://github.com/AntelopeJS/antelopejs/pull/620))
+- Use 2vcpu blacksmith runner in stale workflow ([#626](https://github.com/AntelopeJS/antelopejs/pull/626))
+
+#### ⚠️ Breaking Changes
+
+- **deps:** Resolve mocha from the module instead of installing it with core ([#624](https://github.com/AntelopeJS/antelopejs/pull/624))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+- dada-sudo
+
 ## v1.24.12
 
 [compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.24.11...v1.24.12)
