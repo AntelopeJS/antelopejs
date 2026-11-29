@@ -81,7 +81,7 @@ ajs module init <path>       # scaffold a module from a template (same flags as 
 ajs module test [path]       # run the module's tests (-f, --file <path>, repeatable; --timeout <ms> for every test and hook, default 2000)
 ```
 
-`ajs module test` reads the module's `antelopeJs.test` entry (e.g. `src/antelope.test.ts`) as a test *config* (`folder`, `setup`, `cleanup`) and runs the test files found there. `init` and `test` are the only `ajs module` subcommands.
+`ajs module test` reads the module's `antelopeJs.test` entry (e.g. `src/antelope.test.ts`) as a test *config* (`folder`, `setup`, `cleanup`) and runs the test files found there with the `mocha` the module installs (`npm install --save-dev mocha`; `@antelopejs/core` does not install it, and without it the command stops before starting any module). `init` and `test` are the only `ajs module` subcommands.
 
 A module's `package.json` carries an `antelopeJs` block (it can also live in a dedicated `antelope.module.json`). The interface-relevant fields are `implements` (the interface packages this module *provides*, e.g. `["@antelopejs/interface-database"]`) and `test` (the test entry); the others are `defaultConfig`, `configVars` (config variables the module publishes), `configVarsFile` (the file exporting the pure `configVars(config)` that computes them, for tools reading the project without running it), `baseUrl`, `paths`, `moduleAliases`, and `skills` (the agent skills it ships, see **antelopejs**). Interfaces a module *consumes* are ordinary `dependencies` (or `optionalDependencies`), not a manifest field; see **ajs-consume-interface**.
 
