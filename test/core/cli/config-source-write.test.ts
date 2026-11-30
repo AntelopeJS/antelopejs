@@ -30,7 +30,8 @@ export default defineConfig({
 `;
 
 function packageModule(config: AntelopeConfig, id: string) {
-  const entry = config.modules?.[id];
+  const modules = config.modules;
+  const entry = modules && Object.hasOwn(modules, id) ? modules[id] : undefined;
   if (isString(entry) || entry?.source?.type !== "package") {
     throw new Error(`${id} is not a package module`);
   }

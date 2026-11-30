@@ -12,6 +12,12 @@ type ModuleConnections = Record<string, InterfaceConnection[]>;
 
 const ownersByModule = new Map<string, Map<symbol, ModuleConnections>>();
 
+function currentConnections(moduleId: string): ModuleConnections | undefined {
+  return Object.hasOwn(internal.interfaceConnections, moduleId)
+    ? internal.interfaceConnections[moduleId]
+    : undefined;
+}
+
 function createEntry(
   interfaceName: string,
   { module, id }: InterfaceConnectionRef,
@@ -67,7 +73,7 @@ export class InterfaceRegistry {
   private getCurrentOwners(moduleId: string): Map<symbol, ModuleConnections> {
     const owners =
       ownersByModule.get(moduleId) ?? new Map<symbol, ModuleConnections>();
-    const current = internal.interfaceConnections[moduleId];
+    const current = currentConnections(moduleId);
     if (current && [...owners.values()].includes(current)) {
       return owners;
     }
@@ -81,7 +87,7 @@ export class InterfaceRegistry {
     if (!owners) {
       return;
     }
-    const current = internal.interfaceConnections[moduleId];
+    const current = currentConnections(moduleId);
     if (!current || ![...owners.values()].includes(current)) {
       ownersByModule.delete(moduleId);
       return;

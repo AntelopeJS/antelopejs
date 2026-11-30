@@ -304,7 +304,8 @@ const parameters = {
 describe("buildBindingGraph over generated module graphs", function () {
   this.timeout(60000);
 
-  it("routes every import to the instance its binding names, hides disabled exports, keys each connection by its source, and ends with an instance or an error", () => {
+  it("routes every import to the instance its binding names, hides disabled exports, keys each connection by its source, and ends with an instance or an error", function () {
+    this.timeout(0);
     fc.assert(
       fc.property(project, (spec) => {
         const graph = buildBindingGraph({

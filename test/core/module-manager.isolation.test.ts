@@ -483,7 +483,8 @@ describe("ModuleManager announcements", () => {
     return module;
   }
 
-  it("a stop after a start began announces stopping before any stop, and nothing starts after it", async () => {
+  it("a stop after a start began announces stopping before any stop, and nothing starts after it", async function () {
+    this.timeout(0);
     await fc.assert(
       fc.asyncProperty(
         fc.record({

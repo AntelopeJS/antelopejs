@@ -29,7 +29,9 @@ interface TestGlobals {
 const testGlobals: typeof globalThis & TestGlobals = globalThis;
 
 function connectionsOf(moduleId: string): ProviderConnection[] {
-  const connections = testGlobals[RESULTS_KEY]?.[moduleId];
+  const results = testGlobals[RESULTS_KEY];
+  const connections =
+    results && Object.hasOwn(results, moduleId) ? results[moduleId] : undefined;
   assert.ok(connections);
   return connections;
 }

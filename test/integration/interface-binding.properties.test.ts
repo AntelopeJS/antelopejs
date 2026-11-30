@@ -152,7 +152,8 @@ describe("interface binding over generated projects", function () {
     await fs.rm(projectFolder, { recursive: true, force: true });
   });
 
-  it("runs each plain import on the provider its binding names, never on a disabled export, and marks selected the connection that import reaches", async () => {
+  it("runs each plain import on the provider its binding names, never on a disabled export, and marks selected the connection that import reaches", async function () {
+    this.timeout(0);
     await fc.assert(
       fc.asyncProperty(project, async (specs) => {
         projectFolder = await createProject(

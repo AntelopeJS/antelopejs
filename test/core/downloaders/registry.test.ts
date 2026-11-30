@@ -132,7 +132,7 @@ describe("DownloaderRegistry", () => {
     registry.register("git", "remote", async () => []);
 
     const source: ModuleSourceGit = { type: "git", remote: "mod" };
-    void pins;
+    expect(pins).to.deep.equal([true, true, true]);
     expect(registry.getLoaderIdentifier(source)).to.equal("mod");
   });
 
