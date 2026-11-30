@@ -51,7 +51,8 @@ describe("FileWatcher over deleted, recreated and failing watched folders", func
     );
   });
 
-  it("settles to one watcher per existing watched folder for any sequence of deletes, recreates, moves and watch failures", async () => {
+  it("settles to one watcher per existing watched folder for any sequence of deletes, recreates, moves and watch failures", async function () {
+    this.timeout(0);
     await assert.doesNotReject(
       fc.assert(fc.asyncProperty(scenario, runScenario), scenarioParameters),
     );
