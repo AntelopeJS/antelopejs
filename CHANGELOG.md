@@ -1,5 +1,25 @@
 # Changelog
 
+## v1.25.1
+
+[compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.25.0...v1.25.1)
+
+### 🩹 Fixes
+
+- **deps:** Update tooling-configs to 0.10.18 and non-major dev dependencies ([#630](https://github.com/AntelopeJS/antelopejs/pull/630))
+- **module-test:** Load mocha 12 on Node 22 ([#634](https://github.com/AntelopeJS/antelopejs/pull/634))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @types/node to v22.20.7 ([#628](https://github.com/AntelopeJS/antelopejs/pull/628))
+- **deps:** Update dependency knip to v6.49.0 ([#629](https://github.com/AntelopeJS/antelopejs/pull/629))
+- **deps:** Update dependency node to v26 ([#631](https://github.com/AntelopeJS/antelopejs/pull/631))
+- **deps:** Update dependency release-it to v21 ([#632](https://github.com/AntelopeJS/antelopejs/pull/632))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v1.25.0
 
 [compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.24.12...v1.25.0)
