@@ -315,7 +315,8 @@ function loadMocha(moduleRoot: string): MochaClass {
       { cause: error },
     );
   }
-  const loaded: unknown = require(entry);
+  const required: unknown = require(entry);
+  const loaded = isObject(required) ? required.default : required;
   if (!isMochaClass(loaded)) {
     throw new CliError({
       title: `${entry} does not export the Mocha class`,
