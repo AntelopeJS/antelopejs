@@ -344,6 +344,7 @@ export class TaskList {
 export class TerminalDisplay {
   private readonly started: TaskHandle[] = [];
   private silenceHolds = 0;
+  private silentBeforeHolds = false;
 
   constructor(private readonly tasks: () => TaskList = getProcessTasks) {}
 
@@ -355,6 +356,7 @@ export class TerminalDisplay {
   silence(): () => void {
     this.silenceHolds += 1;
     if (this.silenceHolds === 1) {
+      this.silentBeforeHolds = this.tasks().isSilent();
       this.tasks().setSilent(true);
       this.started.length = 0;
     }
@@ -366,7 +368,7 @@ export class TerminalDisplay {
       isHeld = false;
       this.silenceHolds -= 1;
       if (this.silenceHolds === 0) {
-        this.tasks().setSilent(false);
+        this.tasks().setSilent(this.silentBeforeHolds);
       }
     };
   }
