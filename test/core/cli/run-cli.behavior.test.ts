@@ -95,7 +95,9 @@ import { expectInstanceOf } from "./fixtures";
       it("reports an available update after the command and cancels the check", async () => {
         process.argv = ["node", "ajs", "config", "show"];
         const { parseStub, updateCheckStub } = stubCommon();
-        const check = sinon.createStubInstance(versionCheck.UpdateCheck);
+        const check = sinon.createStubInstance(versionCheck.UpdateCheck, {
+          cancel: sinon.stub(),
+        });
         check.latestVersion = "1.0.0";
         updateCheckStub.returns(check);
         const reportStub = sinon.stub(versionCheck, "reportAvailableUpdate");
