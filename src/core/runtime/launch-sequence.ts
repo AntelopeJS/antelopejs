@@ -492,8 +492,8 @@ function constructProjectModules({ manager }: ProjectLaunch): Promise<void> {
   return constructModules(manager);
 }
 
-function startProjectModules({ manager }: ProjectLaunch): Promise<void> {
-  return startModules(manager);
+function startProjectModules(launch: ProjectLaunch): Promise<void> {
+  return startModules(launch.manager, () => startOptionalModules(launch));
 }
 
 /**
@@ -529,7 +529,6 @@ const MODULE_STEPS: readonly LaunchStep<ProjectLaunch>[] = [
   addModules,
   constructProjectModules,
   startProjectModules,
-  startOptionalModules,
 ];
 
 function loadProjectModules(launch: ProjectLaunch): Promise<void> {

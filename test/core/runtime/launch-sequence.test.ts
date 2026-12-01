@@ -241,6 +241,62 @@ exports.start = () => new Promise((resolve) => setImmediate(() => {
       await fs.rm(projectFolder, { recursive: true, force: true });
     }
   });
+
+  it("prints that the modules started only once the optional modules started", async () => {
+    const projectFolder = await fs.mkdtemp(
+      path.join(os.tmpdir(), "ajs-launch-optional-started-"),
+    );
+    const globals: typeof globalThis & LaunchGlobals = globalThis;
+    let optionalStartedWhenPrinted: boolean | undefined;
+    sinon
+      .stub(getProcessTasks().ui, "message")
+      .callsFake((level: string, text: string) => {
+        if (level === "success" && text.startsWith("Started modules")) {
+          optionalStartedWhenPrinted = globals[STARTED_FLAG];
+        }
+      });
+    let started: { shutdownManager: ShutdownManager } | undefined;
+
+    try {
+      const required = await writeLocalModule(
+        path.join(projectFolder, "required"),
+        "required",
+        "exports.construct = () => undefined;",
+      );
+      const optional = await writeLocalModule(
+        path.join(projectFolder, "optional"),
+        "optional",
+        `exports.construct = () => undefined;
+exports.start = () => new Promise((resolve) => setImmediate(() => {
+  globalThis.${STARTED_FLAG} = true;
+  resolve();
+}));
+`,
+      );
+      started = await runLaunchSequence(
+        async () => ({
+          fs: new NodeFileSystem(),
+          dev: true,
+          loadContext: async () => loaderFixture({}),
+          verify: async () => undefined,
+          createEntries: async () => [
+            { manifest: required, config: {} },
+            { manifest: optional, config: { optional: true } },
+          ],
+        }),
+        projectFolder,
+        "test",
+        {},
+        { ...EMBEDDED_RUNTIME_POLICY, terminal: true },
+      );
+
+      expect(optionalStartedWhenPrinted).to.equal(true);
+    } finally {
+      await started?.shutdownManager.shutdown();
+      delete globals[STARTED_FLAG];
+      await fs.rm(projectFolder, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("runtime launch-sequence interrupted by a shutdown", () => {

@@ -148,6 +148,20 @@ describe("TerminalDisplay", () => {
     expect(display.isSilent()).to.equal(false);
   });
 
+  it("restores a list that was silent before the hold", () => {
+    const tasks = new TaskList({
+      streams: { result: new MemoryStream(), feedback: new MemoryStream() },
+      capabilities: CAPABILITIES,
+      isLive: false,
+    });
+    const display = new TerminalDisplay(() => tasks);
+    tasks.setSilent(true);
+
+    display.silence()();
+
+    expect(tasks.isSilent()).to.equal(true);
+  });
+
   it("clears the live spinner line on demand", async () => {
     const { display, feedback } = createDisplay(true);
 

@@ -283,9 +283,20 @@ export async function constructModules(manager: ModuleManager): Promise<void> {
   });
 }
 
-export async function startModules(manager: ModuleManager): Promise<void> {
+/**
+ * Starts every module, then runs `alsoStart`, so "Started modules" prints
+ * once what `alsoStart` starts runs too.
+ */
+export async function startModules(
+  manager: ModuleManager,
+  alsoStart?: () => Promise<void>,
+): Promise<void> {
   Logger.Trace(`Starting modules`);
-  await runTask("Starting modules", () => manager.startAll(), {
+  const start = async () => {
+    await manager.startAll();
+    await alsoStart?.();
+  };
+  await runTask("Starting modules", start, {
     done: "Started modules",
     failed: "Failed to start modules",
   });
