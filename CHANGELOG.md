@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.25.2
+
+[compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.25.1...v1.25.2)
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.19 ([#627](https://github.com/AntelopeJS/antelopejs/pull/627))
+
 ## v1.25.1
 
 [compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.25.0...v1.25.1)
