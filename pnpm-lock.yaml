@@ -12,7 +12,7 @@ importers:
   .:
     dependencies:
       '@antelopejs/interface-core':
-        specifier: '>=0.5.2 <0.6.0'
+        specifier: ~0.5.2
         version: 0.5.2
       '@clack/prompts':
         specifier: ^1.9.0
@@ -55,25 +55,25 @@ importers:
         specifier: link:.
         version: 'link:'
       '@antelopejs/interface-api':
-        specifier: '>=0.3.2 <0.4.0'
+        specifier: ~0.3.2
         version: 0.3.2(@antelopejs/interface-core@0.5.2)
       '@antelopejs/interface-auth':
-        specifier: '>=0.2.1 <0.3.0'
+        specifier: ~0.2.1
         version: 0.2.1(@antelopejs/interface-api@0.3.2(@antelopejs/interface-core@0.5.2))(@antelopejs/interface-core@0.5.2)
       '@antelopejs/interface-data-api':
-        specifier: '>=0.8.0 <0.9.0'
+        specifier: ~0.8.0
         version: 0.8.0(@antelopejs/interface-api-util@0.3.2(@antelopejs/interface-api@0.3.2(@antelopejs/interface-core@0.5.2))(@antelopejs/interface-core@0.5.2))(@antelopejs/interface-api@0.3.2(@antelopejs/interface-core@0.5.2))(@antelopejs/interface-core@0.5.2)(@antelopejs/interface-database-decorators@0.5.2(@antelopejs/interface-api@0.3.2(@antelopejs/interface-core@0.5.2))(@antelopejs/interface-core@0.5.2)(@antelopejs/interface-database@0.4.0(@antelopejs/interface-core@0.5.2)))(@antelopejs/interface-database@0.4.0(@antelopejs/interface-core@0.5.2))
       '@antelopejs/interface-database':
-        specifier: '>=0.4.0 <0.5.0'
+        specifier: ~0.4.0
         version: 0.4.0(@antelopejs/interface-core@0.5.2)
       '@antelopejs/interface-database-decorators':
-        specifier: '>=0.5.2 <0.6.0'
+        specifier: ~0.5.2
         version: 0.5.2(@antelopejs/interface-api@0.3.2(@antelopejs/interface-core@0.5.2))(@antelopejs/interface-core@0.5.2)(@antelopejs/interface-database@0.4.0(@antelopejs/interface-core@0.5.2))
       '@antelopejs/interface-email':
-        specifier: '>=0.2.0 <0.3.0'
+        specifier: ~0.2.0
         version: 0.2.0(@antelopejs/interface-core@0.5.2)
       '@antelopejs/tooling-configs':
-        specifier: ^0.10.15
+        specifier: ~0.10.15
         version: 0.10.19(eslint-plugin-perfectionist@5.14.0(eslint@10.10.0(jiti@2.7.0))(typescript@5.9.3))(knip@6.49.0(@clack/prompts@1.9.0))(oxfmt@0.80.0)(oxlint@1.95.0(oxlint-tsgolint@7.0.2009))
       '@types/chai':
         specifier: ^5.0.0
