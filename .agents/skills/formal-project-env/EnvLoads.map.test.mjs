@@ -89,7 +89,7 @@ const ACTIONS = {
     },
   },
   UserDelete: {
-    enabled: (w) => process.env[w.name] !== undefined,
+    enabled: (w) => Object.hasOwn(process.env, w.name),
     run: (w) => {
       delete process.env[w.name];
       w.history.push("delete");
@@ -126,7 +126,9 @@ function broken(w) {
     (e) => e === "delete" || w.launches[e].st !== "withdrawn",
   );
   const last = surviving.at(-1);
-  const value = process.env[w.name];
+  const value = Object.hasOwn(process.env, w.name)
+    ? process.env[w.name]
+    : undefined;
   if (last === undefined) {
     return value === undefined ? undefined : "InterruptedLaunchLeavesNoEnv";
   }

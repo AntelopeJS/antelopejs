@@ -18,18 +18,18 @@
  * @property {Record<number, { pc: string, mod: string, repl: number, prev: number }>} rl
  */
 
-/** @type {Partial<Record<string, string>>} */
-const RELOAD = {
-  manifest: "loading new code",
-  destroy: "destroying old generation",
-  install: "installing new generation",
-  construct: "constructing new generation",
-  callStart: "starting new generation",
-  starting: "starting new generation",
-  cleanup: "cleaning up failed reload",
-  recover: "restarting old generation",
-  recovering: "restarting old generation",
-};
+/** @type {ReadonlyMap<string, string>} */
+const RELOAD = new Map([
+  ["manifest", "loading new code"],
+  ["destroy", "destroying old generation"],
+  ["install", "installing new generation"],
+  ["construct", "constructing new generation"],
+  ["callStart", "starting new generation"],
+  ["starting", "starting new generation"],
+  ["cleanup", "cleaning up failed reload"],
+  ["recover", "restarting old generation"],
+  ["recovering", "restarting old generation"],
+]);
 
 /**
  * @param {LifecycleState} v
@@ -57,7 +57,7 @@ function progress(v) {
   const busy = Object.values(v.rl).find((r) => r.pc !== "idle");
   const orphan = orphans(v).length > 0;
   const reload = busy
-    ? `reloading ${busy.mod}, ${RELOAD[busy.pc]}`
+    ? `reloading ${busy.mod}, ${RELOAD.get(busy.pc)}`
     : "no reload";
   return orphan ? `${reload}, a generation outside the project runs` : reload;
 }

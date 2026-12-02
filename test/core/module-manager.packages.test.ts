@@ -172,7 +172,9 @@ describe("ModuleManager", () => {
 
       await manager.constructAll();
 
-      expect(require.cache[fixture.noncanonicalEntry]).to.equal(undefined);
+      expect(Object.hasOwn(require.cache, fixture.noncanonicalEntry)).to.equal(
+        false,
+      );
       await manager.destroyAll();
     } finally {
       clearRequireCacheWithin(fixture.root);
