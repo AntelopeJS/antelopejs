@@ -20,6 +20,7 @@
 
 /** @type {Partial<Record<string, string>>} */
 const RELOAD = {
+  __proto__: null,
   manifest: "loading new code",
   destroy: "destroying old generation",
   install: "installing new generation",

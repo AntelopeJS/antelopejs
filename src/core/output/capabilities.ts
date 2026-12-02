@@ -42,7 +42,9 @@ function matchesEnvironment(
   env: NodeJS.ProcessEnv,
   match: EnvironmentMatch,
 ): boolean {
-  const value = env[match.variable];
+  const value = Object.hasOwn(env, match.variable)
+    ? env[match.variable]
+    : undefined;
   if (!isSet(value)) {
     return false;
   }
