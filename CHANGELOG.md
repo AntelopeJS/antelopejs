@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.25.3
+
+[compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.25.2...v1.25.3)
+
+### 🩹 Fixes
+
+- **runtime:** Restore prior silence and print Started modules after optional modules ([#635](https://github.com/AntelopeJS/antelopejs/pull/635))
+- **deps:** Update dependency tar to v8 [security] ([#638](https://github.com/AntelopeJS/antelopejs/pull/638))
+- **lint:** Satisfy antelopejs(no-inherited-key-lookup) ([#639](https://github.com/AntelopeJS/antelopejs/pull/639))
+
+### 🏡 Chore
+
+- **deps:** Update dependency sinon to v22 ([#636](https://github.com/AntelopeJS/antelopejs/pull/636))
+- **deps:** Update antelopejs packages ([#637](https://github.com/AntelopeJS/antelopejs/pull/637))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v1.25.2
 
 [compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.25.1...v1.25.2)
