@@ -6,11 +6,12 @@ import {
   interfaceRangesModule,
   type ProjectInterfaceCheck,
 } from "../../../../core/build";
-import type {
-  DependencyBump,
-  InterfaceBump,
-  RangeBump,
-  RelockBump,
+import {
+  acceptsVersion,
+  type DependencyBump,
+  type InterfaceBump,
+  type RangeBump,
+  type RelockBump,
 } from "../../../../core/modules";
 import {
   CliError,
@@ -109,7 +110,9 @@ function describeBump(bump: InterfaceBump): string {
   const { arrow } = getProcessUi().symbols;
   if (bump.kind === "range") {
     const manifest = manifestPath(bump.folder);
-    return `${bump.packageName}: ${bump.from} ${arrow} ${bump.to} in ${manifest}, ${requiredByText(bump)}`;
+    return acceptsVersion(bump.from, bump.target)
+      ? `${bump.packageName}: ${bump.from} in ${manifest} admits ${bump.target}, installing the dependencies again gives it, ${requiredByText(bump)}`
+      : `${bump.packageName}: ${bump.from} ${arrow} ${bump.to} in ${manifest}, ${requiredByText(bump)}`;
   }
   if (bump.kind === "dependency") {
     return `${bump.moduleId} installs ${bump.packageName} ${bump.current} from the ${bump.dependency} dependency; ${bump.target} is ${requiredByText(bump)}`;
@@ -121,11 +124,15 @@ function fixHint(options: InterfaceCheckOptions): string {
   return `Run ${scopedCommand(`${options.command} ${FIX_FLAG}`, options)} to apply the changes`;
 }
 
-/** The bumps `--fix` applies: never a package.json under `node_modules`. */
+/**
+ * The bumps `--fix` applies: never a package.json under `node_modules`, and
+ * never a range edit for a bump no launch needs, whose declared floor stays as
+ * its author chose it.
+ */
 function isFixable(
   bump: InterfaceBump,
 ): bump is Exclude<InterfaceBump, DependencyBump> {
-  return bump.kind !== "dependency";
+  return bump.kind === "relock" || (bump.kind === "range" && bump.required);
 }
 
 function dependencyFix(bump: DependencyBump): string {
@@ -160,19 +167,24 @@ async function applyRangeBumps(folder: string, bumps: RangeBump[]) {
   if (!manifest) {
     return;
   }
-  bumps.forEach((bump) => {
-    manifest[bump.field] = {
-      ...manifest[bump.field],
-      [bump.packageName]: bump.to,
-    };
-  });
-  await writeModuleManifest(folder, manifest);
-  bumps.forEach((bump) =>
-    getProcessUi().message(
-      "success",
-      `Raised ${bump.packageName} to ${bump.to} in ${manifestPath(bump.folder)}`,
-    ),
+  const widened = bumps.filter(
+    (bump) => !acceptsVersion(bump.from, bump.target),
   );
+  if (widened.length > 0) {
+    widened.forEach((bump) => {
+      manifest[bump.field] = {
+        ...manifest[bump.field],
+        [bump.packageName]: bump.to,
+      };
+    });
+    await writeModuleManifest(folder, manifest);
+    widened.forEach((bump) =>
+      getProcessUi().message(
+        "success",
+        `Raised ${bump.packageName} to ${bump.to} in ${manifestPath(bump.folder)}`,
+      ),
+    );
+  }
   const command = await getInstallCommand(folder, false, undefined, "update");
   await runTask(
     `Installing the dependencies of ${displayPath(folder)}`,

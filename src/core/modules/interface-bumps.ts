@@ -33,8 +33,9 @@ interface BumpBase {
 }
 
 /**
- * A module whose package.json the project owns raises the floor of its range,
- * then installs its dependencies again.
+ * A module whose package.json the project owns installs its dependencies
+ * again to reach the target. `from` is rewritten to `to`, a range with its floor
+ * raised, only when `from` excludes the target.
  */
 export interface RangeBump extends BumpBase {
   kind: "range";
@@ -136,7 +137,11 @@ function installingDependency(
   };
 }
 
-function acceptsVersion(range: string, version: string): boolean {
+/**
+ * Whether `range` admits `version`. A spec that is no valid range admits
+ * everything, as it has no bounds to check.
+ */
+export function acceptsVersion(range: string, version: string): boolean {
   const parsed = validRange(range);
   return !parsed || satisfiesRange(version, parsed);
 }

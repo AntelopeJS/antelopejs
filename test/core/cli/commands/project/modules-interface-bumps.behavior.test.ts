@@ -55,7 +55,11 @@ const RELOCK_MONGODB: RelockBump = {
   source: MONGODB_SOURCE,
 };
 
-function rangeBump(folder: string, required: boolean): RangeBump {
+function rangeBump(
+  folder: string,
+  required: boolean,
+  overrides: Partial<RangeBump> = {},
+): RangeBump {
   return {
     kind: "range",
     moduleId: "app",
@@ -68,6 +72,7 @@ function rangeBump(folder: string, required: boolean): RangeBump {
     field: "dependencies",
     from: "^0.1.8",
     to: "^0.1.9",
+    ...overrides,
   };
 }
 
@@ -89,6 +94,32 @@ function dependencyBump(project: string): DependencyBump {
     dependency: "@antelopejs/file-storage-local",
     project,
   };
+}
+
+function manifestText(range: string): string {
+  return `${JSON.stringify({ name: "app", dependencies: { [DATA_API]: range } }, null, "\t")}\n`;
+}
+
+/** Writes the project's package.json declaring `DATA_API` at `range`. */
+async function declareRange(project: string, range: string) {
+  const manifest = {
+    path: path.join(project, "package.json"),
+    content: manifestText(range),
+  };
+  await writeFile(manifest.path, manifest.content);
+  return manifest;
+}
+
+/** Stubs the install command so it leaves `version` of `DATA_API` installed. */
+function stubInstall(project: string, version: string) {
+  return sinon.stub(command, "ExecuteCMD").callsFake(async () => {
+    await writeInterfacePackage(
+      path.join(project, "node_modules", DATA_API),
+      DATA_API,
+      version,
+    );
+    return { code: 0, stdout: "", stderr: "" };
+  });
 }
 
 function check(bumps: InterfaceBump[]) {
@@ -176,7 +207,7 @@ describe("project modules update behavior: interface bumps", () => {
     await env.update();
 
     expect(messageLines(env.message)).to.include(
-      `@antelopejs/interface-data-api: ^0.1.8 → ^0.1.9 in ${displayPath(path.join(env.project, "package.json"))}, required by cms@0.6.6`,
+      `@antelopejs/interface-data-api: ^0.1.8 in ${displayPath(path.join(env.project, "package.json"))} admits 0.1.9, installing the dependencies again gives it, required by cms@0.6.6`,
     );
   });
 });
@@ -211,32 +242,74 @@ describe("project modules update behavior: interface bumps with --fix", () => {
     ]);
     expect(problem.fixes?.some((fix) => fix.includes("--fix"))).to.equal(false);
   });
+});
 
-  it("with --fix raises the range of a local module and installs its dependencies", async () => {
-    const manifestPath = path.join(env.project, "package.json");
-    await writeFile(
-      manifestPath,
-      `${JSON.stringify({ name: "app", dependencies: { [DATA_API]: "^0.1.8" } }, null, "\t")}\n`,
-    );
+describe("project modules update behavior: --fix on the range of a local module", () => {
+  const env = useUpdateProject();
+
+  it("with --fix leaves the floor of a range that already admits the target and installs again", async () => {
+    const manifest = await declareRange(env.project, ">=0.1.1 <0.2.0");
     const interfaceCheck = stubInterfaceCheck(
-      check([rangeBump(env.project, true)]),
+      check([
+        rangeBump(env.project, true, {
+          current: "0.1.1",
+          target: "0.1.2",
+          from: ">=0.1.1 <0.2.0",
+          to: ">=0.1.2 <0.2.0",
+        }),
+      ]),
     );
     interfaceCheck.onSecondCall().resolves(check([]));
-    const execute = sinon.stub(command, "ExecuteCMD").callsFake(async () => {
-      await writeInterfacePackage(
-        path.join(env.project, "node_modules", DATA_API),
-        DATA_API,
-        "0.1.9",
-      );
-      return { code: 0, stdout: "", stderr: "" };
-    });
+    const execute = stubInstall(env.project, "0.1.2");
 
     await env.update("--fix");
 
-    expect(await readFile(manifestPath, "utf8")).to.equal(
-      `${JSON.stringify({ name: "app", dependencies: { [DATA_API]: "^0.1.9" } }, null, "\t")}\n`,
-    );
+    expect(await readFile(manifest.path, "utf8")).to.equal(manifest.content);
     expect(execute.lastCall.args[1]).to.deep.equal({ cwd: env.project });
+  });
+
+  it("with --fix leaves the project alone when only an alignment warning is left", async () => {
+    const manifest = await declareRange(env.project, ">=0.1.1 <0.2.0");
+    const interfaceCheck = stubInterfaceCheck(
+      check([
+        rangeBump(env.project, false, {
+          current: "0.1.1",
+          target: "0.1.2",
+          requiredBy: [],
+          from: ">=0.1.1 <0.2.0",
+          to: ">=0.1.2 <0.2.0",
+        }),
+      ]),
+    );
+    const execute = sinon.stub(command, "ExecuteCMD");
+
+    await env.update("--fix");
+
+    expect(await readFile(manifest.path, "utf8")).to.equal(manifest.content);
+    expect(execute.called).to.equal(false);
+    expect(interfaceCheck.callCount).to.equal(1);
+  });
+
+  it("with --fix widens a range that excludes the required version", async () => {
+    const manifest = await declareRange(env.project, ">=0.1.1 <0.2.0");
+    const interfaceCheck = stubInterfaceCheck(
+      check([
+        rangeBump(env.project, true, {
+          current: "0.1.1",
+          target: "0.2.0",
+          from: ">=0.1.1 <0.2.0",
+          to: ">=0.2.0 <0.3.0",
+        }),
+      ]),
+    );
+    interfaceCheck.onSecondCall().resolves(check([]));
+    stubInstall(env.project, "0.2.0");
+
+    await env.update("--fix");
+
+    expect(await readFile(manifest.path, "utf8")).to.equal(
+      manifestText(">=0.2.0 <0.3.0"),
+    );
   });
 
   it("with --fix passes when the install relinks a copy the check already loaded to the target", async () => {
@@ -281,7 +354,7 @@ describe("project modules update behavior: interface bumps with --fix", () => {
       JSON.stringify({ name: "app", dependencies: { [DATA_API]: "^0.1.8" } }),
     );
     const interfaceCheck = stubInterfaceCheck(
-      check([rangeBump(env.project, false)]),
+      check([rangeBump(env.project, true)]),
     );
     interfaceCheck.onSecondCall().resolves(check([]));
     sinon
