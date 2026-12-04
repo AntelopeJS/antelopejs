@@ -140,7 +140,7 @@ function installingDependency(
  * Whether `range` admits `version`. A spec that is no valid range admits
  * everything, as it has no bounds to check.
  */
-export function acceptsVersion(range: string, version: string): boolean {
+function acceptsVersion(range: string, version: string): boolean {
   const parsed = validRange(range);
   return !parsed || satisfiesRange(version, parsed);
 }
