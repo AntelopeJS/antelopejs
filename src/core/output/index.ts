@@ -2,6 +2,7 @@ export * from "./boundary";
 export * as boundaryModule from "./boundary";
 export * from "./cancellation";
 export * from "./capabilities";
+export * from "./child-process";
 export * from "./cli-ui";
 export * as cliUiModule from "./cli-ui";
 export * from "./command";

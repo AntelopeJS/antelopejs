@@ -1,4 +1,3 @@
-import * as childProcess from "node:child_process";
 import { lstatSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -8,6 +7,7 @@ import {
   ExecuteCMD,
   getInstallCommand,
   getProcessPalette,
+  loadChildProcess,
   info,
   packageJsonWith,
   type PackageManagerName,
@@ -110,8 +110,9 @@ async function initializeGitRepository(modulePath: string): Promise<void> {
   const gitInitSpinner = new Spinner("Initializing git repository");
   await gitInitSpinner.start();
   try {
-    childProcess.execSync("git init", {
+    loadChildProcess().execSync("git init", {
       cwd: path.resolve(modulePath),
+      encoding: "utf8",
       stdio: "ignore",
     });
     await gitInitSpinner.succeed("Git repository initialized");

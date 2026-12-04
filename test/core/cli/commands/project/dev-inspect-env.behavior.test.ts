@@ -59,4 +59,24 @@ describe("project dev --inspect child environment", () => {
     expect(childEnv).not.to.have.property(FROM_ENV_FILE);
     expect(childEnv).to.have.property(FROM_SHELL, "shell");
   });
+
+  it("forks the project runner on the terminal of the caller, with no console window of its own", async () => {
+    sinon.stub(ModuleCache, "getTemp").resolves(runnerFolder);
+    const fork = sinon
+      .stub(childProcess, "fork")
+      .returns(sinon.createStubInstance(childProcess.ChildProcess));
+
+    await cmdRun().parseAsync([
+      "node",
+      "test",
+      "--project",
+      project,
+      "--inspect",
+    ]);
+
+    expect(fork.firstCall.args[2]).to.include({
+      stdio: "inherit",
+      windowsHide: true,
+    });
+  });
 });
