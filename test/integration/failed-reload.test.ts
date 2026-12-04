@@ -111,13 +111,11 @@ function waitForOrphanedFailure(): Promise<void> {
       reject(new Error("The destroyed generation's work never failed"));
     }, ORPHAN_TIMEOUT_MS);
     const onRejection: NodeJS.UnhandledRejectionListener = (reason) => {
-      if (
-        !(
-          reason instanceof Error &&
-          "code" in reason &&
-          reason.code === MODULE_CONTEXT_INVALIDATED_CODE
-        )
-      ) {
+      if (!(
+        reason instanceof Error &&
+        "code" in reason &&
+        reason.code === MODULE_CONTEXT_INVALIDATED_CODE
+      )) {
         return;
       }
       clearTimeout(deadline);
