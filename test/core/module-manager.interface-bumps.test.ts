@@ -113,7 +113,6 @@ describe("ModuleManager interface bumps of a stubbed interface", () => {
           folder: path.join(folder, "modules", projectModule),
           field: "optionalDependencies",
           from: "^0.1.8",
-          to: "^0.1.9",
         },
       ]);
     });
@@ -193,7 +192,6 @@ describe("ModuleManager interface bumps of a stubbed preview", () => {
         folder: path.join(folder, "modules", "app"),
         field: "optionalDependencies",
         from: ">=0.5.1 <0.6.0",
-        to: "0.5.2-next.113.g5abe1f0",
       },
     ]);
   });
@@ -304,10 +302,10 @@ describe("ModuleManager interface bumps of an implemented interface", () => {
     expect(
       bumps.map((bump) =>
         bump.kind === "range"
-          ? [bump.moduleId, bump.from, bump.to, bump.required]
+          ? [bump.moduleId, bump.from, bump.target, bump.required]
           : [bump.kind],
       ),
-    ).to.deep.equal([["mongodb", ">=0.3.0 <0.4.0", ">=0.3.1 <0.4.0", true]]);
+    ).to.deep.equal([["mongodb", ">=0.3.0 <0.4.0", "0.3.1", true]]);
   });
 
   it("lists no bump when no installed copy satisfies every range", async () => {

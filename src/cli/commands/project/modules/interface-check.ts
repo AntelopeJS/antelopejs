@@ -7,7 +7,6 @@ import {
   type ProjectInterfaceCheck,
 } from "../../../../core/build";
 import {
-  acceptsVersion,
   type DependencyBump,
   type InterfaceBump,
   type RangeBump,
@@ -25,7 +24,6 @@ import {
   runTask,
 } from "../../../../core/output";
 import { resolvePackage } from "../../../../utils";
-import { readModuleManifest, writeModuleManifest } from "../../../common";
 import { scopedCommand } from "../../shared/next-steps";
 import { refreshModuleLocks } from "./module-locks";
 
@@ -107,12 +105,8 @@ function manifestPath(folder: string): string {
 
 /** One line naming a bump: the module, the package and the exact change. */
 function describeBump(bump: InterfaceBump): string {
-  const { arrow } = getProcessUi().symbols;
   if (bump.kind === "range") {
-    const manifest = manifestPath(bump.folder);
-    return acceptsVersion(bump.from, bump.target)
-      ? `${bump.packageName}: ${bump.from} in ${manifest} admits ${bump.target}, installing the dependencies again gives it, ${requiredByText(bump)}`
-      : `${bump.packageName}: ${bump.from} ${arrow} ${bump.to} in ${manifest}, ${requiredByText(bump)}`;
+    return `${bump.packageName}: ${bump.from} in ${manifestPath(bump.folder)} admits ${bump.target}, installing the dependencies again gives it, ${requiredByText(bump)}`;
   }
   if (bump.kind === "dependency") {
     return `${bump.moduleId} installs ${bump.packageName} ${bump.current} from the ${bump.dependency} dependency; ${bump.target} is ${requiredByText(bump)}`;
@@ -163,28 +157,6 @@ function bumpFixes(
 }
 
 async function applyRangeBumps(folder: string, bumps: RangeBump[]) {
-  const manifest = await readModuleManifest(folder);
-  if (!manifest) {
-    return;
-  }
-  const widened = bumps.filter(
-    (bump) => !acceptsVersion(bump.from, bump.target),
-  );
-  if (widened.length > 0) {
-    widened.forEach((bump) => {
-      manifest[bump.field] = {
-        ...manifest[bump.field],
-        [bump.packageName]: bump.to,
-      };
-    });
-    await writeModuleManifest(folder, manifest);
-    widened.forEach((bump) =>
-      getProcessUi().message(
-        "success",
-        `Raised ${bump.packageName} to ${bump.to} in ${manifestPath(bump.folder)}`,
-      ),
-    );
-  }
   const command = await getInstallCommand(folder, false, undefined, "update");
   await runTask(
     `Installing the dependencies of ${displayPath(folder)}`,
@@ -210,7 +182,7 @@ function ensureTargetInstalled(bump: RangeBump): void {
   }
   throw new CliError({
     title: `Could not install ${bump.packageName} ${bump.target} for ${bump.moduleId}`,
-    reason: `${manifestPath(bump.folder)} now asks for ${bump.to}, but its dependencies hold ${installed ?? "no copy"} of ${bump.packageName}.`,
+    reason: `${manifestPath(bump.folder)} still declares ${bump.from}, which admits ${bump.target}, but the install did not reach it: its dependencies hold ${installed ?? "no copy"} of ${bump.packageName}.`,
     fixes: [
       `Check that the registry serves ${bump.packageName} ${bump.target}, then install the dependencies of ${displayPath(bump.folder)} again`,
     ],

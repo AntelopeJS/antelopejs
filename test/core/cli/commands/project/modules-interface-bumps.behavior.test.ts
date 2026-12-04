@@ -71,7 +71,6 @@ function rangeBump(
     folder,
     field: "dependencies",
     from: "^0.1.8",
-    to: "^0.1.9",
     ...overrides,
   };
 }
@@ -255,7 +254,6 @@ describe("project modules update behavior: --fix on the range of a local module"
           current: "0.1.1",
           target: "0.1.2",
           from: ">=0.1.1 <0.2.0",
-          to: ">=0.1.2 <0.2.0",
         }),
       ]),
     );
@@ -277,7 +275,6 @@ describe("project modules update behavior: --fix on the range of a local module"
           target: "0.1.2",
           requiredBy: [],
           from: ">=0.1.1 <0.2.0",
-          to: ">=0.1.2 <0.2.0",
         }),
       ]),
     );
@@ -288,28 +285,6 @@ describe("project modules update behavior: --fix on the range of a local module"
     expect(await readFile(manifest.path, "utf8")).to.equal(manifest.content);
     expect(execute.called).to.equal(false);
     expect(interfaceCheck.callCount).to.equal(1);
-  });
-
-  it("with --fix widens a range that excludes the required version", async () => {
-    const manifest = await declareRange(env.project, ">=0.1.1 <0.2.0");
-    const interfaceCheck = stubInterfaceCheck(
-      check([
-        rangeBump(env.project, true, {
-          current: "0.1.1",
-          target: "0.2.0",
-          from: ">=0.1.1 <0.2.0",
-          to: ">=0.2.0 <0.3.0",
-        }),
-      ]),
-    );
-    interfaceCheck.onSecondCall().resolves(check([]));
-    stubInstall(env.project, "0.2.0");
-
-    await env.update("--fix");
-
-    expect(await readFile(manifest.path, "utf8")).to.equal(
-      manifestText(">=0.2.0 <0.3.0"),
-    );
   });
 
   it("with --fix passes when the install relinks a copy the check already loaded to the target", async () => {
@@ -366,6 +341,9 @@ describe("project modules update behavior: --fix on the range of a local module"
     assert.ok(failure instanceof CliError);
     expect(failure.problem.title).to.equal(
       "Could not install @antelopejs/interface-data-api 0.1.9 for app",
+    );
+    expect(failure.problem.reason).to.contain(
+      "still declares ^0.1.8, which admits 0.1.9, but the install did not reach it",
     );
     expect(interfaceCheck.callCount).to.equal(1);
   });
