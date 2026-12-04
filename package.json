@@ -94,7 +94,7 @@
     "@antelopejs/interface-database": "~0.4.0",
     "@antelopejs/interface-database-decorators": "~0.5.2",
     "@antelopejs/interface-email": "~0.2.0",
-    "@antelopejs/tooling-configs": "~0.10.15",
+    "@antelopejs/tooling-configs": "~0.10.20",
     "@types/chai": "^5.0.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "^22.20.7",
