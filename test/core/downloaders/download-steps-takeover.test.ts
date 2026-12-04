@@ -140,10 +140,10 @@ describe("A git download whose lock another process takes over at one of its ste
   it("runs no clone after a clean of the folder the takeover happened during", async () => {
     const { fs, cache } = await emptyCache();
     await fs.writeFile(`/cache/${REPO}/stale.txt`, "{}");
-    const rm = fs.rm.bind(fs);
-    fs.rm = async (file, options) => {
-      await rm(file, options);
-      if (path.resolve(file) === path.resolve("/cache", REPO)) {
+    const rename = fs.rename.bind(fs);
+    fs.rename = async (source, target) => {
+      await rename(source, target);
+      if (path.resolve(source) === path.resolve("/cache", REPO)) {
         await takeOver(fs, REPO);
       }
     };
