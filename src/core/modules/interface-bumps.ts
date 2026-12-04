@@ -34,15 +34,14 @@ interface BumpBase {
 
 /**
  * A module whose package.json the project owns installs its dependencies
- * again to reach the target. `from` is rewritten to `to`, a range with its floor
- * raised, only when `from` excludes the target.
+ * again to reach the target. Its declared range `from` admits the target and is
+ * never rewritten.
  */
 export interface RangeBump extends BumpBase {
   kind: "range";
   folder: string;
   field: DependencyField;
   from: string;
-  to: string;
 }
 
 /**
@@ -141,7 +140,7 @@ function installingDependency(
  * Whether `range` admits `version`. A spec that is no valid range admits
  * everything, as it has no bounds to check.
  */
-export function acceptsVersion(range: string, version: string): boolean {
+function acceptsVersion(range: string, version: string): boolean {
   const parsed = validRange(range);
   return !parsed || satisfiesRange(version, parsed);
 }
@@ -279,8 +278,7 @@ function bumpConsumer(
         { ...base, kind: "dependency", folder: manifest.folder, ...installed },
       ];
     }
-    const to = raiseRangeFloor(consumer.range, context.target);
-    return to === undefined
+    return raiseRangeFloor(consumer.range, context.target) === undefined
       ? []
       : [
           {
@@ -289,7 +287,6 @@ function bumpConsumer(
             folder: normalizeExistingPath(manifest.folder),
             field: dependencyField(manifest, context.packageName),
             from: consumer.range,
-            to,
           },
         ];
   }
