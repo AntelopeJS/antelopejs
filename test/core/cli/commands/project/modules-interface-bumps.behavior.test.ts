@@ -485,6 +485,19 @@ describe("project modules update behavior: --fix with a real package manager", (
     cleanupTempDir(sandbox);
   });
 
+  async function installWithOutput(install: string, folder: string) {
+    try {
+      await command.ExecuteCMD(install, { cwd: folder });
+    } catch (error) {
+      throw new Error(
+        error instanceof command.ExecError
+          ? `${error.message}\n${error.output}`
+          : String(error),
+        { cause: error },
+      );
+    }
+  }
+
   async function installOldCopy(install: string) {
     const folder = path.join(env.project, "modules", "app");
     await mkdir(folder, { recursive: true });
@@ -493,9 +506,9 @@ describe("project modules update behavior: --fix with a real package manager", (
       path.join(folder, "package.json"),
       JSON.stringify({ name: "app", dependencies: { [DATA_API]: OLD } }),
     );
-    await command.ExecuteCMD(install, { cwd: folder });
+    await installWithOutput(install, folder);
     const manifest = await declareRange(folder, RANGE);
-    await command.ExecuteCMD(install, { cwd: folder });
+    await installWithOutput(install, folder);
     expect(installedVersion(DATA_API, folder)).to.equal(OLD);
     return { folder, manifest };
   }
