@@ -19,6 +19,8 @@ export interface PackageRegistry {
   close(): Promise<void>;
 }
 
+const PUBLISHED_AT = "2020-01-01T00:00:00.000Z";
+
 function tarballPath(name: string, version: string): string {
   return `/tarballs/${name.replace(/[@/]/g, "_")}-${version}.tgz`;
 }
@@ -26,6 +28,7 @@ function tarballPath(name: string, version: string): string {
 interface Packument {
   name: string;
   "dist-tags": { latest: string | undefined };
+  time: Record<string, string>;
   versions: Record<
     string,
     {
@@ -66,6 +69,9 @@ function packument(
   return {
     name,
     "dist-tags": { latest: published.versions.at(-1) },
+    time: Object.fromEntries(
+      published.versions.map((version) => [version, PUBLISHED_AT]),
+    ),
     versions,
   };
 }
