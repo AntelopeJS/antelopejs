@@ -126,7 +126,7 @@ const UNINSTALL_COMMANDS: Record<
 };
 
 /** A package and the exact version a targeted update moves it to. */
-export interface PackageTarget {
+interface PackageTarget {
   name: string;
   version: string;
 }
@@ -143,7 +143,7 @@ interface UpdatePackagesParams {
  * declared range in package.json; the caller puts the file back, then runs
  * `relock`, which brings the lockfile in line with the restored range.
  */
-export interface UpdatePackagesPlan {
+interface UpdatePackagesPlan {
   update: string;
   relock?: string;
 }

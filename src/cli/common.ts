@@ -64,32 +64,6 @@ export function displayNonDefaultGitWarning(gitUrl: string): void {
   }
 }
 
-/** `data` with the keys of its dependency maps in the order the formatter keeps. */
-function withSortedDependencies(data: ModulePackageJson): ModulePackageJson {
-  const sorted = { ...data };
-  for (const field of ["dependencies", "optionalDependencies"] as const) {
-    const map = data[field];
-    if (map) {
-      sorted[field] = Object.fromEntries(
-        Object.entries(map).sort(([a], [b]) => Number(a > b) - Number(a < b)),
-      );
-    }
-  }
-  return sorted;
-}
-
-async function writeJsonFile(
-  filePath: string,
-  data: ModulePackageJson,
-  fileSystem: IFileSystem = new NodeFileSystem(),
-): Promise<void> {
-  const indentation = await detectIndentation(filePath, fileSystem);
-  await fileSystem.writeFile(
-    filePath,
-    `${JSON.stringify(withSortedDependencies(data), null, indentation)}\n`,
-  );
-}
-
 async function readTextFile(
   filePath: string,
   fileSystem: IFileSystem = new NodeFileSystem(),
@@ -190,14 +164,6 @@ export async function readConfig(
     readSnapshots.set(config, cloneValue(config));
   }
   return config;
-}
-
-export async function writeModuleManifest(
-  module: string,
-  data: ModulePackageJson,
-  fileSystem: IFileSystem = new NodeFileSystem(),
-): Promise<void> {
-  await writeJsonFile(path.join(module, "package.json"), data, fileSystem);
 }
 
 export async function readModuleManifest(
