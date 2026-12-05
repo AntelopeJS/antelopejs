@@ -268,7 +268,7 @@ describe("project modules update behavior: --fix on the range of a local module"
 
     expect(await readFile(manifest.path, "utf8")).to.equal(manifest.content);
     expect(execute.lastCall.args).to.deep.equal([
-      `npm update ${DATA_API} --no-save`,
+      `npm install ${DATA_API}@0.1.2 --no-save`,
       { cwd: env.project },
     ]);
   });
@@ -330,6 +330,26 @@ describe("project modules update behavior: --fix on the range of a local module"
     expect(interfaceCheck.callCount).to.equal(2);
   });
 
+  it("with --fix fails, naming the copy it got, when the update lands above the target", async () => {
+    await writeFile(
+      path.join(env.project, "package.json"),
+      JSON.stringify({ name: "app", dependencies: { [DATA_API]: "^0.1.8" } }),
+    );
+    const interfaceCheck = stubInterfaceCheck(
+      check([rangeBump(env.project, true)]),
+    );
+    interfaceCheck.onSecondCall().resolves(check([]));
+    stubInstall(env.project, "0.1.10");
+
+    const failure = await rejectionOf(env.update("--fix"));
+
+    assert.ok(failure instanceof CliError);
+    expect(failure.problem.reason).to.contain(
+      "its dependencies hold 0.1.10 of @antelopejs/interface-data-api",
+    );
+    expect(interfaceCheck.callCount).to.equal(1);
+  });
+
   it("with --fix fails, without blaming the registry alone, when the update leaves the local module without the target copy", async () => {
     await writeFile(
       path.join(env.project, "package.json"),
@@ -350,7 +370,7 @@ describe("project modules update behavior: --fix on the range of a local module"
       "Could not install @antelopejs/interface-data-api 0.1.9 for app",
     );
     expect(failure.problem.reason).to.contain(
-      "still declares ^0.1.8, which admits 0.1.9, but the update did not reach it",
+      "still declares ^0.1.8, which admits 0.1.9, but the update did not land on it",
     );
     expect(failure.problem.fixes?.join(" ")).to.contain("an override");
     expect(interfaceCheck.callCount).to.equal(1);
@@ -428,6 +448,7 @@ describe("project modules update behavior: --fix with a real package manager", (
   const env = useUpdateProject();
   const OLD = "0.1.1";
   const TARGET = "0.1.2";
+  const NEWER = "0.1.3";
   const RANGE = ">=0.1.1 <0.2.0";
   const cases = [
     { name: "no lockfile", install: "npm install --no-package-lock", lock: "" },
@@ -460,7 +481,7 @@ describe("project modules update behavior: --fix with a real package manager", (
   before(async () => {
     sandbox = makeTempDir("ajs-registry-");
     registry = await startPackageRegistry(path.join(sandbox, "registry"), [
-      { name: DATA_API, versions: [OLD, TARGET] },
+      { name: DATA_API, versions: [OLD, TARGET, NEWER] },
     ]);
     for (const [key, value] of Object.entries({
       ...ENVIRONMENT,
