@@ -4,12 +4,10 @@ import type {
 } from "@antelopejs/interface-core/config";
 import { expect } from "chai";
 import assert from "node:assert/strict";
-import { exec } from "node:child_process";
 import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import sinon from "sinon";
-import { promisify } from "node:util";
 
 import {
   commandsProjectModulesLocksModule as moduleLocks,
@@ -428,7 +426,6 @@ describe("project modules update behavior: --fix in a pnpm workspace", () => {
 
 describe("project modules update behavior: --fix with a real package manager", () => {
   const env = useUpdateProject();
-  const run = promisify(exec);
   const OLD = "0.1.1";
   const TARGET = "0.1.2";
   const RANGE = ">=0.1.1 <0.2.0";
@@ -446,6 +443,8 @@ describe("project modules update behavior: --fix with a real package manager", (
     },
   ];
   const ENVIRONMENT = {
+    COREPACK_ENABLE_DOWNLOAD_PROMPT: "0",
+    COREPACK_NPM_REGISTRY: "https://registry.npmjs.org",
     npm_config_offline: "false",
     npm_config_prefer_offline: "false",
     npm_config_audit: "false",
@@ -494,9 +493,9 @@ describe("project modules update behavior: --fix with a real package manager", (
       path.join(folder, "package.json"),
       JSON.stringify({ name: "app", dependencies: { [DATA_API]: OLD } }),
     );
-    await run(install, { cwd: folder });
+    await command.ExecuteCMD(install, { cwd: folder });
     const manifest = await declareRange(folder, RANGE);
-    await run(install, { cwd: folder });
+    await command.ExecuteCMD(install, { cwd: folder });
     expect(installedVersion(DATA_API, folder)).to.equal(OLD);
     return { folder, manifest };
   }
