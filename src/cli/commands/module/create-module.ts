@@ -112,7 +112,6 @@ async function initializeGitRepository(modulePath: string): Promise<void> {
   try {
     loadChildProcess().execSync("git init", {
       cwd: path.resolve(modulePath),
-      encoding: "utf8",
       stdio: "ignore",
     });
     await gitInitSpinner.succeed("Git repository initialized");

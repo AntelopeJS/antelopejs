@@ -7,5 +7,5 @@
     "module": "commonjs",
     "types": ["node"]
   },
-  "include": [".dependency-cruiser.cjs"]
+  "include": [".dependency-cruiser.cjs", "tools/lint/*.ts"]
 }
