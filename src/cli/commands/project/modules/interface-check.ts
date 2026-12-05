@@ -17,8 +17,8 @@ import {
   type CliProblem,
   displayPath,
   ExecuteCMD,
-  getInstallCommand,
   getProcessUi,
+  getUpdatePackagesCommand,
   type InterfaceRangeConflict,
   InterfaceResolutionError,
   runTask,
@@ -106,7 +106,7 @@ function manifestPath(folder: string): string {
 /** One line naming a bump: the module, the package and the exact change. */
 function describeBump(bump: InterfaceBump): string {
   if (bump.kind === "range") {
-    return `${bump.packageName}: ${bump.from} in ${manifestPath(bump.folder)} admits ${bump.target}, installing the dependencies again gives it, ${requiredByText(bump)}`;
+    return `${bump.packageName}: ${bump.from} in ${manifestPath(bump.folder)} admits ${bump.target}, updating it there gives it, ${requiredByText(bump)}`;
   }
   if (bump.kind === "dependency") {
     return `${bump.moduleId} installs ${bump.packageName} ${bump.current} from the ${bump.dependency} dependency; ${bump.target} is ${requiredByText(bump)}`;
@@ -156,18 +156,30 @@ function bumpFixes(
   ];
 }
 
+/**
+ * Moves each bumped package of the module in `folder` to its target with one
+ * targeted update, since a plain install keeps a copy its lockfile already
+ * satisfies. The update stays inside the declared range, and package.json is
+ * left as it was.
+ */
 async function applyRangeBumps(folder: string, bumps: RangeBump[]) {
-  const command = await getInstallCommand(folder, false, undefined, "update");
+  const command = await getUpdatePackagesCommand(
+    folder,
+    bumps.map(({ packageName, target }) => ({
+      name: packageName,
+      version: target,
+    })),
+  );
   await runTask(
-    `Installing the dependencies of ${displayPath(folder)}`,
+    `Updating ${bumps.map(({ packageName }) => packageName).join(", ")} in ${displayPath(folder)}`,
     () => ExecuteCMD(command, { cwd: folder }),
-    { done: `Installed the dependencies of ${displayPath(folder)}` },
+    { done: `Updated the interface packages in ${displayPath(folder)}` },
   );
   bumps.forEach(ensureTargetInstalled);
 }
 
 /**
- * Checks that the install after a range bump left the module on a copy at
+ * Checks that the update after a range bump left the module on a copy at
  * least as new as the target: a package manager skips an optional dependency
  * it cannot fetch, and a check of a module without a copy finds nothing.
  *
@@ -182,9 +194,9 @@ function ensureTargetInstalled(bump: RangeBump): void {
   }
   throw new CliError({
     title: `Could not install ${bump.packageName} ${bump.target} for ${bump.moduleId}`,
-    reason: `${manifestPath(bump.folder)} still declares ${bump.from}, which admits ${bump.target}, but the install did not reach it: its dependencies hold ${installed ?? "no copy"} of ${bump.packageName}.`,
+    reason: `${manifestPath(bump.folder)} still declares ${bump.from}, which admits ${bump.target}, but the update did not reach it: its dependencies hold ${installed ?? "no copy"} of ${bump.packageName}.`,
     fixes: [
-      `Check that the registry serves ${bump.packageName} ${bump.target}, then install the dependencies of ${displayPath(bump.folder)} again`,
+      `Look in ${displayPath(bump.folder)} for what keeps ${bump.packageName} on ${installed ?? "no copy"}: an override or resolution, a lockfile another package manager owns, a registry that does not serve ${bump.target}, or a failed install in the output above`,
     ],
   });
 }

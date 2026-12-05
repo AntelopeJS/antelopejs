@@ -28,6 +28,11 @@ import {
   getProcessUi,
   stripAnsi,
 } from "../../../../../src/core/output";
+import {
+  installedVersion,
+  type PackageRegistry,
+  startPackageRegistry,
+} from "../../../../helpers/package-registry";
 import { cleanupTempDir, makeTempDir } from "../../../../helpers/temp";
 import { writeInterfacePackage } from "../../../module-manager.fixtures";
 import {
@@ -69,7 +74,6 @@ function rangeBump(
     requiredBy: ["cms@0.6.6"],
     required,
     folder,
-    field: "dependencies",
     from: "^0.1.8",
     ...overrides,
   };
@@ -206,7 +210,7 @@ describe("project modules update behavior: interface bumps", () => {
     await env.update();
 
     expect(messageLines(env.message)).to.include(
-      `@antelopejs/interface-data-api: ^0.1.8 in ${displayPath(path.join(env.project, "package.json"))} admits 0.1.9, installing the dependencies again gives it, required by cms@0.6.6`,
+      `@antelopejs/interface-data-api: ^0.1.8 in ${displayPath(path.join(env.project, "package.json"))} admits 0.1.9, updating it there gives it, required by cms@0.6.6`,
     );
   });
 });
@@ -246,7 +250,7 @@ describe("project modules update behavior: interface bumps with --fix", () => {
 describe("project modules update behavior: --fix on the range of a local module", () => {
   const env = useUpdateProject();
 
-  it("with --fix leaves the floor of a range that already admits the target and installs again", async () => {
+  it("with --fix leaves the floor of a range that already admits the target and updates that package", async () => {
     const manifest = await declareRange(env.project, ">=0.1.1 <0.2.0");
     const interfaceCheck = stubInterfaceCheck(
       check([
@@ -263,7 +267,10 @@ describe("project modules update behavior: --fix on the range of a local module"
     await env.update("--fix");
 
     expect(await readFile(manifest.path, "utf8")).to.equal(manifest.content);
-    expect(execute.lastCall.args[1]).to.deep.equal({ cwd: env.project });
+    expect(execute.lastCall.args).to.deep.equal([
+      `npm update ${DATA_API} --no-save`,
+      { cwd: env.project },
+    ]);
   });
 
   it("with --fix leaves the project alone when only an alignment warning is left", async () => {
@@ -323,7 +330,7 @@ describe("project modules update behavior: --fix on the range of a local module"
     expect(interfaceCheck.callCount).to.equal(2);
   });
 
-  it("with --fix fails when the install leaves the local module without the target copy", async () => {
+  it("with --fix fails, without blaming the registry alone, when the update leaves the local module without the target copy", async () => {
     await writeFile(
       path.join(env.project, "package.json"),
       JSON.stringify({ name: "app", dependencies: { [DATA_API]: "^0.1.8" } }),
@@ -343,8 +350,9 @@ describe("project modules update behavior: --fix on the range of a local module"
       "Could not install @antelopejs/interface-data-api 0.1.9 for app",
     );
     expect(failure.problem.reason).to.contain(
-      "still declares ^0.1.8, which admits 0.1.9, but the install did not reach it",
+      "still declares ^0.1.8, which admits 0.1.9, but the update did not reach it",
     );
+    expect(failure.problem.fixes?.join(" ")).to.contain("an override");
     expect(interfaceCheck.callCount).to.equal(1);
   });
 });
@@ -381,7 +389,7 @@ describe("project modules update behavior: --fix on a module under node_modules"
 describe("project modules update behavior: --fix in a pnpm workspace", () => {
   const env = useUpdateProject();
 
-  it("with --fix installs a local module that a pnpm workspace lists through that workspace", async () => {
+  it("with --fix updates a local module that a pnpm workspace lists through that workspace", async () => {
     const member = path.join(env.project, "modules", "app");
     await mkdir(member, { recursive: true });
     await writeFile(
@@ -409,9 +417,126 @@ describe("project modules update behavior: --fix in a pnpm workspace", () => {
     await env.update("--fix");
 
     expect(execute.lastCall.args[0]).to.equal(
-      "pnpm install --no-frozen-lockfile",
+      `pnpm update ${DATA_API}@0.1.9 --no-save`,
     );
     expect(execute.lastCall.args[1]).to.deep.equal({ cwd: member });
     expect(process.exitCode).to.equal(undefined);
   });
+});
+
+describe("project modules update behavior: --fix with a real package manager", () => {
+  const env = useUpdateProject();
+  const OLD = "0.1.1";
+  const TARGET = "0.1.2";
+  const RANGE = ">=0.1.1 <0.2.0";
+  const cases = [
+    { name: "no lockfile", install: "npm install --no-package-lock", lock: "" },
+    {
+      name: "an npm lockfile",
+      install: "npm install",
+      lock: "package-lock.json",
+    },
+    {
+      name: "a pnpm lockfile",
+      install: "pnpm install --no-frozen-lockfile",
+      lock: "pnpm-lock.yaml",
+    },
+  ];
+  const ENVIRONMENT = {
+    COREPACK_ENABLE_DOWNLOAD_PROMPT: "0",
+    COREPACK_NPM_REGISTRY: "https://registry.npmjs.org",
+    npm_config_offline: "false",
+    npm_config_prefer_offline: "false",
+    npm_config_audit: "false",
+    npm_config_fund: "false",
+    npm_config_update_notifier: "false",
+    npm_config_userconfig: "",
+    npm_config_globalconfig: "",
+  };
+  let registry: PackageRegistry;
+  let sandbox: string;
+  const saved = new Map<string, string | undefined>();
+
+  before(async () => {
+    sandbox = makeTempDir("ajs-registry-");
+    registry = await startPackageRegistry(path.join(sandbox, "registry"), [
+      { name: DATA_API, versions: [OLD, TARGET] },
+    ]);
+    for (const [key, value] of Object.entries({
+      ...ENVIRONMENT,
+      npm_config_registry: registry.url,
+      npm_config_cache: path.join(sandbox, "npm-cache"),
+      npm_config_store_dir: path.join(sandbox, "pnpm-store"),
+    })) {
+      saved.set(key, process.env[key]);
+      process.env[key] = value;
+    }
+  });
+
+  after(async () => {
+    saved.forEach((value, key) => {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    });
+    await registry.close();
+    cleanupTempDir(sandbox);
+  });
+
+  async function installWithOutput(install: string, folder: string) {
+    try {
+      await command.ExecuteCMD(install, { cwd: folder });
+    } catch (error) {
+      throw new Error(
+        error instanceof command.ExecError
+          ? `${error.message}\n${error.output}`
+          : String(error),
+        { cause: error },
+      );
+    }
+  }
+
+  async function installOldCopy(install: string) {
+    const folder = path.join(env.project, "modules", "app");
+    await mkdir(folder, { recursive: true });
+    await writeFile(path.join(folder, ".npmrc"), `registry=${registry.url}\n`);
+    await writeFile(
+      path.join(folder, "package.json"),
+      JSON.stringify({ name: "app", dependencies: { [DATA_API]: OLD } }),
+    );
+    await installWithOutput(install, folder);
+    const manifest = await declareRange(folder, RANGE);
+    await installWithOutput(install, folder);
+    expect(installedVersion(DATA_API, folder)).to.equal(OLD);
+    return { folder, manifest };
+  }
+
+  for (const { name, install, lock } of cases) {
+    it(`with --fix moves the old copy to the target inside the declared range with ${name}`, async () => {
+      const { folder, manifest } = await installOldCopy(install);
+      const interfaceCheck = stubInterfaceCheck(
+        check([
+          rangeBump(folder, true, {
+            current: OLD,
+            target: TARGET,
+            from: RANGE,
+          }),
+        ]),
+      );
+      interfaceCheck.onSecondCall().resolves(check([]));
+
+      await env.update("--fix");
+
+      expect(installedVersion(DATA_API, folder)).to.equal(TARGET);
+      expect(await readFile(manifest.path, "utf8")).to.equal(manifest.content);
+      if (lock) {
+        expect(await readFile(path.join(folder, lock), "utf8")).to.contain(
+          TARGET,
+        );
+      }
+      expect(process.exitCode).to.equal(undefined);
+    }).timeout(120_000);
+  }
 });
