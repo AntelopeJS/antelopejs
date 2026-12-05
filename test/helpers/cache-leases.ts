@@ -216,9 +216,13 @@ export interface IdleProcess {
   stop(): Promise<void>;
 }
 
-/** Starts a Node process that does nothing until it is stopped. */
-export function startIdleProcess(): Promise<IdleProcess> {
+/**
+ * Starts a Node process that does nothing until it is stopped, with `cwd` as
+ * its working directory, which Windows then refuses to remove or move.
+ */
+export function startIdleProcess(cwd?: string): Promise<IdleProcess> {
   const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
+    cwd,
     stdio: "ignore",
   });
   return new Promise((resolve, reject) => {

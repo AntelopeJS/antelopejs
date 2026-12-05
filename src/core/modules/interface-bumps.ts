@@ -3,7 +3,7 @@ import type {
   ModuleSourcePackage,
 } from "@antelopejs/interface-core/config";
 import path from "node:path";
-import { lt, prerelease, valid, validRange } from "semver";
+import { lt, valid, validRange } from "semver";
 
 import { isString, normalizeExistingPath, resolvePackage } from "../../utils";
 import { satisfiesRange } from "../../version-ranges";
@@ -15,9 +15,6 @@ import type {
   ManagedModule,
 } from "./module-manager-context";
 import type { ModuleManifest } from "./module-manifest";
-
-/** The package.json field a module declares an interface package in. */
-type DependencyField = "dependencies" | "optionalDependencies";
 
 interface BumpBase {
   moduleId: string;
@@ -33,15 +30,13 @@ interface BumpBase {
 }
 
 /**
- * A module whose package.json the project owns raises the floor of its range,
- * then installs its dependencies again.
+ * A module whose package.json the project owns updates the one package to the
+ * target. Its declared range `from` admits the target and is never rewritten.
  */
 export interface RangeBump extends BumpBase {
   kind: "range";
   folder: string;
-  field: DependencyField;
   from: string;
-  to: string;
 }
 
 /**
@@ -79,8 +74,6 @@ const LOCAL_SOURCE_TYPES: ReadonlySet<string> = new Set([
 ]);
 const NODE_MODULES = "node_modules";
 const PNPM_STORE = ".pnpm";
-const FLOOR_RANGE_PATTERN = /^>=\s*(\S+)(\s+<\s*\S+)?$/;
-const PREFIX_RANGE_PATTERN = /^([\^~]?)(\S+)$/;
 const CORE_INTERFACE_COPY = resolvePackage(
   INTERFACE_CORE_PACKAGE,
   __dirname,
@@ -136,43 +129,17 @@ function installingDependency(
   };
 }
 
+/**
+ * Whether `range` admits `version`. A spec that is no valid range admits
+ * everything, as it has no bounds to check.
+ */
 function acceptsVersion(range: string, version: string): boolean {
   const parsed = validRange(range);
   return !parsed || satisfiesRange(version, parsed);
 }
 
 /**
- * `range` with its floor raised to `version`, keeping its shape: `>=a <b`
- * keeps its cap, `^a` and `~a` keep their prefix, and an exact version is
- * replaced. A prerelease `version` replaces the range whatever its shape, so
- * the module pins the preview it was raised to. Any other spec, such as an `npm:` alias, a `workspace:` or
- * `file:` link, a dist-tag or a union, has no floor to raise.
- *
- * @returns undefined when the spec has no floor to raise.
- */
-export function raiseRangeFloor(
-  range: string,
-  version: string,
-): string | undefined {
-  const trimmed = range.trim();
-  const floor = FLOOR_RANGE_PATTERN.exec(trimmed);
-  const prefixed = PREFIX_RANGE_PATTERN.exec(trimmed);
-  let raised: string | undefined;
-  if (floor && valid(floor[1])) {
-    raised = `>=${version}${floor[2] ?? ""}`;
-  } else if (prefixed && valid(prefixed[2])) {
-    raised = `${prefixed[1]}${version}`;
-  }
-  if (raised !== undefined && prerelease(version)) {
-    raised = version;
-  }
-  return raised !== undefined && acceptsVersion(raised, version)
-    ? raised
-    : undefined;
-}
-
-/**
- * The installed versions of `packageName` a module may be raised to. Every
+ * The installed versions of `packageName` a module may be moved to. Every
  * module loads the core's own copy of `@antelopejs/interface-core`, so that
  * copy is its only candidate: a newer one declares handlers the core lacks.
  */
@@ -212,16 +179,6 @@ function findTargetVersion(
 
 function describeModule(manifest: ModuleManifest | undefined, id: string) {
   return manifest?.version ? `${id}@${manifest.version}` : id;
-}
-
-function dependencyField(
-  manifest: ModuleManifest,
-  packageName: string,
-): DependencyField {
-  const dependencies = manifest.manifest.dependencies;
-  return dependencies && Object.hasOwn(dependencies, packageName)
-    ? "dependencies"
-    : "optionalDependencies";
 }
 
 interface BumpContext {
@@ -274,17 +231,14 @@ function bumpConsumer(
         { ...base, kind: "dependency", folder: manifest.folder, ...installed },
       ];
     }
-    const to = raiseRangeFloor(consumer.range, context.target);
-    return to === undefined
+    return validRange(consumer.range) === null
       ? []
       : [
           {
             ...base,
             kind: "range",
             folder: normalizeExistingPath(manifest.folder),
-            field: dependencyField(manifest, context.packageName),
             from: consumer.range,
-            to,
           },
         ];
   }
@@ -298,11 +252,14 @@ function bumpConsumer(
 /**
  * Lists the changes that give every module the copy of `packageName` that
  * all their ranges accept. A module the project owns (a local folder) whose
- * copy is older raises its range; one whose folder lies under `node_modules`
- * names the project dependency to raise instead. An npm module whose older
- * copy is the shared one resolves its dependencies again. Other npm modules are left
- * alone: a launch redirects them to the shared copy. Nothing is listed when
- * no installed copy satisfies every range.
+ * copy is older updates that package inside its declared range, which is never
+ * edited; a declared spec that is no version range, such as an `npm:` alias, a
+ * `workspace:` or `file:` link or a dist-tag, is left alone. A module whose
+ * folder lies under `node_modules` names the project dependency to raise
+ * instead. An npm module whose older copy is the shared one resolves its
+ * dependencies again. Other npm modules are left alone: a launch redirects
+ * them to the shared copy. Nothing is listed when no installed copy satisfies
+ * every range.
  *
  * @param modules the manifest of each loaded module, by module id.
  */

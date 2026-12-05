@@ -1,30 +1,30 @@
 import type { AntelopeConfig } from "@antelopejs/interface-core/config";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { lt, valid } from "semver";
+import { eq, valid } from "semver";
 
 import {
   interfaceRangesModule,
   type ProjectInterfaceCheck,
 } from "../../../../core/build";
-import type {
-  DependencyBump,
-  InterfaceBump,
-  RangeBump,
-  RelockBump,
+import {
+  type DependencyBump,
+  type InterfaceBump,
+  type RangeBump,
+  type RelockBump,
 } from "../../../../core/modules";
 import {
   CliError,
   type CliProblem,
   displayPath,
   ExecuteCMD,
-  getInstallCommand,
   getProcessUi,
+  getUpdatePackagesPlan,
   type InterfaceRangeConflict,
   InterfaceResolutionError,
   runTask,
 } from "../../../../core/output";
 import { resolvePackage } from "../../../../utils";
-import { readModuleManifest, writeModuleManifest } from "../../../common";
 import { scopedCommand } from "../../shared/next-steps";
 import { refreshModuleLocks } from "./module-locks";
 
@@ -106,10 +106,8 @@ function manifestPath(folder: string): string {
 
 /** One line naming a bump: the module, the package and the exact change. */
 function describeBump(bump: InterfaceBump): string {
-  const { arrow } = getProcessUi().symbols;
   if (bump.kind === "range") {
-    const manifest = manifestPath(bump.folder);
-    return `${bump.packageName}: ${bump.from} ${arrow} ${bump.to} in ${manifest}, ${requiredByText(bump)}`;
+    return `${bump.packageName}: ${bump.from} in ${manifestPath(bump.folder)} admits ${bump.target}, updating it there gives it, ${requiredByText(bump)}`;
   }
   if (bump.kind === "dependency") {
     return `${bump.moduleId} installs ${bump.packageName} ${bump.current} from the ${bump.dependency} dependency; ${bump.target} is ${requiredByText(bump)}`;
@@ -121,11 +119,15 @@ function fixHint(options: InterfaceCheckOptions): string {
   return `Run ${scopedCommand(`${options.command} ${FIX_FLAG}`, options)} to apply the changes`;
 }
 
-/** The bumps `--fix` applies: never a package.json under `node_modules`. */
+/**
+ * The bumps `--fix` applies: never a package.json under `node_modules`, and
+ * never a range edit for a bump no launch needs, whose declared floor stays as
+ * its author chose it.
+ */
 function isFixable(
   bump: InterfaceBump,
 ): bump is Exclude<InterfaceBump, DependencyBump> {
-  return bump.kind !== "dependency";
+  return bump.kind === "relock" || (bump.kind === "range" && bump.required);
 }
 
 function dependencyFix(bump: DependencyBump): string {
@@ -155,37 +157,49 @@ function bumpFixes(
   ];
 }
 
+/**
+ * Moves each bumped package of the module in `folder` to exactly its target
+ * with one targeted update, since a plain install keeps a copy its lockfile
+ * already satisfies and an update to the newest copy of the range can pass the
+ * target. package.json is left byte for byte as it was.
+ */
 async function applyRangeBumps(folder: string, bumps: RangeBump[]) {
-  const manifest = await readModuleManifest(folder);
-  if (!manifest) {
-    return;
+  const plan = await getUpdatePackagesPlan(
+    folder,
+    bumps.map(({ packageName, target }) => ({
+      name: packageName,
+      version: target,
+    })),
+  );
+  const manifest = path.join(folder, "package.json");
+  const original = await readFile(manifest);
+  try {
+    await runTask(
+      `Updating ${bumps.map(({ packageName }) => packageName).join(", ")} in ${displayPath(folder)}`,
+      () => ExecuteCMD(plan.update, { cwd: folder }),
+      { done: `Updated the interface packages in ${displayPath(folder)}` },
+    );
+  } finally {
+    if (!(await readFile(manifest)).equals(original)) {
+      await writeFile(manifest, original);
+    }
   }
-  bumps.forEach((bump) => {
-    manifest[bump.field] = {
-      ...manifest[bump.field],
-      [bump.packageName]: bump.to,
-    };
-  });
-  await writeModuleManifest(folder, manifest);
-  bumps.forEach((bump) =>
-    getProcessUi().message(
-      "success",
-      `Raised ${bump.packageName} to ${bump.to} in ${manifestPath(bump.folder)}`,
-    ),
-  );
-  const command = await getInstallCommand(folder, false, undefined, "update");
-  await runTask(
-    `Installing the dependencies of ${displayPath(folder)}`,
-    () => ExecuteCMD(command, { cwd: folder }),
-    { done: `Installed the dependencies of ${displayPath(folder)}` },
-  );
+  const { relock } = plan;
+  if (relock) {
+    await runTask(
+      `Updating the lockfile of ${displayPath(folder)}`,
+      () => ExecuteCMD(relock, { cwd: folder }),
+      { done: `Updated the lockfile of ${displayPath(folder)}` },
+    );
+  }
   bumps.forEach(ensureTargetInstalled);
 }
 
 /**
- * Checks that the install after a range bump left the module on a copy at
- * least as new as the target: a package manager skips an optional dependency
- * it cannot fetch, and a check of a module without a copy finds nothing.
+ * Checks that the update after a range bump left the module on exactly the
+ * target copy: a package manager skips an optional dependency it cannot fetch,
+ * a check of a module without a copy finds nothing, and a copy above the
+ * target is not the one the other modules were checked against.
  *
  * @throws CliError naming the module, the package and the copy it got.
  */
@@ -193,14 +207,14 @@ function ensureTargetInstalled(bump: RangeBump): void {
   const installed = valid(
     resolvePackage(bump.packageName, bump.folder)?.version,
   );
-  if (installed && !lt(installed, bump.target)) {
+  if (installed && eq(installed, bump.target)) {
     return;
   }
   throw new CliError({
     title: `Could not install ${bump.packageName} ${bump.target} for ${bump.moduleId}`,
-    reason: `${manifestPath(bump.folder)} now asks for ${bump.to}, but its dependencies hold ${installed ?? "no copy"} of ${bump.packageName}.`,
+    reason: `${manifestPath(bump.folder)} still declares ${bump.from}, which admits ${bump.target}, but the update did not land on it: its dependencies hold ${installed ?? "no copy"} of ${bump.packageName}.`,
     fixes: [
-      `Check that the registry serves ${bump.packageName} ${bump.target}, then install the dependencies of ${displayPath(bump.folder)} again`,
+      `Look in ${displayPath(bump.folder)} for what keeps ${bump.packageName} on ${installed ?? "no copy"}: an override or resolution, a lockfile another package manager owns, a registry that does not serve ${bump.target}, or a failed install in the output above`,
     ],
   });
 }
@@ -244,11 +258,34 @@ function warnDrift(bumps: InterfaceBump[], options: InterfaceCheckOptions) {
   );
 }
 
+function unreachedFixes(
+  bump: InterfaceBump,
+  options: InterfaceCheckOptions,
+): string[] {
+  if (bump.kind === "dependency") {
+    return [dependencyFix(bump)];
+  }
+  const registry = `Check that the registry serves ${bump.packageName} ${bump.target} to ${bump.moduleId}`;
+  if (bump.kind === "range") {
+    return [
+      registry,
+      `Or find what keeps ${bump.packageName} off ${bump.target} in ${displayPath(bump.folder)}, such as an override, a resolution or a dependency that pins another copy, then run ${scopedCommand(`${UPDATE_COMMAND} ${FIX_FLAG}`, options)} again`,
+    ];
+  }
+  return [
+    registry,
+    `Or update ${bump.moduleId} to a release that depends on ${bump.packageName} ${bump.target}`,
+  ];
+}
+
 /**
  * What a check after `--fix` reports for the bumps still pending: resolving
  * again did not reach the target, so running `--fix` again would not either.
  */
-function unreachedProblem(bumps: InterfaceBump[]): CliProblem {
+function unreachedProblem(
+  bumps: InterfaceBump[],
+  options: InterfaceCheckOptions,
+): CliProblem {
   return {
     title: UNREACHED_TITLE,
     reason: UNREACHED_REASON,
@@ -256,14 +293,7 @@ function unreachedProblem(bumps: InterfaceBump[]): CliProblem {
       (bump) =>
         `${bump.moduleId} still installs ${bump.packageName} ${bump.current}, and ${bump.target} is ${requiredByText(bump)}`,
     ),
-    fixes: bumps.flatMap((bump) =>
-      bump.kind === "dependency"
-        ? [dependencyFix(bump)]
-        : [
-            `Check that the registry serves ${bump.packageName} ${bump.target} to ${bump.moduleId}`,
-            `Or update ${bump.moduleId} to a release that depends on ${bump.packageName} ${bump.target}`,
-          ],
-    ),
+    fixes: bumps.flatMap((bump) => unreachedFixes(bump, options)),
   };
 }
 
@@ -293,7 +323,7 @@ export async function checkInterfaceVersions(
   );
   const required = result.bumps.filter((bump) => bump.required);
   if (options.fix && required.some(isFixable)) {
-    return new CliError(unreachedProblem(required));
+    return new CliError(unreachedProblem(required, options));
   }
   if (required.length > 0) {
     return new CliError({

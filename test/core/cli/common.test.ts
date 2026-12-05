@@ -11,7 +11,6 @@ import {
   readModuleManifest,
   readUserConfig,
   writeConfig,
-  writeModuleManifest,
   writeUserConfig,
 } from "../../../src/cli";
 import { tsConfigFileModule as tsConfigFile } from "../../../src/core/config";
@@ -139,10 +138,9 @@ import { cleanupTempDir, makeTempDir } from "../../helpers/temp";
     registerModuleManifest = () => {
       it("writes and reads package.json manifest", async () => {
         const fs = new InMemoryFileSystem();
-        await writeModuleManifest(
-          "/module",
-          { name: "mod", version: "1.0.0" },
-          fs,
+        await fs.writeFile(
+          "/module/package.json",
+          JSON.stringify({ name: "mod", version: "1.0.0" }),
         );
         const manifest = await readModuleManifest("/module", fs);
         expect(manifest?.name).to.equal("mod");

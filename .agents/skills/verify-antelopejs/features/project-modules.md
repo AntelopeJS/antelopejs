@@ -30,7 +30,7 @@ docs:
 - `modules-add-unreachable-package`: error path: an npm package the offline store cannot serve exits 1 and leaves the tree identical.
 - `modules-install`: `install --git <manifest> --yes` adds the provider of an unimplemented interface; `dev` then serves the consumer's greeting.
 - `modules-install-range-conflict`: error path: `install --yes` adds `greeter-provider`, then exits 1 because the consumer's `^2.0.0` excludes the shared `verify-greeter` 1.0.0; the added provider stays in the configuration.
-- `modules-install-shared-copy-by-version`: two local modules hold verify-greeter 1.0.0 (`^1.0.0`) and 1.1.0 (`^1.1.0`), and nothing implements it. `install --yes` and `build` pass on the shared 1.1.0, and `install` warns with the exact bump of the consumer's range.
+- `modules-install-shared-copy-by-version`: two local modules hold verify-greeter 1.0.0 (`^1.0.0`) and 1.1.0 (`^1.1.0`), and nothing implements it. `install --yes` and `build` pass on the shared 1.1.0, and `install` warns that the consumer's `^1.0.0` in `./consumer/package.json` admits 1.1.0 and that updating it there gives it.
 - `modules-update-dry-run`: empty path: no npm module, `Nothing to update`, configuration unchanged.
 
 ## How to get to it (user POV)

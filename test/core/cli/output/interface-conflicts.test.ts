@@ -22,7 +22,7 @@ const LEGACY_COPY = {
 };
 const UPDATE_LEGACY_FIX =
   "Update legacy to a release that supports @antelopejs/interface-core 0.1.1";
-const WIDEN_LEGACY_RANGE_FIX =
+const EXTEND_LEGACY_RANGE_FIX =
   'Or depend on "@antelopejs/interface-core": "^0.1.1" in the package.json of legacy, then reinstall its dependencies';
 
 function rangeConflict(
@@ -68,7 +68,7 @@ describe("interface conflict translation", () => {
         `  shared copy: ${SHARED_COPY.root}`,
         `  copy of legacy: 0.0.3 at ${LEGACY_COPY.root}`,
       ],
-      fixes: [UPDATE_LEGACY_FIX, WIDEN_LEGACY_RANGE_FIX],
+      fixes: [UPDATE_LEGACY_FIX, EXTEND_LEGACY_RANGE_FIX],
     });
   });
 
@@ -90,7 +90,7 @@ describe("interface conflict translation", () => {
     );
     expect(problem?.fixes).to.deep.equal([
       UPDATE_LEGACY_FIX,
-      WIDEN_LEGACY_RANGE_FIX,
+      EXTEND_LEGACY_RANGE_FIX,
     ]);
   });
 
@@ -122,7 +122,7 @@ describe("interface conflict translation", () => {
     );
     expect(problem?.fixes).to.deep.equal([
       UPDATE_LEGACY_FIX,
-      WIDEN_LEGACY_RANGE_FIX,
+      EXTEND_LEGACY_RANGE_FIX,
       "Update billing to a release that supports @antelopejs/interface-core 0.1.1",
       'Or depend on "@antelopejs/interface-core": "^0.1.1" in the package.json of billing, then reinstall its dependencies',
     ]);
@@ -163,7 +163,7 @@ describe("interface conflict translation", () => {
         `    shared copy: ${SHARED_COPY.root}`,
         `    copy of legacy: 0.0.3 at ${LEGACY_COPY.root}`,
         `  > ${UPDATE_LEGACY_FIX}`,
-        `  > ${WIDEN_LEGACY_RANGE_FIX}`,
+        `  > ${EXTEND_LEGACY_RANGE_FIX}`,
         "",
       ].join("\n"),
     );

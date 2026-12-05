@@ -125,6 +125,72 @@ const UNINSTALL_COMMANDS: Record<
     ),
 };
 
+/** A package and the exact version a targeted update moves it to. */
+interface PackageTarget {
+  name: string;
+  version: string;
+}
+
+interface UpdatePackagesParams {
+  executable: string;
+  ignoreWorkspace: boolean;
+  hasLockfile: boolean;
+  targets: readonly PackageTarget[];
+}
+
+/**
+ * The commands that move packages to exact versions. `update` may rewrite the
+ * declared range in package.json; the caller puts the file back, then runs
+ * `relock`, which brings the lockfile in line with the restored range.
+ */
+interface UpdatePackagesPlan {
+  update: string;
+  relock?: string;
+}
+
+type UpdatePackagesPlanBuilder = (
+  params: UpdatePackagesParams,
+) => UpdatePackagesPlan;
+
+function exactVersions(targets: readonly PackageTarget[]): string {
+  return targets.map(({ name, version }) => `${name}@${version}`).join(" ");
+}
+
+/**
+ * Each plan installs exactly the target versions, never the newest copy a
+ * declared range admits, and writes the lockfile. pnpm's `--no-save` keeps
+ * package.json as it was. Neither npm nor yarn has an exact install that keeps
+ * the range and moves the lockfile: npm's `install --no-save` leaves the
+ * lockfile on the old copy, and yarn 1 has no such flag, so both save the
+ * target as the range and the caller restores package.json. npm then re-reads
+ * the lockfile against the restored range, which keeps the installed copy; the
+ * yarn.lock entry stays keyed by the exact target, so a later yarn install
+ * resolves the range afresh.
+ */
+const UPDATE_COMMANDS: Record<PackageManagerName, UpdatePackagesPlanBuilder> = {
+  pnpm: ({ executable, ignoreWorkspace, targets }) => ({
+    update: compactCommand(
+      `${executable} update ${exactVersions(targets)} --no-save ${ignoreWorkspace ? "--ignore-workspace" : ""}`,
+    ),
+  }),
+  yarn: ({ executable, targets }) => ({
+    update: compactCommand(`${executable} upgrade ${exactVersions(targets)}`),
+  }),
+  npm: ({ executable, hasLockfile, targets }) =>
+    hasLockfile
+      ? {
+          update: compactCommand(
+            `${executable} install ${exactVersions(targets)}`,
+          ),
+          relock: compactCommand(`${executable} install --package-lock-only`),
+        }
+      : {
+          update: compactCommand(
+            `${executable} install ${exactVersions(targets)} --no-save`,
+          ),
+        },
+};
+
 function normalizePackageManager(packageManager?: string): PackageManagerName {
   if (!packageManager) {
     return DEFAULT_PACKAGE_MANAGER;
@@ -360,6 +426,61 @@ export async function getInstallCommand(
     useLegacyPeerDeps,
     ignoreWorkspace: workspaceRoot === undefined,
     fallbackPackageManager: workspaceRoot === undefined ? undefined : "pnpm",
+  });
+}
+
+/**
+ * The package manager whose lockfile `directory` holds, or `undefined` when it
+ * holds none.
+ */
+async function packageManagerOfLockfile(
+  directory: string,
+  fileSystem: IFileSystem,
+): Promise<PackageManagerName | undefined> {
+  for (const name of PACKAGE_MANAGER_NAMES) {
+    if (await hasPackageManagerLockfile(directory, name, fileSystem)) {
+      return name;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The commands that move `targets` to exactly their versions in the project or
+ * module in `directory`, never to a newer copy their declared range admits.
+ * The caller restores package.json between `update` and `relock`, so a range is
+ * never rewritten. A package manager the folder's package.json does not name is
+ * the one whose lockfile the folder holds (npm, then yarn, then pnpm when it
+ * holds several), then pnpm for a folder an enclosing workspace lists, then
+ * npm. The package.json and the lockfile read are those of the workspace root
+ * for a folder a pnpm workspace lists. A folder installed through a workspace
+ * or alone follows {@link getInstallCommand}.
+ *
+ * The lockfile moves with the installed copy, so a package manager that keeps a
+ * copy its lockfile already satisfies, as a plain install does, still
+ * reaches the target.
+ */
+export async function getUpdatePackagesPlan(
+  directory: string,
+  targets: readonly PackageTarget[],
+  fileSystem: IFileSystem = new NodeFileSystem(),
+): Promise<UpdatePackagesPlan> {
+  const workspaceRoot = await findPnpmWorkspaceRoot(directory, fileSystem);
+  const root = workspaceRoot ?? directory;
+  const packageManager = resolvePackageManager(
+    (await getModulePackageManager(root, fileSystem)) ??
+      (await packageManagerOfLockfile(root, fileSystem)) ??
+      (workspaceRoot === undefined ? undefined : "pnpm"),
+  );
+  return UPDATE_COMMANDS[packageManager.name]({
+    executable: packageManager.executable,
+    ignoreWorkspace: workspaceRoot === undefined,
+    hasLockfile: await hasPackageManagerLockfile(
+      root,
+      packageManager.name,
+      fileSystem,
+    ),
+    targets,
   });
 }
 

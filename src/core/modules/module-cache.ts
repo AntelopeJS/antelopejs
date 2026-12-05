@@ -38,10 +38,14 @@ const HELD_CHECK_PAUSE_MS = 25;
 export type CacheKeep = (entry: string) => boolean;
 
 /**
- * What a prune did with the folder of an unused entry: moved it to the trash,
- * found it already gone, or kept it because it could not be moved.
+ * What moving a cache folder to the trash did: moved it to `target`, found it
+ * already gone, or kept it in place because the file system refused the move,
+ * as Windows refuses a folder that a process has as its working directory.
  */
-type TrashOutcome = "moved" | "absent" | "kept";
+type TrashMove =
+  | { outcome: "moved"; target: string }
+  | { outcome: "absent" }
+  | { outcome: "kept"; failure: Error };
 
 /**
  * Whether `entry`, a path relative to the cache with `/` separators, lies in
@@ -251,7 +255,16 @@ export class ModuleCache {
     return folder;
   }
 
+  /**
+   * Moves the folder of `module` to the trash, forgets its version, then
+   * deletes it. The move is one rename, so a folder the file system refuses
+   * to move stays whole and listed.
+   *
+   * @throws when the live run of another process leases the folder, or when
+   * the file system refuses to move it, naming the folder to free.
+   */
   private async removeFolder(module: string, folder: string): Promise<void> {
+    let trashed: string | undefined;
     if (await this.fs.exists(folder)) {
       const holder = await this.findOtherLease(module);
       if (holder !== undefined) {
@@ -259,9 +272,31 @@ export class ModuleCache {
           `Cannot replace ${module} in ${this.path}: ${describeHolder(holder)} uses it, and its folder is incomplete. Stop that run, or wait for it to exit, then try again. If that run is gone, delete ${holder.file}.`,
         );
       }
+      const move = await this.moveToTrash(folder);
+      if (move.outcome === "kept") {
+        throw new Error(
+          `Cannot replace ${module} in ${this.path}: ${folder} cannot be moved (${move.failure.message}). A process is using it, such as a terminal or an editor open in that folder, or a program with one of its files open. Close it, then try again.`,
+        );
+      }
+      if (move.outcome === "moved") {
+        trashed = move.target;
+      }
     }
     await this.clearVersion(module);
-    await this.fs.rm(folder, { recursive: true, force: true });
+    if (trashed !== undefined) {
+      await this.removeTrashed(trashed);
+    }
+  }
+
+  /** Deletes a folder moved to the trash, leaving it for the next prune when the file system refuses. */
+  private async removeTrashed(folder: string): Promise<void> {
+    try {
+      await this.fs.rm(folder, { recursive: true, force: true });
+    } catch {
+      Logger.Debug(
+        `Could not delete ${folder}; the next prune deletes it from the trash`,
+      );
+    }
   }
 
   /**
@@ -462,7 +497,6 @@ export class ModuleCache {
     keys: string[],
     lock: CacheLock,
   ): Promise<string[]> {
-    const trash = path.join(this.path, TRASH_FOLDER);
     const removed: string[] = [];
     const trashed: string[] = [];
     for (const key of keys) {
@@ -472,14 +506,15 @@ export class ModuleCache {
         );
         break;
       }
-      await this.fs.mkdir(trash, { recursive: true });
-      const target = path.join(trash, randomUUID());
-      const outcome = await this.moveToTrash(path.join(this.path, key), target);
-      if (outcome !== "kept") {
-        removed.push(key);
+      const source = path.join(this.path, key);
+      const move = await this.moveToTrash(source);
+      if (move.outcome === "kept") {
+        Logger.Debug(`Could not move ${source} out of the cache; keeping it`);
+        continue;
       }
-      if (outcome === "moved") {
-        trashed.push(target);
+      removed.push(key);
+      if (move.outcome === "moved") {
+        trashed.push(move.target);
       }
     }
     if (removed.length > 0) {
@@ -489,19 +524,19 @@ export class ModuleCache {
     return trashed;
   }
 
-  private async moveToTrash(
-    source: string,
-    target: string,
-  ): Promise<TrashOutcome> {
+  private async moveToTrash(source: string): Promise<TrashMove> {
+    const trash = path.join(this.path, TRASH_FOLDER);
+    await this.fs.mkdir(trash, { recursive: true });
+    const target = path.join(trash, randomUUID());
     try {
       await this.fs.rename(source, target);
-      return "moved";
+      return { outcome: "moved", target };
     } catch (error) {
-      if (error instanceof Error && hasErrorCode(error, "ENOENT")) {
-        return "absent";
+      const failure = error instanceof Error ? error : new Error(String(error));
+      if (hasErrorCode(failure, "ENOENT")) {
+        return { outcome: "absent" };
       }
-      Logger.Debug(`Could not move ${source} out of the cache; keeping it`);
-      return "kept";
+      return { outcome: "kept", failure };
     }
   }
 

@@ -198,3 +198,5 @@ jobs:
     uses: AntelopeJS/.github/.github/workflows/ci-verdict.yml@v2
     with:
       needs: ${{ toJSON(needs) }}
+      required: ${{ format('["ci"{0}{1}{2}{3}{4}{5}]', (needs.select.outputs.tier != 'none') && ',"verify-map"' || '', (needs.select.outputs.tier != 'none') && ',"formal-module-lifecycle"' || '', (needs.select.outputs.tier != 'none') && ',"formal-module-cache-lock"' || '', (needs.select.outputs.tier != 'none') && ',"formal-build-start"' || '', (needs.select.outputs.tier != 'none') && ',"formal-project-env"' || '', (needs.select.outputs.tier != 'none') && ',"package-consumer-node-22"' || '') }}
+      draft: ${{ needs.select.outputs.tier == 'draft' }}

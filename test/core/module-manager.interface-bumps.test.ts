@@ -5,11 +5,7 @@ import { mkdir, rename, symlink } from "node:fs/promises";
 import path from "node:path";
 import { inc } from "semver";
 
-import {
-  ModuleManager,
-  ModuleManifest,
-  raiseRangeFloor,
-} from "../../src/core/modules";
+import { ModuleManager, ModuleManifest } from "../../src/core/modules";
 import { planInterfacePackages } from "../../src/core/runtime";
 import { resolvePackage } from "../../src/utils";
 import {
@@ -111,9 +107,7 @@ describe("ModuleManager interface bumps of a stubbed interface", () => {
           requiredBy: ["cms@1.0.0"],
           required: false,
           folder: path.join(folder, "modules", projectModule),
-          field: "optionalDependencies",
           from: "^0.1.8",
-          to: "^0.1.9",
         },
       ]);
     });
@@ -123,7 +117,7 @@ describe("ModuleManager interface bumps of a stubbed interface", () => {
 describe("ModuleManager interface bumps of an interface named like an Object.prototype member", () => {
   cleanupProjects();
 
-  it("names optionalDependencies as the field of a range bump on an optional-only interface", async () => {
+  it("lists a range bump for an interface package named constructor", async () => {
     const { bumps } = await plan(
       [
         { name: "app", range: "^0.1.8", copy: "0.1.8", optional: true },
@@ -133,30 +127,9 @@ describe("ModuleManager interface bumps of an interface named like an Object.pro
       "constructor",
     );
 
-    expect(
-      bumps.map((bump) => bump.kind === "range" && bump.field),
-    ).to.deep.equal(["optionalDependencies"]);
-  });
-
-  it("names optionalDependencies as the field when the module also declares unrelated dependencies", async () => {
-    const { bumps } = await plan(
-      [
-        {
-          name: "app",
-          range: "^0.1.8",
-          copy: "0.1.8",
-          optional: true,
-          unrelatedDependency: true,
-        },
-        { name: "cms", range: ">=0.1.9 <1.0.0", copy: "0.1.9", optional: true },
-      ],
-      ["cms"],
-      "constructor",
-    );
-
-    expect(
-      bumps.map((bump) => bump.kind === "range" && bump.field),
-    ).to.deep.equal(["optionalDependencies"]);
+    expect(bumps.map(({ kind, moduleId }) => [kind, moduleId])).to.deep.equal([
+      ["range", "app"],
+    ]);
   });
 });
 
@@ -191,9 +164,7 @@ describe("ModuleManager interface bumps of a stubbed preview", () => {
         requiredBy: [],
         required: false,
         folder: path.join(folder, "modules", "app"),
-        field: "optionalDependencies",
         from: ">=0.5.1 <0.6.0",
-        to: "0.5.2-next.113.g5abe1f0",
       },
     ]);
   });
@@ -287,7 +258,7 @@ describe("ModuleManager interface bumps of an implemented interface", () => {
     ]);
   });
 
-  it("raises the range of a local implementation whose copy is older than a project floor", async () => {
+  it("lists a range bump for a local implementation whose copy is older than a project floor", async () => {
     const { bumps } = await plan(
       [
         { name: "app", range: ">=0.3.1 <1.0.0", copy: "0.3.1" },
@@ -304,10 +275,10 @@ describe("ModuleManager interface bumps of an implemented interface", () => {
     expect(
       bumps.map((bump) =>
         bump.kind === "range"
-          ? [bump.moduleId, bump.from, bump.to, bump.required]
+          ? [bump.moduleId, bump.from, bump.target, bump.required]
           : [bump.kind],
       ),
-    ).to.deep.equal([["mongodb", ">=0.3.0 <0.4.0", ">=0.3.1 <0.4.0", true]]);
+    ).to.deep.equal([["mongodb", ">=0.3.0 <0.4.0", "0.3.1", true]]);
   });
 
   it("lists no bump when no installed copy satisfies every range", async () => {
@@ -328,7 +299,7 @@ describe("ModuleManager interface bumps of an implemented interface", () => {
     expect(bumps).to.deep.equal([]);
   });
 
-  it("leaves a local module whose spec has no floor to raise, such as an npm alias", async () => {
+  it("leaves a local module whose spec is no version range, such as an npm alias", async () => {
     const { bumps } = await plan(
       [
         {
@@ -408,7 +379,7 @@ describe("ModuleManager interface bumps of a workspace package linked under node
     },
   ];
 
-  it("raises the range of the project's own package that node_modules/<name> links to", async () => {
+  it("lists a range bump for the project's own package that node_modules/<name> links to", async () => {
     const link = path.join("node_modules", "storage");
     const { folder, bumps } = await plan(
       modules,
@@ -467,29 +438,33 @@ describe("ModuleManager interface bumps of a workspace package linked under node
   });
 });
 
-describe("raiseRangeFloor", () => {
-  const cases: Array<[string, string, string | undefined]> = [
-    [">=0.3.0 <0.4.0", "0.3.1", ">=0.3.1 <0.4.0"],
-    [">=0.1.8", "0.1.9", ">=0.1.9"],
-    ["^0.1.8", "0.1.9", "^0.1.9"],
-    ["~1.2.0", "1.2.3", "~1.2.3"],
-    ["0.1.8", "0.1.9", "0.1.9"],
-    ["^0.4.3", "0.4.4-next.121.g5d83533", "0.4.4-next.121.g5d83533"],
-    ["~0.4.3", "0.4.4-next.1", "0.4.4-next.1"],
-    [">=0.4.3 <0.5.0", "0.4.4-next.1", "0.4.4-next.1"],
-    ["0.4.4-next.1", "0.4.4-next.2", "0.4.4-next.2"],
-    ["workspace:^0.4.3", "0.4.4-next.1", undefined],
-    ["0.1.x || 0.2.x", "0.2.1", undefined],
-    ["npm:@other-scope/auth-fork@^0.1.8", "0.1.9", undefined],
-    ["workspace:*", "0.1.9", undefined],
-    ["file:../interface", "0.1.9", undefined],
-    ["latest", "0.1.9", undefined],
-    [">=next", "0.1.9", undefined],
+describe("ModuleManager interface bumps by declared spec", () => {
+  cleanupProjects();
+
+  const consumers = (range: string) => [
+    { name: "app", range, copy: "0.1.8", optional: true },
+    { name: "cms", range: ">=0.1.9 <1.0.0", copy: "0.1.9", optional: true },
   ];
 
-  for (const [range, version, expected] of cases) {
-    it(`raises ${range} to ${expected ?? "nothing"} for ${version}`, () => {
-      expect(raiseRangeFloor(range, version)).to.equal(expected);
+  for (const range of ["0.1.x || 0.2.x", ">=0.1.8 <0.2.0", "~0.1.8", "*"]) {
+    it(`lists a range bump for a local module declaring ${range}`, async () => {
+      const { bumps } = await plan(consumers(range), ["cms"]);
+
+      expect(bumps.map(({ kind }) => kind)).to.deep.equal(["range"]);
+    });
+  }
+
+  for (const spec of [
+    "workspace:^0.1.8",
+    "workspace:*",
+    "file:../interface",
+    "latest",
+    ">=next",
+  ]) {
+    it(`lists no bump for a local module declaring ${spec}, which is no version range`, async () => {
+      const { bumps } = await plan(consumers(spec), ["cms"]);
+
+      expect(bumps).to.deep.equal([]);
     });
   }
 });
