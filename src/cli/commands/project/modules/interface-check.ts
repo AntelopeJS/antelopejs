@@ -258,7 +258,10 @@ function warnDrift(bumps: InterfaceBump[], options: InterfaceCheckOptions) {
   );
 }
 
-function unreachedFixes(bump: InterfaceBump): string[] {
+function unreachedFixes(
+  bump: InterfaceBump,
+  options: InterfaceCheckOptions,
+): string[] {
   if (bump.kind === "dependency") {
     return [dependencyFix(bump)];
   }
@@ -266,7 +269,7 @@ function unreachedFixes(bump: InterfaceBump): string[] {
   if (bump.kind === "range") {
     return [
       registry,
-      `Or find what keeps ${bump.packageName} off ${bump.target} in ${displayPath(bump.folder)}, such as an override, a resolution or a dependency that pins another copy, then run ${UPDATE_COMMAND} ${FIX_FLAG} again`,
+      `Or find what keeps ${bump.packageName} off ${bump.target} in ${displayPath(bump.folder)}, such as an override, a resolution or a dependency that pins another copy, then run ${scopedCommand(`${UPDATE_COMMAND} ${FIX_FLAG}`, options)} again`,
     ];
   }
   return [
@@ -279,7 +282,10 @@ function unreachedFixes(bump: InterfaceBump): string[] {
  * What a check after `--fix` reports for the bumps still pending: resolving
  * again did not reach the target, so running `--fix` again would not either.
  */
-function unreachedProblem(bumps: InterfaceBump[]): CliProblem {
+function unreachedProblem(
+  bumps: InterfaceBump[],
+  options: InterfaceCheckOptions,
+): CliProblem {
   return {
     title: UNREACHED_TITLE,
     reason: UNREACHED_REASON,
@@ -287,7 +293,7 @@ function unreachedProblem(bumps: InterfaceBump[]): CliProblem {
       (bump) =>
         `${bump.moduleId} still installs ${bump.packageName} ${bump.current}, and ${bump.target} is ${requiredByText(bump)}`,
     ),
-    fixes: bumps.flatMap(unreachedFixes),
+    fixes: bumps.flatMap((bump) => unreachedFixes(bump, options)),
   };
 }
 
@@ -317,7 +323,7 @@ export async function checkInterfaceVersions(
   );
   const required = result.bumps.filter((bump) => bump.required);
   if (options.fix && required.some(isFixable)) {
-    return new CliError(unreachedProblem(required));
+    return new CliError(unreachedProblem(required, options));
   }
   if (required.length > 0) {
     return new CliError({

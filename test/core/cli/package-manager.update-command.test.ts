@@ -1,9 +1,6 @@
 import { expect } from "chai";
 
-import {
-  getUpdatePackagesPlan,
-  type UpdatePackagesPlan,
-} from "../../../src/core/output";
+import { getUpdatePackagesPlan } from "../../../src/core/output";
 import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
 
 const TARGETS = [
@@ -20,7 +17,13 @@ async function folder(files: Record<string, string>) {
 }
 
 describe("getUpdatePackagesPlan", () => {
-  const cases: Array<[string, Record<string, string>, UpdatePackagesPlan]> = [
+  const cases: Array<
+    [
+      string,
+      Record<string, string>,
+      Awaited<ReturnType<typeof getUpdatePackagesPlan>>,
+    ]
+  > = [
     [
       "npm exact, without writing a lockfile it does not have",
       { "package.json": JSON.stringify({ packageManager: "npm" }) },

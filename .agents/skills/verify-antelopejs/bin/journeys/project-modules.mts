@@ -210,7 +210,7 @@ export const journeys: Journey[] = [
       context.expect(install.folder, [
         exitIs(install, 0),
         lacks("stderr", install.stderr, /Incompatible interface package resolution/),
-        has("stderr", install.stderr, /verify-greeter: \^1\.0\.0 (->|→) \^1\.1\.0 in \.\/consumer\/package\.json, required by greeter-reader@1\.0\.0/),
+        has("stderr", install.stderr, /verify-greeter: \^1\.0\.0 in \.\/consumer\/package\.json admits 1\.1\.0, updating it there gives it, required by greeter-reader@1\.0\.0/),
       ]);
       const build = await context.ajs("project build", ["project", "build"], { cwd: greeter });
       context.expect(build.folder, [exitIs(build, 0)]);

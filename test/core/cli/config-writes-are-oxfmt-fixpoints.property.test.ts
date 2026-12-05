@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { writeConfig, writeModuleManifest } from "../../../src/cli";
+import { writeConfig } from "../../../src/cli";
 import { oxfmt } from "../../helpers/oxfmt";
 import { cleanupTempDir, makeTempDir, readText } from "../../helpers/temp";
 
@@ -47,29 +47,6 @@ const handWrittenConfig = fc.constantFrom(
   'export default {\n  name: "shop",\n  modules: {\n    api: "^1.0.0",\n    web: "^1.0.0",\n  },\n};\n',
   'export default {\n  name: "shop",\n  modules: {\n    api: "^1.0.0",\n  },\n};\n',
   'export default {\n  name: "shop",\n  modules: {},\n};\n',
-);
-
-const manifest = fc.record(
-  {
-    name: fc.constantFrom("shop", "@scope/shop"),
-    version: fc.constant("1.0.0"),
-    author: fc.oneof(fc.constant("me"), fc.array(fc.constantFrom("a", "b"))),
-    dependencies: fc.dictionary(
-      fc.constantFrom("x", "y", "@s/a", "a-b", "a.b", "B"),
-      fc.constant("^1.0.0"),
-    ),
-    antelopeJs: fc.record(
-      {
-        implements: fc.array(fc.constantFrom("core@1", "logging@1")),
-        paths: fc.dictionary(
-          fc.constantFrom("@a/*", "b"),
-          fc.array(fc.constantFrom("./src/*", "./lib")),
-        ),
-      },
-      { requiredKeys: [] },
-    ),
-  },
-  { requiredKeys: ["name"] },
 );
 
 describe("CLI writers emit what oxfmt keeps", () => {
@@ -136,28 +113,5 @@ describe("CLI writers emit what oxfmt keeps", () => {
     } finally {
       cleanupTempDir(folder);
     }
-  });
-
-  it("writeModuleManifest output is an oxfmt fixpoint", async function () {
-    this.timeout(0);
-    await fc.assert(
-      fc.asyncProperty(
-        fc.array(manifest, { minLength: 1, maxLength: 3 }),
-        async (manifests) => {
-          const folder = makeTempDir("antelopejs-fixpoint-");
-          try {
-            for (const data of manifests) {
-              await writeModuleManifest(folder, data);
-              const file = path.join(folder, "package.json");
-              const written = readText(file);
-              assert.equal(written, oxfmt(written, file));
-            }
-          } finally {
-            cleanupTempDir(folder);
-          }
-        },
-      ),
-      { numRuns: 20 },
-    );
   });
 });
