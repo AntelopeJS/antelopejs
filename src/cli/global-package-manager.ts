@@ -1,10 +1,10 @@
-import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 
 import {
   buildProcessInvocation,
   DEFAULT_PACKAGE_MANAGER,
+  loadChildProcess,
   packageManagerExecutable,
   type PackageManagerName,
 } from "../core/output";
@@ -145,12 +145,16 @@ export const nodeGlobalRootResolver: GlobalRootResolver = async (
 ) => {
   const command = getGlobalRootCommand(packageManager);
   const invocation = buildProcessInvocation(command.executable, command.args);
-  const result = spawnSync(invocation.executable, invocation.args, {
-    encoding: "utf8",
-    timeout: GLOBAL_ROOT_TIMEOUT_MS,
-    stdio: ["ignore", "pipe", "ignore"],
-    windowsVerbatimArguments: invocation.windowsVerbatimArguments,
-  });
+  const result = loadChildProcess().spawnSync(
+    invocation.executable,
+    invocation.args,
+    {
+      encoding: "utf8",
+      timeout: GLOBAL_ROOT_TIMEOUT_MS,
+      stdio: ["ignore", "pipe", "ignore"],
+      windowsVerbatimArguments: invocation.windowsVerbatimArguments,
+    },
+  );
   if (result.error || result.status !== 0) {
     return undefined;
   }

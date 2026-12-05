@@ -1,5 +1,5 @@
 import type { Command } from "commander";
-import { type ChildProcess, fork } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import fs, { unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -8,6 +8,7 @@ import { ModuleCache } from "../../../core/modules";
 import {
   getProcessUi,
   info,
+  loadChildProcess,
   reportFailure,
   warning,
 } from "../../../core/output";
@@ -180,7 +181,7 @@ async function launchWithInspector(options: DevCommandOptions): Promise<void> {
 
   writeFileSync(runnerPath, runnerScript);
 
-  const child = fork(runnerPath, [], {
+  const child = loadChildProcess().fork(runnerPath, [], {
     stdio: "inherit",
     execArgv: [inspectArg],
     env: buildRunnerEnv(options),

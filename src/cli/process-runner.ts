@@ -1,9 +1,9 @@
-import { spawn } from "node:child_process";
 import { constants } from "node:os";
 
 import {
   buildProcessInvocation,
   FAILURE_EXIT_CODE,
+  loadChildProcess,
   SIGNAL_EXIT_CODE_OFFSET,
 } from "../core/output";
 
@@ -56,7 +56,10 @@ interface SignalForwarder {
   handler: () => void;
 }
 
-const nodeProcessRunner: ProcessRunner = { spawn };
+const nodeProcessRunner: ProcessRunner = {
+  spawn: (executable, args, options) =>
+    loadChildProcess().spawn(executable, args, options),
+};
 
 function exitCodeFromSignal(signal: string): number {
   const signalNumber = SIGNAL_NUMBERS.get(signal);

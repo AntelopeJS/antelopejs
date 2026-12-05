@@ -101,6 +101,9 @@ function expectDependencies(moduleDir: string) {
         });
         expect(stubs.savePackageManager.calledWith("pnpm")).to.equal(true);
         expect(stubs.gitInit.calledOnce).to.equal(true);
+        expect(stubs.gitInit.firstCall.args[1]).to.include({
+          windowsHide: true,
+        });
       });
 
       it("leaves nothing behind when a later question is cancelled", async () => {

@@ -7,7 +7,20 @@ export default defineConfig({
   overrides: [
     {
       files: ["src/**"],
-      rules: { "typescript/no-explicit-any": "error" },
+      rules: {
+        "typescript/no-explicit-any": "error",
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            paths: ["child_process", "node:child_process"].map((name) => ({
+              name,
+              allowTypeImports: true,
+              message:
+                "Start processes through loadChildProcess() from src/core/output, which hides their console window on Windows.",
+            })),
+          },
+        ],
+      },
     },
     {
       files: ["src/cli/commands/**"],
