@@ -1,6 +1,9 @@
 import { expect } from "chai";
 
-import { getUpdatePackagesCommand } from "../../../src/core/output";
+import {
+  getUpdatePackagesPlan,
+  type UpdatePackagesPlan,
+} from "../../../src/core/output";
 import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
 
 const TARGETS = [
@@ -16,42 +19,72 @@ async function folder(files: Record<string, string>) {
   return fs;
 }
 
-describe("getUpdatePackagesCommand", () => {
-  const cases: Array<[string, Record<string, string>, string]> = [
+describe("getUpdatePackagesPlan", () => {
+  const cases: Array<[string, Record<string, string>, UpdatePackagesPlan]> = [
     [
-      "npm without saving a range",
+      "npm exact, without writing a lockfile it does not have",
       { "package.json": JSON.stringify({ packageManager: "npm" }) },
-      "npm update @scope/a b --no-save",
+      { update: "npm install @scope/a@1.2.3 b@0.4.5 --no-save" },
+    ],
+    [
+      "npm exact, then the lockfile read again against the restored range",
+      {
+        "package.json": JSON.stringify({ packageManager: "npm" }),
+        "package-lock.json": "",
+      },
+      {
+        update: "npm install @scope/a@1.2.3 b@0.4.5",
+        relock: "npm install --package-lock-only",
+      },
     ],
     [
       "pnpm pinned to the exact versions, alone",
       { "package.json": JSON.stringify({ packageManager: "pnpm" }) },
-      "pnpm update @scope/a@1.2.3 b@0.4.5 --no-save --ignore-workspace",
+      {
+        update:
+          "pnpm update @scope/a@1.2.3 b@0.4.5 --no-save --ignore-workspace",
+      },
     ],
     [
-      "yarn without --latest",
+      "yarn pinned to the exact versions",
       { "package.json": JSON.stringify({ packageManager: "yarn" }) },
-      "yarn upgrade @scope/a b",
+      { update: "yarn upgrade @scope/a@1.2.3 b@0.4.5" },
     ],
     [
       "the manager of the lockfile when package.json names none (pnpm)",
       { "package.json": "{}", "pnpm-lock.yaml": "" },
-      "pnpm update @scope/a@1.2.3 b@0.4.5 --no-save --ignore-workspace",
+      {
+        update:
+          "pnpm update @scope/a@1.2.3 b@0.4.5 --no-save --ignore-workspace",
+      },
     ],
     [
       "the manager of the lockfile when package.json names none (yarn)",
       { "package.json": "{}", "yarn.lock": "" },
-      "yarn upgrade @scope/a b",
+      { update: "yarn upgrade @scope/a@1.2.3 b@0.4.5" },
     ],
     [
-      "npm for an npm lockfile",
-      { "package.json": "{}", "package-lock.json": "" },
-      "npm update @scope/a b --no-save",
+      "npm before yarn and pnpm when the folder holds several lockfiles",
+      {
+        "package.json": "{}",
+        "pnpm-lock.yaml": "",
+        "yarn.lock": "",
+        "package-lock.json": "",
+      },
+      {
+        update: "npm install @scope/a@1.2.3 b@0.4.5",
+        relock: "npm install --package-lock-only",
+      },
+    ],
+    [
+      "yarn before pnpm when the folder holds both lockfiles",
+      { "package.json": "{}", "pnpm-lock.yaml": "", "yarn.lock": "" },
+      { update: "yarn upgrade @scope/a@1.2.3 b@0.4.5" },
     ],
     [
       "npm without a lockfile",
       { "package.json": "{}" },
-      "npm update @scope/a b --no-save",
+      { update: "npm install @scope/a@1.2.3 b@0.4.5 --no-save" },
     ],
     [
       "pnpm through the workspace that lists the folder",
@@ -59,19 +92,15 @@ describe("getUpdatePackagesCommand", () => {
         "package.json": "{}",
         "pnpm-workspace.yaml": "packages:\n  - .\n",
       },
-      "pnpm update @scope/a@1.2.3 b@0.4.5 --no-save",
+      { update: "pnpm update @scope/a@1.2.3 b@0.4.5 --no-save" },
     ],
   ];
 
   for (const [name, files, expected] of cases) {
     it(`gives ${name}`, async () => {
       expect(
-        await getUpdatePackagesCommand(
-          "/project",
-          TARGETS,
-          await folder(files),
-        ),
-      ).to.equal(expected);
+        await getUpdatePackagesPlan("/project", TARGETS, await folder(files)),
+      ).to.deep.equal(expected);
     });
   }
 });
