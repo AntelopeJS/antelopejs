@@ -3,6 +3,8 @@ import type {
   CommonOptions,
   ExecFileOptions,
   ExecOptions,
+  ExecSyncOptions,
+  ExecSyncOptionsWithBufferEncoding,
   ExecSyncOptionsWithStringEncoding,
   ForkOptions,
   SpawnOptions,
@@ -44,6 +46,9 @@ export interface HiddenChildProcess {
     callback: CommandOutputCallback,
   ): ChildProcess;
   execSync(command: string, options: ExecSyncOptionsWithStringEncoding): string;
+  execSync(command: string, options: ExecSyncOptionsWithBufferEncoding): Buffer;
+  /** Node returns `null` when `stdio` ignores the output. */
+  execSync(command: string, options?: ExecSyncOptions): string | Buffer | null;
   fork(
     modulePath: string,
     args: readonly string[],
@@ -71,13 +76,31 @@ function builtin(): ChildProcessModule {
   return process.getBuiltinModule("node:child_process");
 }
 
+function hiddenExecSync(
+  command: string,
+  options: ExecSyncOptionsWithStringEncoding,
+): string;
+function hiddenExecSync(
+  command: string,
+  options: ExecSyncOptionsWithBufferEncoding,
+): Buffer;
+function hiddenExecSync(
+  command: string,
+  options?: ExecSyncOptions,
+): string | Buffer | null;
+function hiddenExecSync(
+  command: string,
+  options: ExecSyncOptions = {},
+): string | Buffer | null {
+  return builtin().execSync(command, hideWindow(options));
+}
+
 const hiddenChildProcess: HiddenChildProcess = {
   exec: (command, options, callback) =>
     builtin().exec(command, hideWindow(options), callback),
   execFile: (file, args, options, callback) =>
     builtin().execFile(file, args, hideWindow(options), callback),
-  execSync: (command, options) =>
-    builtin().execSync(command, hideWindow(options)),
+  execSync: hiddenExecSync,
   fork: (modulePath, args, options) =>
     builtin().fork(modulePath, args, hideWindow(options)),
   spawn: (command, args, options) =>

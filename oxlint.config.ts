@@ -4,11 +4,13 @@ import { antelopePreset } from "@antelopejs/tooling-configs/oxc/lint";
 export default defineConfig({
   extends: [antelopePreset()],
   options: { typeAware: true },
+  jsPlugins: ["./tools/lint/no-direct-child-process.ts"],
   overrides: [
     {
       files: ["src/**"],
       rules: {
         "typescript/no-explicit-any": "error",
+        "core-local/no-direct-child-process": "error",
         "eslint/no-restricted-imports": [
           "error",
           {

@@ -204,7 +204,6 @@ function normalizePackageManager(packageManager?: string): PackageManagerName {
 function hasCorepack(): boolean {
   try {
     loadChildProcess().execSync("corepack --version", {
-      encoding: "utf8",
       stdio: "ignore",
     });
     return true;
