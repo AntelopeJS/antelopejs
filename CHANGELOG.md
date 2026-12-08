@@ -1,5 +1,32 @@
 # Changelog
 
+## v1.25.4
+
+[compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.25.3...v1.25.4)
+
+### 🩹 Fixes
+
+- **module-cache:** Replace a cached folder through the trash and name it when it is busy ([#640](https://github.com/AntelopeJS/antelopejs/pull/640))
+- **cli:** Leave declared interface ranges alone when modules update --fix installs a newer copy ([#644](https://github.com/AntelopeJS/antelopejs/pull/644))
+- **cli:** Drop the unreachable range widening of modules update --fix ([#645](https://github.com/AntelopeJS/antelopejs/pull/645))
+- **cli:** Move a local module's interface copy to the target with a targeted update in modules update --fix ([#647](https://github.com/AntelopeJS/antelopejs/pull/647))
+- **cli:** Install the exact target in modules update --fix with npm and yarn ([#648](https://github.com/AntelopeJS/antelopejs/pull/648))
+- **cli:** Finish the modules update --fix cleanup ([#649](https://github.com/AntelopeJS/antelopejs/pull/649))
+- **output:** Start every command with windowsHide so Windows opens no console window ([#642](https://github.com/AntelopeJS/antelopejs/pull/642))
+- **output:** Type execSync like Node's overloads and refuse require of child_process ([#650](https://github.com/AntelopeJS/antelopejs/pull/650))
+
+### 🏡 Chore
+
+- **deps:** Update @antelopejs/tooling-configs to 0.10.20 ([#641](https://github.com/AntelopeJS/antelopejs/pull/641))
+- **deps:** Update @antelopejs/tooling-configs to 0.10.21 ([#643](https://github.com/AntelopeJS/antelopejs/pull/643))
+- **deps:** Update antelopejs tooling configs ([#646](https://github.com/AntelopeJS/antelopejs/pull/646))
+- **deps:** Update non-major dependencies ([#652](https://github.com/AntelopeJS/antelopejs/pull/652))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+- Maxime Westhoven
+
 ## v1.25.3
 
 [compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.25.2...v1.25.3)
