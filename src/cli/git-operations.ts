@@ -194,7 +194,8 @@ export async function loadInterfacesFromGit(
  * scaffold never checks out: the template's own agent layer (its verification
  * skill and the symlinks that expose it), and the workflows and scripts that
  * maintain the template repository itself, whose jobs a project would skip on
- * every run. `.claude/settings.json` is not listed because templates ship it
+ * every run, along with the template's Renovate config, since a project sets
+ * up its own. `.claude/settings.json` is not listed because templates ship it
  * on purpose. They are left out through a sparse checkout, so files the target
  * directory already holds at these paths are kept.
  */
@@ -204,6 +205,7 @@ export const SCAFFOLD_EXCLUDED_PATHS = [
   ".github/workflows/module-locks.yml",
   ".github/workflows/next-canary.yml",
   ".github/scripts",
+  "renovate.json",
 ] as const;
 
 function scaffoldSparsePatterns(): string {
