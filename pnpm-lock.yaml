@@ -73,8 +73,8 @@ importers:
         specifier: ~0.2.0
         version: 0.2.2(@antelopejs/interface-core@0.5.4)
       '@antelopejs/tooling-configs':
-        specifier: 0.10.24-next.570.g6599fb4
-        version: 0.10.24-next.570.g6599fb4(eslint-plugin-perfectionist@5.14.0(eslint@10.10.0(jiti@2.7.0))(typescript@5.9.3))(knip@6.51.0(@clack/prompts@1.9.0))(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))
+        specifier: ~0.11.0
+        version: 0.11.0(eslint-plugin-perfectionist@5.14.0(eslint@10.10.0(jiti@2.7.0))(typescript@5.9.3))(knip@6.51.0(@clack/prompts@1.9.0))(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))
       '@types/chai':
         specifier: ^5.0.0
         version: 5.2.3
@@ -190,8 +190,8 @@ packages:
     peerDependencies:
       '@antelopejs/interface-core': '>=0.5.1 <0.6.0'
 
-  '@antelopejs/tooling-configs@0.10.24-next.570.g6599fb4':
-    resolution: {integrity: sha512-Bs5ZVH6WgRq+MCd+Ixi5GomrOayByarTl2OphJ7aVqdAEoe9osv5y7v990XS8TPa0BimvDUqTxab+65ZkjTvjw==}
+  '@antelopejs/tooling-configs@0.11.0':
+    resolution: {integrity: sha512-QqKcZbHhxO+YLaO9liLkEa7hYzvpuoq1BVYXuuC0meJqFeUs5w7ZEDfTMKixFf7IoLKX08fIz1NtaedIp3TH9A==}
     engines: {node: '>=22.18.0'}
     hasBin: true
     peerDependencies:
@@ -2767,7 +2767,7 @@ snapshots:
     dependencies:
       '@antelopejs/interface-core': 0.5.4
 
-  '@antelopejs/tooling-configs@0.10.24-next.570.g6599fb4(eslint-plugin-perfectionist@5.14.0(eslint@10.10.0(jiti@2.7.0))(typescript@5.9.3))(knip@6.51.0(@clack/prompts@1.9.0))(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))':
+  '@antelopejs/tooling-configs@0.11.0(eslint-plugin-perfectionist@5.14.0(eslint@10.10.0(jiti@2.7.0))(typescript@5.9.3))(knip@6.51.0(@clack/prompts@1.9.0))(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))':
     dependencies:
       '@oxlint/plugins': 1.96.0
       dts-bundle-generator: 9.5.1
@@ -3464,7 +3464,7 @@ snapshots:
       '@typescript-eslint/types': 8.74.0
       '@typescript-eslint/visitor-keys': 8.74.0
       debug: 4.4.3(supports-color@8.1.1)
-      minimatch: 11.0.10
+      minimatch: 11.0.11
       semver: 7.8.6
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@5.9.3)
@@ -4040,7 +4040,7 @@ snapshots:
 
   glob@14.0.6:
     dependencies:
-      minimatch: 11.0.10
+      minimatch: 11.0.11
       minipass: 7.1.3
       path-scurry: 3.0.0
 
@@ -4310,7 +4310,7 @@ snapshots:
   minimatch@11.0.10:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
-      brace-expansion: 5.1.2
+      brace-expansion: 5.1.4
 
   minimatch@11.0.11:
     dependencies:

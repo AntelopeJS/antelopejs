@@ -1,6 +1,6 @@
 {
   "name": "@antelopejs/core",
-  "version": "1.25.4",
+  "version": "1.25.5",
   "description": "TypeScript framework extending hexagonal architecture across your application and its ecosystem through explicit contracts and replaceable modules.",
   "keywords": [
     "antelopejs",
@@ -95,7 +95,7 @@
     "@antelopejs/interface-database": "~0.4.0",
     "@antelopejs/interface-database-decorators": "~0.5.2",
     "@antelopejs/interface-email": "~0.2.0",
-    "@antelopejs/tooling-configs": "0.10.24-next.570.g6599fb4",
+    "@antelopejs/tooling-configs": "~0.11.0",
     "@types/chai": "^5.0.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "^22.20.7",

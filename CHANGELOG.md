@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.25.5
+
+[compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.25.4...v1.25.5)
+
+### 🩹 Fixes
+
+- **cli:** Leave the template's renovate.json out of a scaffold ([#655](https://github.com/AntelopeJS/antelopejs/pull/655))
+- **deps:** Depend on the stable @antelopejs/tooling-configs
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#653](https://github.com/AntelopeJS/antelopejs/pull/653))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v1.25.4
 
 [compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.25.3...v1.25.4)
