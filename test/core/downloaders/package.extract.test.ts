@@ -16,6 +16,7 @@ import {
 } from "../../../src/core/downloaders";
 import { NodeFileSystem } from "../../../src/core/filesystem";
 import { ModuleCache } from "../../../src/core/modules";
+import { PINNED_PNPM } from "../../helpers/pinned-pnpm";
 import { describeTree } from "../../helpers/file-tree";
 import { type TarLink, writeTarball } from "../../helpers/tarball";
 import { cleanupTempDir, listDirectory, makeTempDir } from "../../helpers/temp";
@@ -38,7 +39,7 @@ const MANIFEST = JSON.stringify(
   2,
 );
 
-/** Writes a package with a nested folder, an executable bin and a symlink, and packs it with pnpm into `pack`. */
+/** Writes a package with a nested folder, an executable bin and a symlink, and packs it with the repo's pinned pnpm into `pack`. */
 function packFixture(root: string, pack: string): void {
   const fixture = path.join(root, "fixture");
   mkdirSync(path.join(fixture, "lib", "deep"), { recursive: true });
@@ -52,7 +53,7 @@ function packFixture(root: string, pack: string): void {
     "file",
   );
   mkdirSync(pack, { recursive: true });
-  execFileSync("pnpm", ["pack", "--pack-destination", pack], {
+  execFileSync("corepack", [PINNED_PNPM, "pack", "--pack-destination", pack], {
     cwd: fixture,
     stdio: "ignore",
     shell: IS_WINDOWS,
