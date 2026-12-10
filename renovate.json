@@ -1,4 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>AntelopeJS/.github:renovate.json5"]
+  "extends": ["github>AntelopeJS/.github:renovate.json5"],
+  "packageRules": [
+    {
+      "description": "tar 8 requires Node.js >=22, above the ^20.19.0 floor in engines.node, so dependency:engines rejects it and moving to it means raising that floor in a breaking release. Its advisories (GHSA-mhqm-9wj8-w7r4 and the others patched only in 8.x) have no 7.x fix. Renovate's security pull request overrides allowedVersions, so this rule turns the major off. Remove it in the release that drops Node.js 20",
+      "matchPackageNames": ["tar"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
 }
