@@ -142,5 +142,5 @@ pnpm test
 
 <!-- antelopejs-docs-node:start -->
 
-This package requires Node.js `^20.19.0 || >=22.12.0`.
+This package requires Node.js `>=22.12.0`.
 <!-- antelopejs-docs-node:end -->
