@@ -65,6 +65,7 @@ function stubWatchedModuleDownloads() {
         const localModule = {
           id: "modA",
           manifest: {
+            name: "modA",
             source: {
               type: "local",
               path: "/mods/modA",
@@ -82,6 +83,7 @@ function stubWatchedModuleDownloads() {
         const localModuleB = {
           id: "modB",
           manifest: {
+            name: "modB",
             source: { type: "local", path: "/mods/modB", watchDir: "src2" },
             folder: "/mods/modB",
             manifest: { name: "modB", version: "1.0.0" },
@@ -118,13 +120,19 @@ function stubWatchedModuleDownloads() {
           .stub(FileWatcher.prototype, "scanModule")
           .resolves();
         const excludeStub = sinon.stub(FileWatcher.prototype, "excludePath");
-        let signatureSeq = 0;
+        const signatures = new Map([
+          ["modA", "a0"],
+          ["modB", "b0"],
+        ]);
         sinon
           .stub(FileWatcher.prototype, "getModuleSignature")
-          .callsFake(() => `sig-${signatureSeq++}`);
+          .callsFake((id: string) => signatures.get(id) ?? "");
+        let moduleChanged: ((id: string) => void) | undefined;
         sinon
           .stub(FileWatcher.prototype, "onModuleChanged")
-          .callsFake((listener) => listener("modA"));
+          .callsFake((listener) => {
+            moduleChanged = listener;
+          });
         const startWatchingStub = sinon.stub(
           FileWatcher.prototype,
           "startWatching",
@@ -146,6 +154,8 @@ function stubWatchedModuleDownloads() {
           watch: true,
           interactive: true,
         });
+        signatures.set("modA", "a1");
+        moduleChanged?.("modA");
         await Promise.all(pendingReloads);
 
         expect(manager).to.be.instanceOf(ModuleManager);
@@ -155,9 +165,13 @@ function stubWatchedModuleDownloads() {
         expect(scanStub.calledWith("modB", "/mods/modB", ["src2"])).to.equal(
           true,
         );
-        expect(excludeStub.args).to.deep.equal([
+        const projectState = [
           [path.resolve("/project", ".antelope")],
           [path.resolve("/project", ".antelope", "cache")],
+        ];
+        expect(excludeStub.args).to.deep.equal([
+          ...projectState,
+          ...projectState,
         ]);
         expect(startWatchingStub.calledOnce).to.equal(true);
         expect(replStub.calledWith("> ")).to.equal(true);
@@ -244,7 +258,9 @@ function stubWatchedModuleDownloads() {
         const destroyStub = sinon
           .stub(ModuleManager.prototype, "destroyAll")
           .resolves();
-        sinon.stub(FileWatcher.prototype, "scanModule").rejects(setupFailure);
+        const scanStub = sinon.stub(FileWatcher.prototype, "scanModule");
+        scanStub.resolves();
+        scanStub.onSecondCall().rejects(setupFailure);
         const stopWatchingStub = sinon.stub(
           FileWatcher.prototype,
           "stopWatching",
