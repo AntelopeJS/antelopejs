@@ -118,4 +118,10 @@ export interface StartedProject {
    * the launch read it: `undefined` for a file that was absent.
    */
   readHashes?: ReadonlyMap<string, string | undefined>;
+  /**
+   * The signature of each local module's watch folders, by module name, as
+   * the launch hashed them before the module loaded. Empty unless the
+   * project is watched.
+   */
+  moduleSignatures: ReadonlyMap<string, string>;
 }

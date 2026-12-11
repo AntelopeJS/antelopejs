@@ -3,13 +3,7 @@ import path from "node:path";
 
 import { setLogAudience, setupAntelopeProjectLogging } from "../../logging";
 import type { LaunchOptions } from "../../types";
-import {
-  getProjectEnvPath,
-  LaunchEnvLoads,
-  loadProjectEnv,
-  logProjectEnv,
-  tryFindConfigPath,
-} from "../config";
+import { LaunchEnvLoads, loadProjectEnv, logProjectEnv } from "../config";
 import { NodeFileSystem } from "../filesystem";
 import type { BuildArtifact } from "../modules";
 import {
@@ -68,7 +62,7 @@ import type {
   StartedProject,
 } from "./runtime-types";
 import type { ShutdownHandler, ShutdownManager } from "./shutdown/index";
-import { FileHasher } from "./watch/file-hasher";
+import { hashLocalModules, hashRestartFiles } from "./watch/project-watch";
 
 export function memoizeLoaderContext(
   create: () => Promise<LoaderContext>,
@@ -100,6 +94,7 @@ interface ProjectLaunch {
   entries: ModuleManifestEntry[];
   /** Optional modules, started once the others run. */
   optionalEntries: ModuleManifestEntry[];
+  moduleSignatures: Map<string, string>;
 }
 
 function resolveRuntimeLoaderConfig(
@@ -123,27 +118,6 @@ function resolveRuntimeLoaderConfig(
       : artifactConfig.cacheFolder,
     moduleLocks: "replay",
   };
-}
-
-/**
- * Hashes `antelope.config.ts` and the project `.env` before the launch reads
- * them, so the watcher sees an edit made while the project starts.
- */
-async function hashRestartFiles(
-  projectFolder: string,
-  fs: NodeFileSystem,
-): Promise<Map<string, string | undefined>> {
-  const hasher = new FileHasher(fs);
-  const configPath = await tryFindConfigPath(projectFolder, fs);
-  const files = [getProjectEnvPath(projectFolder)];
-  if (configPath) {
-    files.push(path.resolve(configPath));
-  }
-  const hashes = new Map<string, string | undefined>();
-  for (const file of files) {
-    hashes.set(file, await hasher.hashFileIfPresent(file));
-  }
-  return hashes;
 }
 
 /**
@@ -488,6 +462,29 @@ function addModules(launch: ProjectLaunch): void {
   ensureGraphIsValid(manager);
 }
 
+/**
+ * Hashes the watch folders of each local module before it loads, when the
+ * project is watched, so that the watcher sees an edit made while the
+ * project starts.
+ */
+async function hashWatchedModules(launch: ProjectLaunch): Promise<void> {
+  const { request, project, manager, optionalEntries } = launch;
+  if (project.dev && request.options.watch) {
+    launch.moduleSignatures = await hashLocalModules(
+      project.fs,
+      request.projectFolder,
+      await project.loadContext(),
+      [
+        ...Array.from(
+          manager.getLoadedModules(),
+          ({ module }) => module.manifest,
+        ),
+        ...optionalEntries.map(({ manifest }) => manifest),
+      ],
+    );
+  }
+}
+
 function constructProjectModules({ manager }: ProjectLaunch): Promise<void> {
   return constructModules(manager);
 }
@@ -527,6 +524,7 @@ const MODULE_STEPS: readonly LaunchStep<ProjectLaunch>[] = [
   registerModuleInterfaces,
   createModuleEntries,
   addModules,
+  hashWatchedModules,
   constructProjectModules,
   startProjectModules,
 ];
@@ -595,6 +593,7 @@ async function completeLaunchSequence(
     manager,
     entries: [],
     optionalEntries: [],
+    moduleSignatures: new Map(),
   };
   await runLaunchSteps(LAUNCH_STEPS, launch, shutdownManager.stopping);
 
@@ -606,6 +605,7 @@ async function completeLaunchSequence(
     shutdownManager,
     policy: request.policy,
     readHashes: project.readHashes,
+    moduleSignatures: launch.moduleSignatures,
   };
 }
 
