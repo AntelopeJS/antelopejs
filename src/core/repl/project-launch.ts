@@ -1,5 +1,4 @@
 import { Logging } from "@antelopejs/interface-core/logging";
-import path from "node:path";
 import { Writable } from "node:stream";
 
 import type { BuildLaunchOptions, LaunchOptions } from "../../types";
@@ -7,14 +6,13 @@ import {
   consumeOwnConfigWrite,
   DEFAULT_ENV,
   getProjectEnvPath,
-  PROJECT_STATE_DIR,
   tryFindConfigPath,
 } from "../config";
 import type { NodeFileSystem } from "../filesystem";
 import type { ModuleManager } from "../modules";
 import {
+  createProjectWatcher,
   type FileChange,
-  type FileWatcher,
   type LoaderContext,
   type ProjectPreparer,
   type ShutdownManager,
@@ -30,6 +28,7 @@ import {
   runLaunchSequence,
   runLaunchSteps,
   type RuntimePolicy,
+  scanLocalModules,
   tolerateInvalidatedModuleWork,
 } from "../runtime";
 
@@ -59,29 +58,18 @@ function keepRunningThroughFailedReloads(
   }, SHUTDOWN_PRIORITY_CLEANUP);
 }
 
-function excludeProjectState(
-  watcher: FileWatcher,
-  projectFolder: string,
-  loaderContext: LoaderContext,
-): void {
-  watcher.excludePath(path.resolve(projectFolder, PROJECT_STATE_DIR));
-  watcher.excludePath(path.resolve(projectFolder, loaderContext.cache.path));
-}
-
 async function setupWatching(
   manager: ModuleManager,
   fs: NodeFileSystem,
   { projectFolder, env, options }: Omit<PostLaunch, "started">,
-  { shutdownManager, readHashes }: StartedProject,
+  { shutdownManager, readHashes, moduleSignatures }: StartedProject,
   loaderContext: LoaderContext,
 ): Promise<void> {
-  const [{ FileWatcher }, { HotReload }, moduleLoading] = await Promise.all([
-    import("../runtime").then((entry) => entry.watchFileWatcherModule),
+  const [{ HotReload }, moduleLoading] = await Promise.all([
     import("../runtime").then((entry) => entry.watchHotReloadModule),
     import("../runtime").then((entry) => entry.moduleLoadingModule),
   ]);
-  const watcher = new FileWatcher(fs);
-  excludeProjectState(watcher, projectFolder, loaderContext);
+  const watcher = createProjectWatcher(fs, projectFolder, loaderContext);
   const loadedSignatures = new Map<string, string>();
   const hotReload = new HotReload(
     async (moduleId) => {
@@ -148,12 +136,15 @@ async function setupWatching(
   }, SHUTDOWN_PRIORITY_RESOURCES);
   keepRunningThroughFailedReloads(shutdownManager);
 
-  for (const { module } of manager.getLoadedModules()) {
-    if (module.manifest?.source?.type === "local") {
-      const watchDirs = moduleLoading.getWatchDirs(module.manifest.source);
-      await watcher.scanModule(module.id, module.manifest.folder, watchDirs);
-      loadedSignatures.set(module.id, watcher.getModuleSignature(module.id));
-    }
+  const scanned = await scanLocalModules(
+    watcher,
+    Array.from(manager.getLoadedModules(), ({ module }) => module.manifest),
+  );
+  for (const id of scanned) {
+    loadedSignatures.set(
+      id,
+      moduleSignatures.get(id) ?? watcher.getModuleSignature(id),
+    );
   }
 
   const configPath = await tryFindConfigPath(projectFolder, fs);
@@ -175,11 +166,17 @@ async function setupWatching(
     );
   }
 
-  watcher.onModuleChanged((id) => {
+  const moduleChanged = (id: string): void => {
     lastChangeAt = Date.now();
     hotReload.queue(id);
-  });
+  };
+  watcher.onModuleChanged(moduleChanged);
   watcher.startWatching();
+  for (const [id, signature] of loadedSignatures) {
+    if (watcher.getModuleSignature(id) !== signature) {
+      moduleChanged(id);
+    }
+  }
 }
 
 interface PostLaunch {
