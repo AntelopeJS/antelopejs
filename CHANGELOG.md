@@ -1,5 +1,31 @@
 # Changelog
 
+## v1.26.0
+
+[compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.25.5...v1.26.0)
+
+### 🚀 Enhancements
+
+- Require Node.js 22.12 and move tar to 8 ([#661](https://github.com/AntelopeJS/antelopejs/pull/661))
+
+### 🩹 Fixes
+
+- **watch:** Reload a local module edited while a watched project starts ([#662](https://github.com/AntelopeJS/antelopejs/pull/662))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.1 ([#654](https://github.com/AntelopeJS/antelopejs/pull/654))
+- **renovate:** Hold tar at v7 while engines.node admits Node.js 20 ([#657](https://github.com/AntelopeJS/antelopejs/pull/657))
+- **lint:** Refuse tar's synchronous unpacking in src ([#659](https://github.com/AntelopeJS/antelopejs/pull/659))
+
+### ✅ Tests
+
+- **downloaders:** Pack the extract fixture with the repo's pinned pnpm ([#658](https://github.com/AntelopeJS/antelopejs/pull/658))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v1.25.5
 
 [compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.25.4...v1.25.5)
