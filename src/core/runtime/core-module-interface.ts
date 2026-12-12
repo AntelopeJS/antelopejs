@@ -138,6 +138,7 @@ function registerReloadHolds(): void {
 export function registerCoreModuleInterface(
   manager: ModuleManager,
   loadContext: LoaderContextProvider,
+  onModulesRead?: (manifests: ModuleManifest[]) => Promise<void>,
 ): void {
   const { HoldReloads, ReleaseReloads, ...moduleFunctions } =
     moduleInterfaceBeta;
@@ -177,6 +178,7 @@ export function registerCoreModuleInterface(
         );
 
         await retireReplacedModules(manager, manifests);
+        await onModulesRead?.(manifests);
 
         const moduleConfig: ModuleConfig = {
           config: declaration.config,

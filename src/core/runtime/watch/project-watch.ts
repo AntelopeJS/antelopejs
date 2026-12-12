@@ -9,7 +9,7 @@ import {
 import type { NodeFileSystem } from "../../filesystem";
 import type { ModuleManifest } from "../../modules";
 import { getWatchDirs } from "../module-loading";
-import type { LoaderContext } from "../runtime-types";
+import type { LoaderContext, LoaderContextProvider } from "../runtime-types";
 import { FileHasher } from "./file-hasher";
 import { FileWatcher } from "./file-watcher";
 
@@ -86,4 +86,39 @@ export async function hashLocalModules(
   return new Map(
     scanned.map((name) => [name, watcher.getModuleSignature(name)]),
   );
+}
+
+/**
+ * Returns a function that hashes the watch folders of each local module among
+ * the manifests it gets, as {@link hashLocalModules} does, and records each
+ * signature in the launch's `moduleSignatures`, replacing the one a module
+ * already has. It does nothing unless the launch is a watched one.
+ */
+export function recordLocalModules({
+  moduleSignatures,
+  project: { dev, fs, loadContext },
+  request: { projectFolder, options },
+}: {
+  moduleSignatures: Map<string, string>;
+  project: {
+    dev: boolean;
+    fs: IFileSystem;
+    loadContext: LoaderContextProvider;
+  };
+  request: { projectFolder: string; options: { watch?: boolean } };
+}): (manifests: Iterable<ModuleManifest>) => Promise<void> {
+  return async (manifests) => {
+    if (!dev || !options.watch) {
+      return;
+    }
+    const hashed = await hashLocalModules(
+      fs,
+      projectFolder,
+      await loadContext(),
+      manifests,
+    );
+    for (const [name, signature] of hashed) {
+      moduleSignatures.set(name, signature);
+    }
+  };
 }

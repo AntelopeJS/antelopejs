@@ -87,8 +87,9 @@ export async function activateLoadedModules(
 export function registerCoreModuleInterface(
   manager: ModuleManager,
   loadContext: LoaderContextProvider,
+  onModulesRead?: (manifests: ModuleManifest[]) => Promise<void>,
 ): void {
-  return registerModuleInterface(manager, loadContext);
+  return registerModuleInterface(manager, loadContext, onModulesRead);
 }
 
 export async function registerCoreInterfaces(
