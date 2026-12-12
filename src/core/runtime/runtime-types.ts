@@ -96,9 +96,10 @@ export interface PreparedProject {
   instanceRoot?: string;
   /**
    * The hash of each file a change of which restarts a watched project, as
-   * the launch read it: `undefined` for a file that was absent.
+   * the launch read it: `undefined` for a file that was absent. Empty
+   * unless the project launches from its configuration.
    */
-  readHashes?: ReadonlyMap<string, string | undefined>;
+  readHashes: ReadonlyMap<string, string | undefined>;
 }
 
 export type ProjectPreparer = (
@@ -115,9 +116,10 @@ export interface StartedProject {
   policy: RuntimePolicy;
   /**
    * The hash of each file a change of which restarts a watched project, as
-   * the launch read it: `undefined` for a file that was absent.
+   * the launch read it: `undefined` for a file that was absent. Empty
+   * unless the project launches from its configuration.
    */
-  readHashes?: ReadonlyMap<string, string | undefined>;
+  readHashes: ReadonlyMap<string, string | undefined>;
   /**
    * The signature of each local module's watch folders, by module name, as
    * the launch hashed them before the module loaded. Empty unless the
