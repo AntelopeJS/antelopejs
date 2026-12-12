@@ -47,6 +47,11 @@ exports.stop = () => {};
 exports.destroy = () => {};
 `;
 
+const QUIET_LOADING_MODULE_SOURCE = LOADING_MODULE_SOURCE.replace(
+  /  const edited = [\s\S]*?\n  }\n/,
+  "",
+);
+
 const COUNTING_MODULE_SOURCE = `const fs = require("node:fs");
 let cfg;
 exports.construct = (c) => { cfg = c; };
@@ -143,5 +148,30 @@ describe("module edit during a watch-mode launch", () => {
     await launch(projectFolder, "default", { watch: true });
 
     expect(await waitForStarts(startsPath, 2)).to.equal(2);
+  });
+
+  it("does not reload a local module that another module loaded during the launch when nothing changed", async function () {
+    this.timeout(30000);
+    const startsPath = path.join(projectFolder, "b-starts.txt");
+    await writeModule(projectFolder, "a", QUIET_LOADING_MODULE_SOURCE);
+    const loadedPath = await writeModule(
+      projectFolder,
+      "b",
+      COUNTING_MODULE_SOURCE,
+    );
+    const modules = {
+      a: {
+        source: { type: "local", path: "./a", main: "index.js" },
+        config: { loadedPath, startsPath },
+      },
+    };
+    await fs.writeFile(
+      path.join(projectFolder, "antelope.config.ts"),
+      `export default ${JSON.stringify({ name: "mod-race", modules })};\n`,
+    );
+
+    await launch(projectFolder, "default", { watch: true });
+
+    expect(await waitForStarts(startsPath, 2)).to.equal(1);
   });
 });

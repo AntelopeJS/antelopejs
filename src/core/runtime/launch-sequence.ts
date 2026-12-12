@@ -62,7 +62,7 @@ import type {
   StartedProject,
 } from "./runtime-types";
 import type { ShutdownHandler, ShutdownManager } from "./shutdown/index";
-import { hashLocalModules, hashRestartFiles } from "./watch/project-watch";
+import { recordLocalModules, hashRestartFiles } from "./watch/project-watch";
 
 export function memoizeLoaderContext(
   create: () => Promise<LoaderContext>,
@@ -440,11 +440,13 @@ function registerRuntimeInterface({
   });
 }
 
-async function registerModuleInterfaces({
-  manager,
-  project,
-}: ProjectLaunch): Promise<void> {
-  registerCoreModuleInterface(manager, project.loadContext);
+async function registerModuleInterfaces(launch: ProjectLaunch): Promise<void> {
+  const { manager, project } = launch;
+  registerCoreModuleInterface(
+    manager,
+    project.loadContext,
+    recordLocalModules(launch),
+  );
   await registerCoreInterfaces(manager);
 }
 
@@ -469,21 +471,11 @@ function addModules(launch: ProjectLaunch): void {
  * project starts.
  */
 async function hashWatchedModules(launch: ProjectLaunch): Promise<void> {
-  const { request, project, manager, optionalEntries } = launch;
-  if (project.dev && request.options.watch) {
-    launch.moduleSignatures = await hashLocalModules(
-      project.fs,
-      request.projectFolder,
-      await project.loadContext(),
-      [
-        ...Array.from(
-          manager.getLoadedModules(),
-          ({ module }) => module.manifest,
-        ),
-        ...optionalEntries.map(({ manifest }) => manifest),
-      ],
-    );
-  }
+  const { manager, optionalEntries } = launch;
+  await recordLocalModules(launch)([
+    ...Array.from(manager.getLoadedModules(), ({ module }) => module.manifest),
+    ...optionalEntries.map(({ manifest }) => manifest),
+  ]);
 }
 
 function constructProjectModules({ manager }: ProjectLaunch): Promise<void> {
