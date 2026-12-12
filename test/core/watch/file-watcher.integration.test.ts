@@ -6,7 +6,7 @@ import { expect } from "chai";
 import sinon from "sinon";
 
 import { NodeFileSystem } from "../../../src/core/filesystem";
-import { FileWatcher } from "../../../src/core/runtime";
+import { FileHasher, FileWatcher } from "../../../src/core/runtime";
 
 const EVENT_SETTLE_MS = 300;
 
@@ -312,10 +312,15 @@ describe("FileWatcher Integration with a deleted watched folder", () => {
   it("closes the watcher of a project folder deleted while watching", async function () {
     this.timeout(5000);
     const watcher = new FileWatcher(new NodeFileSystem());
-    await watcher.watchFile(
-      path.join(watchedDir, "antelope.config.ts"),
-      () => {},
-    );
+    const configPath = path.join(watchedDir, "antelope.config.ts");
+    watcher.watchFile(configPath, () => {}, {
+      readHashes: new Map([
+        [
+          configPath,
+          await new FileHasher(new NodeFileSystem()).hashFile(configPath),
+        ],
+      ]),
+    });
     const consoleWarn = sinon.stub(console, "warn");
     try {
       expect(await changesAfterDeletion(watcher)).to.equal(0);

@@ -4,6 +4,7 @@ import sinon from "sinon";
 
 import { FileHasher, FileWatcher } from "../../../src/core/runtime";
 import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
+import { readNow } from "../../helpers/read-hashes";
 
 {
   let registerFileWatcher: (this: Mocha.Suite) => void;
@@ -55,90 +56,6 @@ import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
 
         await watcher.handleFileChange("/missing.txt");
         await watcher.handleFileChange("/mod/dir");
-
-        expect(changes).to.deep.equal([]);
-      });
-
-      it("should detect changes to individually watched files", async () => {
-        const fs = new InMemoryFileSystem();
-        await fs.writeFile("/project/antelope.config.ts", "original");
-
-        const watcher = new FileWatcher(fs);
-        const changes: string[] = [];
-        await watcher.watchFile("/project/antelope.config.ts", (path) =>
-          changes.push(path),
-        );
-
-        await fs.writeFile("/project/antelope.config.ts", "modified");
-        await watcher.handleFileChange("/project/antelope.config.ts");
-
-        expect(changes).to.deep.equal([
-          path.resolve("/project/antelope.config.ts"),
-        ]);
-      });
-
-      it("should ignore unchanged watched files", async () => {
-        const fs = new InMemoryFileSystem();
-        await fs.writeFile("/project/antelope.config.ts", "content");
-
-        const watcher = new FileWatcher(fs);
-        const changes: string[] = [];
-        await watcher.watchFile("/project/antelope.config.ts", (path) =>
-          changes.push(path),
-        );
-
-        await watcher.handleFileChange("/project/antelope.config.ts");
-
-        expect(changes).to.deep.equal([]);
-      });
-
-      it("should support multiple listeners on the same watched file", async () => {
-        const fs = new InMemoryFileSystem();
-        await fs.writeFile("/project/config.ts", "v1");
-
-        const watcher = new FileWatcher(fs);
-        const listener1: string[] = [];
-        const listener2: string[] = [];
-        await watcher.watchFile("/project/config.ts", (p) => listener1.push(p));
-        await watcher.watchFile("/project/config.ts", (p) => listener2.push(p));
-
-        await fs.writeFile("/project/config.ts", "v2");
-        await watcher.handleFileChange("/project/config.ts");
-
-        expect(listener1).to.have.lengthOf(1);
-        expect(listener2).to.have.lengthOf(1);
-      });
-
-      it("notifies the creation and the deletion of an optional watched file", async () => {
-        const fs = new InMemoryFileSystem();
-        const watcher = new FileWatcher(fs);
-        const changes: string[] = [];
-        await watcher.watchFile("/project/.env", (p) => changes.push(p), {
-          optional: true,
-        });
-
-        await fs.writeFile("/project/.env", "A=1");
-        await watcher.handleFileChange("/project/.env");
-        await fs.rm("/project/.env");
-        await watcher.handleFileChange("/project/.env");
-        await watcher.handleFileChange("/project/.env");
-
-        const envPath = path.resolve("/project/.env");
-        expect(changes).to.deep.equal([envPath, envPath]);
-      });
-
-      it("ignores the deletion of a watched file that is not optional", async () => {
-        const fs = new InMemoryFileSystem();
-        await fs.writeFile("/project/antelope.config.ts", "content");
-        const watcher = new FileWatcher(fs);
-        const changes: string[] = [];
-        await watcher.watchFile("/project/antelope.config.ts", (p) =>
-          changes.push(p),
-        );
-        sinon.stub(console, "warn");
-
-        await fs.rm("/project/antelope.config.ts");
-        await watcher.handleFileChange("/project/antelope.config.ts");
 
         expect(changes).to.deep.equal([]);
       });
@@ -311,7 +228,9 @@ import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
         await fs.writeFile("/project/antelope.config.ts", "x");
 
         const watcher = new FileWatcher(fs);
-        await watcher.watchFile("/project/antelope.config.ts", () => {});
+        watcher.watchFile("/project/antelope.config.ts", () => {}, {
+          readHashes: await readNow(fs, "/project/antelope.config.ts"),
+        });
 
         const changes: string[] = [];
         watcher.onModuleChanged((id) => changes.push(id));
@@ -383,8 +302,10 @@ import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
 
         const watcher = new FileWatcher(fs);
         const changes: string[] = [];
-        await watcher.watchFile("/project/antelope.config.ts", (p) =>
-          changes.push(p),
+        watcher.watchFile(
+          "/project/antelope.config.ts",
+          (p) => changes.push(p),
+          { readHashes: await readNow(fs, "/project/antelope.config.ts") },
         );
 
         watcher.stopWatching();

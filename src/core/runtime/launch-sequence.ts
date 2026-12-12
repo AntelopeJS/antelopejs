@@ -276,6 +276,7 @@ function prepareFromBuiltArtifact(
     },
     createEntries: async () => mapArtifactModuleEntries(claimed),
     instanceRoot: path.join(loaderConfig.cacheFolder, INSTANCES_FOLDER),
+    readHashes: new Map(),
   };
 }
 

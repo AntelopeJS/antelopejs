@@ -27,6 +27,7 @@ import * as logging from "../../../src/logging";
 const STARTED_FLAG = "__ajsLaunchSequenceStarted";
 const CONSTRUCTED_HOOK = "__ajsLaunchSequenceConstructed";
 const LAUNCH_STEP_COUNT = 3;
+const DEV_PROJECT = { dev: true, readHashes: new Map() };
 
 interface LaunchGlobals {
   [STARTED_FLAG]?: boolean;
@@ -80,7 +81,7 @@ describe("runtime launch-sequence", () => {
   function stoppedAfterLogging(): ProjectPreparer {
     return async () => ({
       fs: new NodeFileSystem(),
-      dev: true,
+      ...DEV_PROJECT,
       loadContext: async () => loaderFixture({}),
       verify: () => Promise.reject(new Error("stop")),
       createEntries: async () => [],
@@ -155,7 +156,7 @@ exports.start = () => Promise.reject(new Error("startup failed"));
       const nodeFileSystem = new NodeFileSystem();
       const prepare: ProjectPreparer = async () => ({
         fs: nodeFileSystem,
-        dev: true,
+        ...DEV_PROJECT,
         loadContext: async () => loaderFixture({}),
         verify: async () => undefined,
         createEntries: async () => [{ manifest, config: {} }],
@@ -221,7 +222,7 @@ exports.start = () => new Promise((resolve) => setImmediate(() => {
       started = await runLaunchSequence(
         async () => ({
           fs: new NodeFileSystem(),
-          dev: true,
+          ...DEV_PROJECT,
           loadContext: async () => loaderFixture({}),
           verify: async () => undefined,
           createEntries: async () => [{ manifest, config: {} }],
@@ -276,7 +277,7 @@ exports.start = () => new Promise((resolve) => setImmediate(() => {
       started = await runLaunchSequence(
         async () => ({
           fs: new NodeFileSystem(),
-          dev: true,
+          ...DEV_PROJECT,
           loadContext: async () => loaderFixture({}),
           verify: async () => undefined,
           createEntries: async () => [
@@ -312,7 +313,7 @@ describe("runtime launch-sequence interrupted by a shutdown", () => {
       void shutdownManager.shutdown();
       return {
         fs: new NodeFileSystem(),
-        dev: true,
+        ...DEV_PROJECT,
         loadContext: async () => loaderFixture({}),
         verify,
         createEntries: async () => [],
@@ -330,7 +331,7 @@ describe("runtime launch-sequence interrupted by a shutdown", () => {
 
     const thrown = await launchInterruptedBy(shutdownManager, async () => ({
       fs: new NodeFileSystem(),
-      dev: true,
+      ...DEV_PROJECT,
       loadContext: async () => loaderFixture({}),
       verify: async (stopping) => {
         checkSignal = stopping;
@@ -361,7 +362,7 @@ describe("runtime launch-sequence interrupted by a shutdown", () => {
       );
       const thrown = await launchInterruptedBy(shutdownManager, async () => ({
         fs: new NodeFileSystem(),
-        dev: true,
+        ...DEV_PROJECT,
         loadContext: async () => loaderFixture({}),
         verify: async () => undefined,
         createEntries: async () => {
@@ -398,7 +399,7 @@ exports.start = () => { globalThis.${STARTED_FLAG} = true; };
       );
       const thrown = await launchInterruptedBy(shutdownManager, async () => ({
         fs: new NodeFileSystem(),
-        dev: true,
+        ...DEV_PROJECT,
         loadContext: async () => loaderFixture({}),
         verify: async () => undefined,
         createEntries: async () => [{ manifest, config: {} }],
@@ -532,7 +533,7 @@ describe("runtime launch-sequence failing during a shutdown", () => {
 
     const thrown = await launchInterruptedBy(shutdownManager, async () => ({
       fs: new NodeFileSystem(),
-      dev: true,
+      ...DEV_PROJECT,
       loadContext: async () => loaderFixture({}),
       verify: async () => {
         void shutdownManager.shutdown();

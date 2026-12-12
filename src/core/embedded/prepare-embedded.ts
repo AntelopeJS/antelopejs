@@ -129,6 +129,7 @@ export function prepareEmbedded(
       verify: async () => {},
       createEntries: () => createEmbeddedEntries(options, projectFolder, fs),
       instanceRoot: path.join(cacheFolder, INSTANCES_FOLDER),
+      readHashes: new Map(),
     };
   };
 }

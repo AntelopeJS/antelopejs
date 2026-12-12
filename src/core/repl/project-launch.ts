@@ -70,7 +70,7 @@ async function setupWatching(
     import("../runtime").then((entry) => entry.moduleLoadingModule),
   ]);
   const watcher = createProjectWatcher(fs, projectFolder, loaderContext);
-  const loadedSignatures = new Map<string, string>();
+  const loadedSignatures = new Map(moduleSignatures);
   const hotReload = new HotReload(
     async (moduleId) => {
       const signature = watcher.getModuleSignature(moduleId);
@@ -140,23 +140,17 @@ async function setupWatching(
     watcher,
     Array.from(manager.getLoadedModules(), ({ module }) => module.manifest),
   );
-  for (const id of scanned) {
-    loadedSignatures.set(
-      id,
-      moduleSignatures.get(id) ?? watcher.getModuleSignature(id),
-    );
-  }
 
   const configPath = await tryFindConfigPath(projectFolder, fs);
   if (configPath) {
-    await watcher.watchFile(
+    watcher.watchFile(
       configPath,
       (_, change) => {
         void restartUnlessOwnWrite(configPath, change, restart);
       },
       { readHashes },
     );
-    await watcher.watchFile(
+    watcher.watchFile(
       getProjectEnvPath(projectFolder),
       () => {
         Logger.Info("Project .env changed, restarting project...");
@@ -172,8 +166,8 @@ async function setupWatching(
   };
   watcher.onModuleChanged(moduleChanged);
   watcher.startWatching();
-  for (const [id, signature] of loadedSignatures) {
-    if (watcher.getModuleSignature(id) !== signature) {
+  for (const id of scanned) {
+    if (watcher.getModuleSignature(id) !== loadedSignatures.get(id)) {
       moduleChanged(id);
     }
   }

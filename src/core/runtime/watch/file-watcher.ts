@@ -24,10 +24,10 @@ export interface WatchFileOptions {
   optional?: boolean;
   /**
    * The hash of each file as the project read it, `undefined` for a file that
-   * was absent. A listed file that differs from it once watching starts is a
-   * change; an unlisted one is hashed when it starts being watched.
+   * was absent. It lists the watched file: once watching starts, a content
+   * that differs from its entry is a change.
    */
-  readHashes?: ReadonlyMap<string, string | undefined>;
+  readHashes: ReadonlyMap<string, string | undefined>;
 }
 
 interface WatchedFile {
@@ -93,11 +93,16 @@ export class FileWatcher {
     }
   }
 
-  async watchFile(
+  /**
+   * Watches `filePath` from the content the project read.
+   *
+   * @throws Error when `readHashes` does not list `filePath`.
+   */
+  watchFile(
     filePath: string,
     listener: FileChangeListener,
-    { optional = false, readHashes }: WatchFileOptions = {},
-  ): Promise<void> {
+    { optional = false, readHashes }: WatchFileOptions,
+  ): void {
     const resolved = path.resolve(filePath);
     const dir = path.dirname(resolved);
 
@@ -107,20 +112,15 @@ export class FileWatcher {
       return;
     }
 
-    const hash = readHashes?.has(resolved)
-      ? readHashes.get(resolved)
-      : await this.hashWatchedFile(resolved, optional);
-    this.watchedFiles.set(resolved, { hash, optional, listeners: [listener] });
+    if (!readHashes.has(resolved)) {
+      throw new Error(`No hash of ${resolved} as the project read it`);
+    }
+    this.watchedFiles.set(resolved, {
+      hash: readHashes.get(resolved),
+      optional,
+      listeners: [listener],
+    });
     this.watchedDirs.add(dir);
-  }
-
-  private async hashWatchedFile(
-    filePath: string,
-    optional: boolean,
-  ): Promise<string | undefined> {
-    return optional && !(await this.fs.exists(filePath))
-      ? undefined
-      : this.hasher.hashFile(filePath);
   }
 
   /**

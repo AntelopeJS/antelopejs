@@ -24,6 +24,52 @@ exports.stop = () => {};
 exports.destroy = () => {};
 `;
 
+const LOADING_MODULE_SOURCE = `const fs = require("node:fs");
+const path = require("node:path");
+const { LoadModule } = require("@antelopejs/interface-core/modules");
+let cfg;
+exports.construct = (c) => { cfg = c; };
+exports.start = async () => {
+  await LoadModule(
+    "b",
+    {
+      source: { type: "local", path: cfg.loadedPath, main: "index.js" },
+      config: { startsPath: cfg.startsPath },
+    },
+    true,
+  );
+  const edited = path.join(cfg.loadedPath, "edited.js");
+  if (!fs.existsSync(edited)) {
+    fs.writeFileSync(edited, "module.exports = 1;\\n");
+  }
+};
+exports.stop = () => {};
+exports.destroy = () => {};
+`;
+
+const COUNTING_MODULE_SOURCE = `const fs = require("node:fs");
+let cfg;
+exports.construct = (c) => { cfg = c; };
+exports.start = () => { fs.appendFileSync(cfg.startsPath, "started\\n"); };
+exports.stop = () => {};
+exports.destroy = () => {};
+`;
+
+async function writeModule(
+  projectFolder: string,
+  name: string,
+  source: string,
+): Promise<string> {
+  const modulePath = path.join(projectFolder, name);
+  await fs.mkdir(modulePath, { recursive: true });
+  await fs.writeFile(
+    path.join(modulePath, "package.json"),
+    JSON.stringify({ name, version: "1.0.0", main: "index.js" }),
+  );
+  await fs.writeFile(path.join(modulePath, "index.js"), source);
+  return modulePath;
+}
+
 async function countStarts(startsPath: string): Promise<number> {
   const starts = await fs.readFile(startsPath, "utf-8").catch(() => "");
   return starts.split("\n").filter(Boolean).length;
@@ -57,20 +103,36 @@ describe("module edit during a watch-mode launch", () => {
   it("reloads a local module whose folder changed after it loaded and before the watcher started", async function () {
     this.timeout(30000);
     const startsPath = path.join(projectFolder, "a-starts.txt");
-    const modulePath = path.join(projectFolder, "a");
-    await fs.mkdir(modulePath, { recursive: true });
-    await fs.writeFile(
-      path.join(modulePath, "package.json"),
-      JSON.stringify({ name: "a", version: "1.0.0", main: "index.js" }),
-    );
-    await fs.writeFile(
-      path.join(modulePath, "index.js"),
-      EDITING_MODULE_SOURCE,
-    );
+    await writeModule(projectFolder, "a", EDITING_MODULE_SOURCE);
     const modules = {
       a: {
         source: { type: "local", path: "./a", main: "index.js" },
         config: { startsPath },
+      },
+    };
+    await fs.writeFile(
+      path.join(projectFolder, "antelope.config.ts"),
+      `export default ${JSON.stringify({ name: "mod-race", modules })};\n`,
+    );
+
+    await launch(projectFolder, "default", { watch: true });
+
+    expect(await waitForStarts(startsPath, 2)).to.equal(2);
+  });
+
+  it("reloads a local module that another module loaded during the launch and edited before the watcher started", async function () {
+    this.timeout(30000);
+    const startsPath = path.join(projectFolder, "b-starts.txt");
+    await writeModule(projectFolder, "a", LOADING_MODULE_SOURCE);
+    const loadedPath = await writeModule(
+      projectFolder,
+      "b",
+      COUNTING_MODULE_SOURCE,
+    );
+    const modules = {
+      a: {
+        source: { type: "local", path: "./a", main: "index.js" },
+        config: { loadedPath, startsPath },
       },
     };
     await fs.writeFile(
