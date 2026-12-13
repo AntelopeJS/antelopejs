@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.26.1
+
+[compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.26.0...v1.26.1)
+
+### 🩹 Fixes
+
+- **watch:** Take every watch baseline from what the launch read ([#663](https://github.com/AntelopeJS/antelopejs/pull/663))
+- **watch:** Take a LoadModule-loaded local module's signature when it is read ([#664](https://github.com/AntelopeJS/antelopejs/pull/664))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.7 ([#660](https://github.com/AntelopeJS/antelopejs/pull/660))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.8 ([#665](https://github.com/AntelopeJS/antelopejs/pull/665))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v1.26.0
 
 [compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.25.5...v1.26.0)
