@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.26.2
+
+[compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.26.1...v1.26.2)
+
+### 🔥 Performance
+
+- **build:** Build and typecheck with TypeScript 7 ([#671](https://github.com/AntelopeJS/antelopejs/pull/671))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.9 ([#666](https://github.com/AntelopeJS/antelopejs/pull/666))
+- **deps:** Update antelopejs packages ([#667](https://github.com/AntelopeJS/antelopejs/pull/667))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.10 ([#668](https://github.com/AntelopeJS/antelopejs/pull/668))
+- **deps:** Update antelopejs packages ([#669](https://github.com/AntelopeJS/antelopejs/pull/669))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v1.26.1
 
 [compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.26.0...v1.26.1)
