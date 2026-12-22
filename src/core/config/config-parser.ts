@@ -99,10 +99,9 @@ export class ConfigParser {
   /**
    * Replaces `${key}` templates in every string of `config`. A pure template
    * whose value parses as JSON takes the parsed value, so a leaf can change
-   * type: the result is `unknown` until a caller checks the fields it reads.
+   * type: a caller checks the fields it reads.
    */
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- takes the project fields with their module config, any JS value (docs/2.concepts/4.configuration.md, Referencing), and returns them through processObject, which rebuilds every array and plain object, can turn a string leaf into any JSON value, and returns every other value, such as a RegExp, a Date or a class instance, by identity; the loader decodes the result in config-fields.ts
-  processTemplates(config: unknown): unknown {
+  processTemplates(config: ConfigValue): ConfigValue {
     const flatValues = this.flattenConfig(config);
     return this.processObject(config, flatValues);
   }
@@ -129,8 +128,10 @@ export class ConfigParser {
     return result;
   }
 
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- rewrites the string templates of the project fields, whose module config is any JS value (docs/2.concepts/4.configuration.md, Referencing): rebuilds every array and plain object, turns a pure template into any JSON value, and returns every other value, such as a RegExp, a Date or a class instance, by identity
-  private processObject(value: unknown, values: Map<string, string>): unknown {
+  private processObject(
+    value: ConfigValue,
+    values: Map<string, string>,
+  ): ConfigValue {
     if (isString(value)) {
       const pureMatch = value.match(PURE_TEMPLATE);
       if (!pureMatch) {
@@ -191,8 +192,7 @@ export class ConfigParser {
   /**
    * A copy of `config` with each overridden path set to the text `variables`
    * reads for it, as `readOverride` decodes it for that path. A path can
-   * reach any field, so the result is `unknown` until a caller checks the
-   * fields it reads.
+   * reach any field, so a caller checks the fields it reads.
    */
   applyEnvOverrides(
     config: DraftProjectConfig,
@@ -202,12 +202,8 @@ export class ConfigParser {
       text,
     ) => text,
     variables: OverrideReader = readProcessEnv,
-    // oxlint-disable-next-line anti-slop/no-unknown-returns -- an override path can reach and retype any field, so the loader decodes the copy in config-fields.ts
-  ): unknown {
+  ): ConfigValue {
     const result = cloneValue(config);
-    if (!isObject(result)) {
-      return result;
-    }
 
     for (const [envVar, paths] of Object.entries(overrides)) {
       const pathList = Array.isArray(paths) ? paths : [paths];

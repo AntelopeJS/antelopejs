@@ -12,13 +12,7 @@ import {
   type SourceLayout,
   type ValueSource,
 } from "./config-source-edits";
-import {
-  isFunction,
-  isIdentifierKey,
-  isPlainObject,
-  isString,
-  type UnknownDictionary,
-} from "../utils";
+import { isFunction, isIdentifierKey, isPlainObject, isString } from "../utils";
 
 const FUNCTION_BASED_TS_CONFIG_ERROR =
   "Cannot update antelope.config.ts automatically when default export is function-based.";
@@ -46,9 +40,9 @@ function formatPath(path: ConfigPath): string {
     .join("");
 }
 
-function diffConfig(
-  before: UnknownDictionary,
-  after: UnknownDictionary,
+function diffConfig<Fields extends Record<string, unknown>>(
+  before: Fields,
+  after: Fields,
   path: ConfigPath = [],
 ): ConfigChange[] {
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]);

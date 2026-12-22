@@ -2,8 +2,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-import { isObject } from "./object";
-import { isString } from "./type-guards";
+import { isObject, isString } from "./type-guards";
 
 export interface ResolvedPackage {
   name: string;

@@ -260,8 +260,7 @@ function setEntryField(
   source: string,
   key: string,
   field: string,
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- writes a field a module passes to SaveModuleDeclaration, whose config interface-core types unknown because module config is any JS value (docs/2.concepts/4.configuration.md, Referencing): null or undefined removes the field, and serializeAt writes any other object, a RegExp, a Date or a class instance included, as its own enumerable entries and a function as undefined
-  value: unknown,
+  value: ConfigValue,
 ): string {
   const object = entryObject(context, source, key);
   const property = findProperty(context, object, field);
@@ -298,17 +297,6 @@ function expandShorthand(
   return applyEdit(source, replaceValue(context, source, entry, expanded));
 }
 
-function definedFields(
-  changes: ModuleDeclarationChanges,
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- keeps the defined fields a module passes to SaveModuleDeclaration, whose config interface-core types unknown because module config is any JS value (docs/2.concepts/4.configuration.md, Referencing); typing the Object.fromEntries result as the all-optional changes type would be an unchecked claim
-): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(changes).filter(
-      ([, value]) => value !== undefined && value !== null,
-    ),
-  );
-}
-
 function addEntry(
   context: EditContext,
   source: string,
@@ -317,7 +305,11 @@ function addEntry(
 ): string {
   const file = parse(context, source);
   const modules = modulesObject(context, file);
-  const fields = definedFields(changes);
+  const fields = Object.fromEntries(
+    Object.entries(changes).filter(
+      ([, value]) => value !== undefined && value !== null,
+    ),
+  );
   const edit = modules
     ? insertProperty(context, source, modules, key, fields)
     : insertProperty(context, source, rootObject(context, file), MODULES_KEY, {
