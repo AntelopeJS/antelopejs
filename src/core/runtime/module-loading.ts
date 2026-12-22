@@ -38,6 +38,7 @@ import type {
   NormalizedLoadedConfig,
 } from "./runtime-types";
 import type { InterfaceRangeConflict } from "../output";
+import type { UnresolvedInterface } from "../resolution";
 
 const Logger = new Logging.Channel("loader");
 
@@ -347,6 +348,8 @@ export function findEntryRangeConflicts(
   return findEntryConflicts(manager, entries, planRequired);
 }
 
-export function planInterfacePackages(manager: ModuleManager): void {
+export function planInterfacePackages(
+  manager: ModuleManager,
+): UnresolvedInterface[] {
   return planPackages(manager);
 }

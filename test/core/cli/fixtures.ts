@@ -30,7 +30,7 @@ export function expectInstanceOf<T, E extends object>(
  * which loads every module of the project from disk.
  */
 export function stubInterfaceCheck(
-  result: ProjectInterfaceCheck = { conflicts: [], bumps: [] },
+  result: ProjectInterfaceCheck = { unresolved: [], conflicts: [], bumps: [] },
 ) {
   return sinon
     .stub(interfaceRangesModule, "checkProjectInterfaces")

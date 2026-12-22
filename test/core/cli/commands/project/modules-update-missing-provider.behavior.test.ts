@@ -94,6 +94,7 @@ describe("project modules update behavior: a module version that requires anothe
     expect(result.modules).to.deep.equal({ welcome: "2.0.0" });
     expect(result.exitCode).to.equal(FAILURE_EXIT_CODE);
     expect(result.stderr).to.contain(`welcome requires ${INTERFACE}`);
+    expect(result.stderr).not.to.contain("ajs project dev");
   });
 
   it("--fix exits 0 when a module of the project provides the interface", async () => {

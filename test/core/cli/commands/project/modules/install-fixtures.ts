@@ -101,7 +101,7 @@ export function installFixture() {
   beforeEach(() => {
     rangeCheck = sinon
       .stub(interfaceRangesModule, "checkProjectInterfaces")
-      .resolves({ conflicts: [], bumps: [] });
+      .resolves({ unresolved: [], conflicts: [], bumps: [] });
   });
 
   afterEach(() => {
