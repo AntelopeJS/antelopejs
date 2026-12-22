@@ -1,5 +1,4 @@
-import { isPlainObject } from "./object";
-import { isBoolean, isNumber, isString } from "./type-guards";
+import { isBoolean, isNumber, isPlainObject, isString } from "./type-guards";
 
 /** A value `JSON.parse` can return. */
 export type ParsedJson =

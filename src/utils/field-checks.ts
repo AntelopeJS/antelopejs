@@ -1,5 +1,4 @@
-import { isObject } from "./object";
-import { isBoolean, isNumber, isString } from "./type-guards";
+import { isBoolean, isNumber, isObject, isString } from "./type-guards";
 
 /**
  * Checks one declared field of a decoded document and throws a
