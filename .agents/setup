@@ -18,14 +18,14 @@ if [[ "$(node -p 'process.versions.node.split(".")[0]')" != "$major" ]]; then
     nvm use "$major"
   fi
 fi
+node_bin="$(dirname "$(node -p process.execPath)")"
+shims="$HOME/.local/bin"
+mkdir -p "$shims"
+for t in node npm npx corepack; do ln -sfn "$node_bin/$t" "$shims/$t"; done
+export PATH="$shims:$PATH"
 pin="$(node -p 'JSON.parse(require("node:fs").readFileSync("package.json", "utf8")).packageManager || "pnpm"')"
 manager="${pin%%@*}"
-if ! corepack enable >/dev/null 2>&1; then
-  shims="$HOME/.local/bin"
-  mkdir -p "$shims"
-  corepack enable --install-directory "$shims"
-  export PATH="$shims:$PATH"
-fi
+corepack enable --install-directory "$shims"
 if [[ "$pin" == *@* ]]; then
   corepack prepare "$pin" --activate
 fi
@@ -36,3 +36,6 @@ case "$manager" in
   bun) bun install --frozen-lockfile ;;
   *) printf 'Unsupported package manager %s\n' "$manager" >&2; exit 1 ;;
 esac
+if [[ -x .agents/setup.local ]]; then
+  .agents/setup.local
+fi
