@@ -111,7 +111,7 @@ export function stubInstall(project: string, version: string) {
 }
 
 export function check(bumps: InterfaceBump[]) {
-  return { conflicts: [], bumps };
+  return { unresolved: [], conflicts: [], bumps };
 }
 
 export function messageLines(stub: sinon.SinonStub): string[] {

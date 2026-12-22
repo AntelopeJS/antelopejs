@@ -155,12 +155,19 @@ export function ensureGraphIsValid(manager: ModuleManager): void {
  * Plans the shared copy of every interface package the loaded modules use,
  * stubbing the optional ones nothing implements, without failing on a
  * required interface nothing implements.
+ *
+ * @returns the required interfaces nothing implements, which
+ * {@link ensureGraphIsValid} fails a launch on.
  */
-export function planInterfacePackages(manager: ModuleManager): void {
-  registerStubs(
+export function planInterfacePackages(
+  manager: ModuleManager,
+): UnresolvedInterface[] {
+  const { stubbed, unresolved } = findInterfaces(
     manager,
-    findInterfaces(manager, manager.getLoadedModules()).stubbed,
+    manager.getLoadedModules(),
   );
+  registerStubs(manager, stubbed);
+  return unresolved;
 }
 
 function rangeConflictError(

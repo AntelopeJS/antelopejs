@@ -6,10 +6,17 @@ import path from "node:path";
 import { isString, resolvePackage } from "../../src/utils";
 import { writeTarball } from "./tarball";
 
+interface PublishedManifest {
+  dependencies?: Record<string, string>;
+  antelopeJs?: { implements?: string[] };
+}
+
 /** A package published to a {@link PackageRegistry}. */
 export interface PublishedPackage {
   name: string;
   versions: readonly string[];
+  /** The `package.json` fields a version adds to its name and entry point, by version. */
+  manifests?: Readonly<Record<string, PublishedManifest>>;
 }
 
 /** A registry on localhost serving real packuments and tarballs. */
@@ -31,7 +38,7 @@ interface Packument {
   time: Record<string, string>;
   versions: Record<
     string,
-    {
+    PublishedManifest & {
       name: string;
       version: string;
       dist: { tarball: string; shasum: string; integrity: string };
@@ -55,6 +62,7 @@ function packument(
       return [
         version,
         {
+          ...published.manifests?.[version],
           name,
           version,
           dist: {
@@ -77,9 +85,8 @@ function packument(
 }
 
 /**
- * Starts a registry that publishes every version of `packages`, each a
- * package with no dependencies, so a real npm, pnpm or yarn resolves and
- * installs from it without the network. The last version of a package is its
+ * Starts a registry that publishes every version of `packages`, so a real
+ * npm, pnpm or yarn resolves and installs from it without the network. The last version of a package is its
  * `latest`. Tarballs are written under `root`.
  */
 export async function startPackageRegistry(
@@ -87,10 +94,11 @@ export async function startPackageRegistry(
   packages: readonly PublishedPackage[],
 ): Promise<PackageRegistry> {
   mkdirSync(path.join(root, "tarballs"), { recursive: true });
-  for (const { name, versions } of packages) {
+  for (const { name, versions, manifests } of packages) {
     for (const version of versions) {
       writeTarball(path.join(root, tarballPath(name, version)), {
         "package/package.json": JSON.stringify({
+          ...manifests?.[version],
           name,
           version,
           main: "index.js",
@@ -126,6 +134,48 @@ export async function startPackageRegistry(
         server.closeAllConnections();
         server.close(() => resolve());
       }),
+  };
+}
+
+const REGISTRY_ENVIRONMENT = {
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0",
+  COREPACK_NPM_REGISTRY: "https://registry.npmjs.org",
+  npm_config_offline: "false",
+  npm_config_prefer_offline: "false",
+  npm_config_audit: "false",
+  npm_config_fund: "false",
+  npm_config_update_notifier: "false",
+  npm_config_userconfig: "",
+  npm_config_globalconfig: "",
+};
+
+/**
+ * Points the npm and pnpm this process starts at `registry`, with their
+ * caches under `sandbox`, and returns the function that restores the
+ * environment.
+ */
+export function redirectPackageManagers(
+  registry: PackageRegistry,
+  sandbox: string,
+): () => void {
+  const saved = new Map<string, string | undefined>();
+  for (const [key, value] of Object.entries({
+    ...REGISTRY_ENVIRONMENT,
+    npm_config_registry: registry.url,
+    npm_config_cache: path.join(sandbox, "npm-cache"),
+    npm_config_store_dir: path.join(sandbox, "pnpm-store"),
+  })) {
+    saved.set(key, process.env[key]);
+    process.env[key] = value;
+  }
+  return () => {
+    saved.forEach((value, key) => {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    });
   };
 }
 

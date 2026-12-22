@@ -23,6 +23,8 @@ import {
   type InterfaceRangeConflict,
   InterfaceResolutionError,
   runTask,
+  type UnresolvedInterfaceDependency,
+  UnresolvedInterfacesError,
 } from "../../../../core/output";
 import { resolvePackage } from "../../../../utils";
 import { scopedCommand } from "../../shared/next-steps";
@@ -46,6 +48,11 @@ export interface InterfaceCheckOptions {
    * runs them, since the bumps changed the modules.
    */
   installCommands?: boolean;
+  /**
+   * Fails on a required interface that no loaded module implements, as a
+   * launch does.
+   */
+  requireProviders?: boolean;
 }
 
 const FIX_FLAG = "--fix";
@@ -75,6 +82,7 @@ async function checkEnvironments({
   environments,
   installCommands,
 }: InterfaceCheckOptions): Promise<ProjectInterfaceCheck> {
+  const unresolved: UnresolvedInterfaceDependency[] = [];
   const conflicts = new Map<string, InterfaceRangeConflict>();
   const bumps = new Map<string, InterfaceBump>();
   for (const env of environments) {
@@ -86,12 +94,17 @@ async function checkEnvironments({
         }),
       { done: `Checked interface versions in ${env}` },
     );
+    unresolved.push(...found.unresolved);
     found.conflicts.forEach((conflict) =>
       conflicts.set(conflictKey(conflict), conflict),
     );
     found.bumps.forEach((bump) => bumps.set(bumpKey(bump), bump));
   }
-  return { conflicts: [...conflicts.values()], bumps: [...bumps.values()] };
+  return {
+    unresolved,
+    conflicts: [...conflicts.values()],
+    bumps: [...bumps.values()],
+  };
 }
 
 function requiredByText(bump: InterfaceBump): string {
@@ -306,7 +319,9 @@ function unreachedProblem(
  * module's copy is a warning.
  *
  * @returns the failure to throw once the command has reported its summary:
- * the bumps a launch needs, or the range conflicts no installed copy solves.
+ * with `requireProviders` the required interfaces no loaded module implements,
+ * which a launch checks first, then the bumps a launch needs, or the range
+ * conflicts no installed copy solves.
  */
 export async function checkInterfaceVersions(
   options: InterfaceCheckOptions,
@@ -321,6 +336,9 @@ export async function checkInterfaceVersions(
     result.bumps.filter((bump) => !bump.required),
     options,
   );
+  if (options.requireProviders && result.unresolved.length > 0) {
+    return new UnresolvedInterfacesError(result.unresolved);
+  }
   const required = result.bumps.filter((bump) => bump.required);
   if (options.fix && required.some(isFixable)) {
     return new CliError(unreachedProblem(required, options));
