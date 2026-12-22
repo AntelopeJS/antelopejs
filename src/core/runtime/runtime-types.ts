@@ -96,6 +96,8 @@ export interface PreparedProject {
   instanceRoot?: string;
   /** The fix an unresolved interface error advises, when the CLI one does not apply. */
   unresolvedInterfacesFix?: string;
+  /** The fix a missing package error advises, when the CLI one does not apply. */
+  missingPackageFix?: string;
   /**
    * The hash of each file a change of which restarts a watched project, as
    * the launch read it: `undefined` for a file that was absent. Empty

@@ -13,17 +13,18 @@ const NOT_FOUND_REQUEST = /^Cannot find (?:module|package) '([^']+)'/;
 /**
  * Thrown when a module's code loads a package the module declares as a
  * dependency and that package is not installed. Its first line names the
- * module, the package, and the steps that fix it: install the module's
- * dependencies, then `ajs project modules install`.
+ * module, the package, then `fix`, which defaults to the CLI steps: install
+ * the module's dependencies, then `ajs project modules install`.
  */
 export class MissingPackageError extends Error {
   constructor(
     readonly moduleId: string,
     readonly packageName: string,
     cause: Error,
+    fix = `Install the dependencies of ${moduleId}, then run 'ajs project modules install' to add the modules that implement its interfaces.`,
   ) {
     super(
-      `${moduleId} requires ${packageName}, which is not installed. Install the dependencies of ${moduleId}, then run 'ajs project modules install' to add the modules that implement its interfaces.`,
+      `${moduleId} requires ${packageName}, which is not installed. ${fix}`,
       { cause },
     );
     this.name = "MissingPackageError";
@@ -70,6 +71,7 @@ export function findMissingPackage(
     manifest,
   }: Pick<ModuleManifest, "name" | "folder" | "manifest">,
   error: Error,
+  fix?: string,
 ): MissingPackageError | undefined {
   const packageName = notFoundRequest(error);
   if (packageName === undefined) {
@@ -85,5 +87,5 @@ export function findMissingPackage(
   ) {
     return undefined;
   }
-  return new MissingPackageError(name, packageName, error);
+  return new MissingPackageError(name, packageName, error, fix);
 }
