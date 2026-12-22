@@ -13,7 +13,7 @@ export interface DataOutput<Data> {
  */
 export function writeData<Data>(ui: Ui, output: DataOutput<Data>): void {
   if (output.isJson) {
-    ui.json(output.data);
+    ui.json<Data>(output.data);
     return;
   }
   output.render(ui);
