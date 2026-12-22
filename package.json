@@ -45,7 +45,7 @@
     "provenance": true
   },
   "scripts": {
-    "build": "rimraf dist && tsc",
+    "build": "rimraf dist && antelopejs-tsc",
     "prepack": "pnpm run build",
     "release": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run prepack && release-it",
     "lint": "oxlint && pnpm run deps",
@@ -67,7 +67,7 @@
     "size": "antelopejs-check-size",
     "sync": "antelopejs-sync",
     "sync:check": "antelopejs-sync --check",
-    "typecheck": "tsc --noEmit && tsc -p test && tsc -p playground && tsc -p .agents/skills/verify-antelopejs && tsc -p .agents/skills/verify-antelopejs/fixtures && tsc -p .agents/skills/formal-module-lifecycle && tsc -p .agents/skills/formal-module-cache-lock && tsc -p .agents/skills/formal-build-start && tsc -p .agents/skills/formal-project-env && tsc --noEmit -p ./tsconfig.tools.json && tsc --noEmit -p ./playground/modules/module-a/tsconfig.json && tsc --noEmit -p ./playground/modules/module-b/tsconfig.json",
+    "typecheck": "antelopejs-tsc --noEmit && antelopejs-tsc -p test && antelopejs-tsc -p playground && antelopejs-tsc -p .agents/skills/verify-antelopejs && antelopejs-tsc -p .agents/skills/verify-antelopejs/fixtures && antelopejs-tsc -p .agents/skills/formal-module-lifecycle && antelopejs-tsc -p .agents/skills/formal-module-cache-lock && antelopejs-tsc -p .agents/skills/formal-build-start && antelopejs-tsc -p .agents/skills/formal-project-env && antelopejs-tsc --noEmit -p ./tsconfig.tools.json && antelopejs-tsc --noEmit -p ./playground/modules/module-a/tsconfig.json && antelopejs-tsc --noEmit -p ./playground/modules/module-b/tsconfig.json",
     "suppressions": "antelopejs-suppressions",
     "suppressions:update": "antelopejs-suppressions --update",
     "ci:gates": "npx -y --loglevel=error github:AntelopeJS/.github#v2 docs skills extra module-locks secrets"
