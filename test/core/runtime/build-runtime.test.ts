@@ -340,6 +340,57 @@ function createArtifact(
   });
 }
 
+describe("writeProjectBuildArtifact", () => {
+  afterEach(() => {
+    sinon.restore();
+  });
+
+  it("stores import overrides in their declared order, which an override path indexes", async () => {
+    const fs = new InMemoryFileSystem();
+    const importOverrides = [
+      { interface: "database", source: "mongodb", id: "main" },
+      { interface: "data-api", id: "external" },
+      { interface: "database", source: "postgres", id: "external" },
+    ];
+    const config: NormalizedLoadedConfig = {
+      name: "sample",
+      cacheFolder: "/project/.antelope/cache",
+      projectFolder: "/project",
+      modules: {
+        alpha: {
+          source: { type: "local" },
+          config: {},
+          importOverrides,
+          disabledExports: [],
+        },
+      },
+      envOverrides: {},
+    };
+    sinon.stub(buildArtifact, "loadBuildConfig").resolves(config);
+
+    await writeProjectBuildArtifact(
+      config,
+      "production",
+      [
+        {
+          manifest: manifestFixture({
+            name: "alpha",
+            source: { type: "local", id: "alpha" },
+            serialize: () => createBuildModuleEntry(),
+          }),
+          config: {},
+        },
+      ],
+      fs,
+    );
+
+    const written = await readBuildArtifactOrThrow("/project", fs);
+    expect(written.modules.alpha.importOverrides).to.deep.equal(
+      importOverrides,
+    );
+  });
+});
+
 describe("readBuildArtifactOrThrow on a build file of the wrong shape", () => {
   async function readStored(text: string): Promise<BuildArtifact | Error> {
     const fs = new InMemoryFileSystem();

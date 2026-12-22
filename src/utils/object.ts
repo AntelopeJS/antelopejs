@@ -3,8 +3,12 @@ import { isObjectOrNull } from "./type-guards";
 // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- its two users hold records whose values are any JS value: diffConfig in src/cli/config-source.ts compares the evaluated antelope.config.ts with the config a command writes back, whose module config is any JS value (docs/2.concepts/4.configuration.md, Referencing), and definedFields in src/core/test/test-module.ts drops the undefined fields of what a test.setup hook returns before assertLoadedConfig decodes them
 export type UnknownDictionary = Record<string, unknown>;
 
+function isObjectOrArray(item: unknown): item is Record<string, unknown> {
+  return isObjectOrNull(item) && item !== null;
+}
+
 export function isObject(item: unknown): item is Record<string, unknown> {
-  return isObjectOrNull(item) && item !== null && !Array.isArray(item);
+  return isObjectOrArray(item) && !Array.isArray(item);
 }
 
 /**
@@ -76,7 +80,7 @@ export function mergeDeep<T extends object>(
 type ObjectEntry = [string, unknown];
 
 function assignKey(
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- writes into an object on an applyEnvOverrides path: a plain object of the copy cloneValue made, an empty object set creates for a missing segment, or any other object of a module config, any JS value (docs/2.concepts/4.configuration.md, Referencing), such as a class instance or a RegExp, which cloneValue keeps by identity, so that write goes through its setters into the user's own object
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- writes into an object on an applyEnvOverrides path: a plain object or an array of the copy cloneValue made, an empty object set creates for a missing segment, or any other object of a module config, any JS value (docs/2.concepts/4.configuration.md, Referencing), such as a class instance or a RegExp, which cloneValue keeps by identity, so that write goes through its setters into the user's own object
   target: Record<string, unknown>,
   key: string,
   value: string | number | boolean | Record<string, never>,
@@ -93,8 +97,17 @@ function assignKey(
   }
 }
 
+function assertListEntry(list: unknown[], keys: string[], depth: number): void {
+  if (Array.from(list.keys(), String).includes(keys[depth])) {
+    return;
+  }
+  throw new Error(
+    `Configuration path '${keys.join(".")}' names no entry of the list '${keys.slice(0, depth).join(".")}': '${keys[depth]}' is not an index of that list, whose length is ${list.length}.`,
+  );
+}
+
 export function set(
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- its one caller, applyEnvOverrides, passes its project config copy, whose module config is any JS value (docs/2.concepts/4.configuration.md, Referencing): set descends into any non-array object on the path, a class instance or a RegExp included, and assigns through its setters
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- its one caller, applyEnvOverrides, passes its project config copy, whose module config is any JS value (docs/2.concepts/4.configuration.md, Referencing): set descends into any object on the path, an array, a class instance or a RegExp included, and assigns through its setters
   obj: Record<string, unknown>,
   path: string,
   value: string | number | boolean,
@@ -104,9 +117,12 @@ export function set(
 
   for (let i = 0; i < keys.length - 1; i++) {
     const key = keys[i];
+    if (Array.isArray(current)) {
+      assertListEntry(current, keys, i);
+    }
     const present = key !== "__proto__" || Object.hasOwn(current, key);
     const existing = current[key];
-    if (present && isObject(existing)) {
+    if (present && isObjectOrArray(existing)) {
       current = existing;
     } else {
       const created = {};
@@ -115,5 +131,8 @@ export function set(
     }
   }
 
+  if (Array.isArray(current)) {
+    assertListEntry(current, keys, keys.length - 1);
+  }
   assignKey(current, keys[keys.length - 1], value);
 }

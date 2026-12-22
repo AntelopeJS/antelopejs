@@ -406,6 +406,73 @@ function projectConfig(): ProjectConfig {
   });
 }
 
+describe("ConfigParser environment overrides on a path through a list", () => {
+  function override(path: string) {
+    const project = projectConfig();
+    project.modules.api.config = {
+      issuers: [
+        { url: "https://a.example", audience: "a" },
+        { url: "https://b.example", audience: "b" },
+      ],
+      grid: [
+        ["p", "q"],
+        ["r", "s"],
+      ],
+      empty: [],
+    };
+    return new ConfigParser().applyEnvOverrides(
+      project,
+      { VALUE: `modules.api.config.${path}` },
+      undefined,
+      () => "new",
+    );
+  }
+
+  it("sets one field of an entry and keeps its other fields and the other entries", () => {
+    expect(override("issuers.1.audience")).to.have.deep.nested.property(
+      "modules.api.config.issuers",
+      [
+        { url: "https://a.example", audience: "a" },
+        { url: "https://b.example", audience: "new" },
+      ],
+    );
+  });
+
+  it("replaces the entry a path ends at", () => {
+    expect(override("issuers.0")).to.have.deep.nested.property(
+      "modules.api.config.issuers",
+      ["new", { url: "https://b.example", audience: "b" }],
+    );
+  });
+
+  it("reaches an entry of a list inside a list", () => {
+    expect(override("grid.1.0")).to.have.deep.nested.property(
+      "modules.api.config.grid",
+      [
+        ["p", "q"],
+        ["new", "s"],
+      ],
+    );
+  });
+
+  for (const [path, segment, list, length] of [
+    ["issuers.2.audience", "2", "issuers", 2],
+    ["issuers.2", "2", "issuers", 2],
+    ["issuers.first.audience", "first", "issuers", 2],
+    ["issuers.length", "length", "issuers", 2],
+    ["issuers.-1.audience", "-1", "issuers", 2],
+    ["issuers.01.audience", "01", "issuers", 2],
+    ["grid.0.2", "2", "grid.0", 2],
+    ["empty.0", "0", "empty", 0],
+  ] as const) {
+    it(`refuses '${path}', which names no entry of its list`, () => {
+      expect(() => override(path)).to.throw(
+        `Configuration path 'modules.api.config.${path}' names no entry of the list 'modules.api.config.${list}': '${segment}' is not an index of that list, whose length is ${length}.`,
+      );
+    });
+  }
+});
+
 describe("ConfigParser templates named like Object.prototype members", () => {
   const parser = new ConfigParser();
 
