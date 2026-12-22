@@ -8,10 +8,9 @@
     "composite": false,
     "incremental": false,
     "rootDir": "..",
-    "baseUrl": "..",
     "paths": {
-      "@antelopejs/core": ["src/index.ts"],
-      "@antelopejs/core/cli": ["src/core/cli/public.ts"]
+      "@antelopejs/core": ["../src/index.ts"],
+      "@antelopejs/core/cli": ["../src/core/cli/public.ts"]
     }
   },
   "include": ["../src", "./**/*.ts"]

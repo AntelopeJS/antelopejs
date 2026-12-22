@@ -1,6 +1,7 @@
+import type { Command } from "commander";
 import { createDevCommand } from "./dev";
 
-export default function () {
+export default function (): Command {
   return createDevCommand({
     name: "run",
     summary: "Same as project dev",
