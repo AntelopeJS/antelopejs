@@ -151,3 +151,46 @@ describe("DownloaderRegistry", () => {
     expect(registry.getLoaderIdentifier(named)).to.equal(undefined);
   });
 });
+
+describe("DownloaderRegistry with many loads", () => {
+  it("runs four loads at once, and goes on with the others when the first four fail", async () => {
+    const registry = new DownloaderRegistry();
+    const cache = new ModuleCache("/cache", new InMemoryFileSystem());
+    const failing = ["mod-0", "mod-1", "mod-2", "mod-3"];
+    const loaded = ["mod-4", "mod-5", "mod-6", "mod-7", "mod-8", "mod-9"];
+    let running = 0;
+    let mostRunning = 0;
+    registry.register(
+      "git",
+      "remote",
+      async (_cache: ModuleCache, { remote }: ModuleSourceGit) => {
+        running += 1;
+        mostRunning = Math.max(mostRunning, running);
+        await new Promise((resolve) => setImmediate(resolve));
+        running -= 1;
+        if (failing.includes(remote)) {
+          throw new Error(`${remote} failed`);
+        }
+        return [manifestFixture({ name: remote })];
+      },
+    );
+
+    const results = await Promise.allSettled(
+      [...failing, ...loaded].map((remote) =>
+        registry.load("/project", cache, { type: "git", remote }),
+      ),
+    );
+
+    expect(mostRunning).to.equal(4);
+    expect(
+      results.map((result) =>
+        result.status === "fulfilled"
+          ? result.value[0].name
+          : String(result.reason),
+      ),
+    ).to.deep.equal([
+      ...failing.map((remote) => `Error: ${remote} failed`),
+      ...loaded,
+    ]);
+  });
+});
