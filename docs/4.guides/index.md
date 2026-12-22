@@ -43,6 +43,14 @@ Connect tables, login routes, and authenticated shared-task endpoints, with expl
 Start an AntelopeJS runtime from your own application, with an AdonisJS application as a complete example.
 ::
 
+::card{icon="i-ph-clock-counter-clockwise" title="Event store" to="/docs/guides/event-store"}
+Declare event streams for logs and tracking events, and store them in the main database.
+::
+
+::card{icon="i-ph-chart-bar" title="Move events to ClickHouse" to="/docs/guides/event-store-clickhouse"}
+Switch a project with stored events to ClickHouse, and copy the events without losing one.
+::
+
 ::card{icon="i-ph-wrench" title="Troubleshooting" to="/docs/guides/troubleshooting"}
 Common errors and their fixes when you work with AntelopeJS modules and interfaces.
 ::
