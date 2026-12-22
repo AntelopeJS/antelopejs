@@ -83,11 +83,17 @@ export class ConfigLoader {
 
     const envOverrides = config.envOverrides ?? {};
     const loaded = { ...config, modules: expandedModules };
+    const intoTemplates = new Set(
+      Object.values(envOverrides)
+        .flat()
+        .filter((path) => this.parser.goesIntoTemplate(loaded, path)),
+    );
     const overridden = this.parser.applyEnvOverrides(
       loaded,
       envOverrides,
       decodeOverride,
-      variables,
+      (name, path) =>
+        intoTemplates.has(path) ? undefined : variables(name, path),
     );
     const fields = isObject(overridden) ? overridden : {};
 
@@ -109,8 +115,20 @@ export class ConfigLoader {
       envOverrides,
       test: config.test,
     });
+    if (intoTemplates.size === 0) {
+      return resolved;
+    }
 
-    return resolved;
+    const completed = this.parser.applyEnvOverrides(
+      resolved,
+      envOverrides,
+      decodeOverride,
+      (name, path) =>
+        intoTemplates.has(path) ? variables(name, path) : undefined,
+    );
+    assertLoadedConfig(completed, resolved);
+
+    return completed;
   }
 
   private async loadConfigSource(
