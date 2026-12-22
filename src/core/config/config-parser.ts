@@ -83,6 +83,9 @@ export function expandImportOverrides(
   }));
 }
 
+/** A string that is one `${key}` reference and nothing else. */
+const PURE_TEMPLATE = /^\$\{([^}]+)\}$/;
+
 /**
  * Reads the text an `envOverrides` variable gives the configuration path it
  * maps, or `undefined` to leave that path as configured.
@@ -129,7 +132,7 @@ export class ConfigParser {
   // oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- rewrites the string templates of the project fields, whose module config is any JS value (docs/2.concepts/4.configuration.md, Referencing): rebuilds every array and plain object, turns a pure template into any JSON value, and returns every other value, such as a RegExp, a Date or a class instance, by identity
   private processObject(value: unknown, values: Map<string, string>): unknown {
     if (isString(value)) {
-      const pureMatch = value.match(/^\$\{([^}]+)\}$/);
+      const pureMatch = value.match(PURE_TEMPLATE);
       if (!pureMatch) {
         return value.replace(/\$\{([^}]+)\}/g, (token: string, key: string) =>
           isConfigVarKey(key) ? token : (values.get(key) ?? ""),
@@ -163,6 +166,26 @@ export class ConfigParser {
     }
 
     return value;
+  }
+
+  /**
+   * Whether `path` goes into a value `config` holds as a pure template. Such a
+   * path exists only once {@link processTemplates} has resolved the template,
+   * so its override is set afterwards, as `ajs project start` does. The other
+   * overrides are set before, so that templates read them.
+   */
+  goesIntoTemplate(config: DraftProjectConfig, path: string): boolean {
+    let current: unknown = config;
+    for (const key of path.split(".")) {
+      if (isString(current)) {
+        return PURE_TEMPLATE.test(current);
+      }
+      if (!Array.isArray(current) && !isPlainObject(current)) {
+        return false;
+      }
+      current = Object.getOwnPropertyDescriptor(current, key)?.value;
+    }
+    return false;
   }
 
   /**
