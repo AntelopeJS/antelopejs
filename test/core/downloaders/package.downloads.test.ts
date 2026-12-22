@@ -8,6 +8,8 @@ import {
 } from "../../../src/core/downloaders";
 import { NodeFileSystem } from "../../../src/core/filesystem";
 import { ModuleCache } from "../../../src/core/modules";
+import { ExecError } from "../../../src/core/output";
+import { captureCliError } from "../../helpers/cli-error";
 import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
 import { fakeNpm } from "../../helpers/fake-npm";
 import { cleanupTempDir, makeTempDir } from "../../helpers/temp";
@@ -240,7 +242,7 @@ describe("PackageDownloader", () => {
     }
   });
 
-  it("drops the cache entry of a version whose install fails", async () => {
+  it("names the module whose install fails, and drops its cache entry", async () => {
     const fs = new InMemoryFileSystem();
     const cache = new ModuleCache("/cache", fs);
     await cache.load();
@@ -252,7 +254,12 @@ describe("PackageDownloader", () => {
         return { stdout: "pkg-1.0.0.tgz", stderr: "", code: 0 };
       }
       if (command === "npm install") {
-        return { stdout: "", stderr: "install failed", code: 1 };
+        throw new ExecError({
+          command,
+          stdout: "",
+          stderr: "install failed",
+          code: 137,
+        });
       }
       return { stdout: "", stderr: "", code: 0 };
     };
@@ -279,12 +286,14 @@ describe("PackageDownloader", () => {
       id: "pkg",
     };
 
-    try {
-      await registry.load("/project", cache, source);
-      expect.fail("Expected install failure");
-    } catch (err) {
-      expect(err).to.be.instanceOf(Error);
-    }
+    const failure = await captureCliError(() =>
+      registry.load("/project", cache, source),
+    );
+
+    expect(failure.problem.title).to.equal("Install failed for pkg@1.0.0");
+    expect(failure.problem.reason).to.equal(
+      "'npm install' exited with code 137.",
+    );
     expect(cache.entries()).to.deep.equal([]);
   });
 });
