@@ -23,19 +23,21 @@ function describeDependency({
 /**
  * Thrown before any module is constructed when a module requires an
  * interface that no loaded module implements. Its message lists each module
- * and the interface it requires.
+ * and the interface it requires, then `fix`, which defaults to the CLI command
+ * that installs the missing modules.
  */
 export class UnresolvedInterfacesError extends Error {
-  constructor(readonly unresolved: UnresolvedInterfaceDependency[]) {
+  constructor(
+    readonly unresolved: UnresolvedInterfaceDependency[],
+    readonly fix: string = INSTALL_FIX,
+  ) {
     const lines = unresolved.map((entry) => `  - ${describeDependency(entry)}`);
-    super(
-      `${UNRESOLVED_INTERFACES_TITLE}:\n${lines.join("\n")}\n\n${INSTALL_FIX}`,
-    );
+    super(`${UNRESOLVED_INTERFACES_TITLE}:\n${lines.join("\n")}\n\n${fix}`);
     this.name = UNRESOLVED_INTERFACES_ERROR_NAME;
   }
 }
 
-/** Lists each module and the interface it requires, and how to install it. */
+/** Lists each module and the interface it requires, and how to fix it. */
 export function describeUnresolvedInterfaces(
   error: UnresolvedInterfacesError,
 ): CliProblem {
@@ -43,6 +45,6 @@ export function describeUnresolvedInterfaces(
     title: UNRESOLVED_INTERFACES_TITLE,
     reason: UNRESOLVED_INTERFACES_REASON,
     details: error.unresolved.map(describeDependency),
-    fixes: [INSTALL_FIX],
+    fixes: [error.fix],
   };
 }

@@ -134,7 +134,10 @@ function ensureInterfacesResolved(
 ): InterfaceResolutionResult {
   const result = findInterfaces(manager, consumers);
   if (result.unresolved.length > 0) {
-    throw new UnresolvedInterfacesError(result.unresolved);
+    throw new UnresolvedInterfacesError(
+      result.unresolved,
+      manager.unresolvedInterfacesFix,
+    );
   }
   return result;
 }

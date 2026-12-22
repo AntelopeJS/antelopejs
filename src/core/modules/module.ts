@@ -131,6 +131,8 @@ async function defaultLoader(mainPath: string): Promise<ModuleCallbacks> {
 export class Module {
   public readonly id: string;
   public version: string | undefined;
+  /** The fix a missing package error advises, when the CLI one does not apply. */
+  missingPackageFix?: string;
 
   private callbacks?: ModuleCallbacks;
   private lifecycle: ModuleLifecycle;
@@ -219,7 +221,8 @@ export class Module {
     } catch (err) {
       const failure =
         err instanceof Error
-          ? (findMissingPackage(this.manifest, err) ?? err)
+          ? (findMissingPackage(this.manifest, err, this.missingPackageFix) ??
+            err)
           : err;
       Logger.Error(`Failed to load module ${this.id}`, failure);
       Events.ModuleDestroyed.emit(this.id);
