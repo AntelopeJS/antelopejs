@@ -3,6 +3,7 @@ import { type FSWatcher, watch } from "node:fs";
 import * as path from "node:path";
 
 import type { IFileSystem } from "../../../types";
+import { WRITE_TEMP_SUFFIX } from "../../filesystem";
 import { FileHasher, isVanishedPathError } from "./file-hasher";
 import { MissingFolders } from "./missing-folders";
 
@@ -473,8 +474,11 @@ export class FileWatcher {
 
   private isInsideExcludedPath(filePath: string): boolean {
     const resolved = path.resolve(filePath);
-    return [...this.excludedPaths].some((excludedPath) =>
-      isInsideDir(resolved, excludedPath),
+    return (
+      resolved.endsWith(WRITE_TEMP_SUFFIX) ||
+      [...this.excludedPaths].some((excludedPath) =>
+        isInsideDir(resolved, excludedPath),
+      )
     );
   }
 }
