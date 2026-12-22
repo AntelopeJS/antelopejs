@@ -15,7 +15,6 @@ import {
   isPlainObject,
   isString,
   mergeDeep,
-  type UnknownDictionary,
 } from "../../utils";
 import {
   assertConfigModules,
@@ -351,18 +350,17 @@ async function discoverTestFiles(
 const SETUP_CHANGE = "the test setup overrides";
 
 /**
- * A copy of `fields` without the keys whose value is `undefined`, in nested
- * plain objects too, so an optional field written as `undefined` is absent.
+ * `entries` without those whose value is `undefined`, in nested plain objects
+ * too, so an optional field written as `undefined` is absent.
  */
-function definedFields(fields: UnknownDictionary): UnknownDictionary {
-  const entries: [string, unknown][] = Object.entries(fields);
-  return Object.fromEntries(
-    entries.flatMap(([key, value]): [string, unknown][] =>
-      value === undefined
-        ? []
-        : [[key, isPlainObject(value) ? definedFields(value) : value]],
-    ),
-  );
+function definedEntries(entries: [string, unknown][]): [string, unknown][] {
+  return entries.flatMap(([key, value]): [string, unknown][] => {
+    if (value === undefined) return [];
+    const defined = isPlainObject(value)
+      ? Object.fromEntries(definedEntries(Object.entries(value)))
+      : value;
+    return [[key, defined]];
+  });
 }
 
 /**
@@ -375,7 +373,7 @@ function overrideEntry(
   entry: AntelopeModuleConfig,
 ): object {
   const { config, importOverrides, ...fields } = entry;
-  const written = definedFields(fields);
+  const written = Object.fromEntries(definedEntries(Object.entries(fields)));
   if (importOverrides !== undefined) {
     written.importOverrides = expandImportOverrides(importOverrides);
   }
@@ -420,7 +418,10 @@ function applySetupOverrides(
   const { modules, ...fields } = overrides;
   assertConfigModules(modules, SETUP_CHANGE);
   const merged = {
-    ...mergeDeep<object>(config, definedFields(fields)),
+    ...mergeDeep<object>(
+      config,
+      Object.fromEntries(definedEntries(Object.entries(fields))),
+    ),
     modules: overrideModules(config.modules, modules ?? {}),
   };
   assertLoadedConfig(merged, config, SETUP_CHANGE);
