@@ -459,6 +459,7 @@ function addModules(launch: ProjectLaunch): void {
   if (project.instanceRoot) {
     manager.setInstanceRoot(project.instanceRoot);
   }
+  manager.unresolvedInterfacesFix = project.unresolvedInterfacesFix;
   const { required, optional } = partitionModuleEntries(entries);
   launch.optionalEntries = optional;
   manager.addModules(required);

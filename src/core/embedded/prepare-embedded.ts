@@ -19,6 +19,8 @@ const HOST_FOLDER_SEGMENTS = [".antelope", "host"];
 const HOST_MODULE_ENTRY = path.join(__dirname, "host-module");
 const EMBEDDED_CACHE_SEGMENTS = [".antelope", "embedded-cache"];
 const HOST_DEPENDENCY_RANGE = "latest";
+const UNRESOLVED_INTERFACES_FIX =
+  "Add a module that provides the interface to the 'modules' map of createRuntime().";
 
 function getHostModuleFolder(projectFolder: string): string {
   return path.join(projectFolder, ...HOST_FOLDER_SEGMENTS);
@@ -130,6 +132,7 @@ export function prepareEmbedded(
       createEntries: () => createEmbeddedEntries(options, projectFolder, fs),
       instanceRoot: path.join(cacheFolder, INSTANCES_FOLDER),
       readHashes: new Map(),
+      unresolvedInterfacesFix: UNRESOLVED_INTERFACES_FIX,
     };
   };
 }

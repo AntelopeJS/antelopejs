@@ -177,6 +177,20 @@ function withHangGuard<T>(promise: Promise<T>): Promise<T> {
         ).to.equal(false);
       });
 
+      it("advises the createRuntime modules map when no module implements an interface", async () => {
+        runtime = startEmbedded(fixture, { modules: {} });
+
+        const error = await runtime.start().then(
+          () => undefined,
+          (reason: unknown) => reason,
+        );
+
+        expect(error).to.have.property(
+          "message",
+          `Unresolved interface dependencies:\n  - ${HOST_MODULE_ID} requires ${INTERFACE_PACKAGE}\n\nAdd a module that provides the interface to the 'modules' map of createRuntime().`,
+        );
+      });
+
       it("fails to start when a declared interface resolves to nothing", async () => {
         runtime = startEmbedded(fixture, {
           uses: [INTERFACE_PACKAGE, "not-installed-pkg"],
