@@ -50,7 +50,7 @@ function hasSyncKey(argument: AstNode): boolean {
  */
 const rule = {
   create(context: RuleContext) {
-    const tarNames = new Set<string>();
+    const tarNames = new Set<string | undefined>();
     const reportSyncArguments = (node: AstNode): void => {
       const callee = node.callee;
       const bound =
