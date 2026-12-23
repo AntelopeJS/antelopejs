@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 
-import { createLoadedFileMatcher } from "../../utils";
+import { createLoadedFileMatcher, evictCachedFiles } from "../../utils";
 import type { BindingGraph, InstanceDescriptor } from "./binding-graph-types";
 import {
   createInstanceCopy,
@@ -26,12 +26,7 @@ interface InstanceCopy {
 }
 
 function evictFolder(folder: string): void {
-  const isInFolder = createLoadedFileMatcher(folder);
-  for (const filePath of Object.keys(require.cache)) {
-    if (isInFolder(filePath)) {
-      delete require.cache[filePath];
-    }
-  }
+  evictCachedFiles(createLoadedFileMatcher(folder));
 }
 
 function hashKey(key: string): string {
