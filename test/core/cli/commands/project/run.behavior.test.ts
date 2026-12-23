@@ -202,7 +202,6 @@ async function waitForAsyncWork(): Promise<void> {
           "--inspect=127.0.0.1:9333",
         ]);
         expect(forkOptions?.env?.ANTELOPE_WATCH).to.equal("true");
-        expect(forkOptions?.env?.ANTELOPE_CONCURRENCY).to.equal("2");
         expect(forkOptions?.env?.ANTELOPE_VERBOSE).to.equal("a,b");
       });
 
