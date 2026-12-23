@@ -1,0 +1,61 @@
+import { expect } from "chai";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { setImmediate as nextTask } from "node:timers/promises";
+import v8 from "node:v8";
+import vm from "node:vm";
+import { ModuleManager } from "../../src/core/modules";
+import { defined } from "../helpers/defined";
+import { manifestFixture, moduleFixture } from "../helpers/module-fixtures";
+
+v8.setFlagsFromString("--expose-gc");
+
+describe("ModuleManager eviction", () => {
+  let root: string;
+  let loaderFile: string;
+  let dependencyFile: string;
+
+  function write(file: string, source: string): string {
+    const filePath = path.join(root, file);
+    mkdirSync(path.dirname(filePath), { recursive: true });
+    writeFileSync(filePath, source);
+    return filePath;
+  }
+
+  afterEach(() => {
+    delete require.cache[loaderFile];
+    delete require.cache[dependencyFile];
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("frees the old copy of a reloaded module", async () => {
+    root = mkdtempSync(path.join(os.tmpdir(), "ajs-reload-"));
+    dependencyFile = write("module/node_modules/dep.js", "");
+    const firstFile = write("module/first.js", "");
+    write("module/second.js", 'require("./node_modules/dep.js");');
+    const entryFile = write(
+      "module/index.js",
+      ['require("./first.js");', 'require("./second.js");'].join("\n"),
+    );
+    loaderFile = write("loader.js", 'require("./module/index.js");');
+    require(loaderFile);
+    const oldCopy = new WeakRef(defined(require.cache[firstFile]));
+    const manager = new ModuleManager();
+    manager["loaded"].set("reloaded", {
+      module: moduleFixture({
+        manifest: manifestFixture({
+          folder: path.join(root, "module"),
+          main: entryFile,
+        }),
+      }),
+      config: {},
+    });
+
+    manager.unrequireModuleFiles("reloaded");
+    await nextTask();
+    vm.runInNewContext("gc()");
+
+    expect(oldCopy.deref()).to.equal(undefined);
+  });
+});
