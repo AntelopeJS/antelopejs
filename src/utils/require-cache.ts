@@ -4,7 +4,9 @@
  * `children`, and keeps the module that first required a file as its
  * `parent`. A file that stays would keep every evicted copy in memory. The
  * links between evicted files go too, because Node also keeps a private link
- * to a kept file's requirer, which would otherwise hold that whole load.
+ * to a kept file's requirer, which would otherwise hold that whole load. An
+ * entry may lack `children`: Node caches an imported JSON file as its bare
+ * exports.
  */
 export function evictCachedFiles(
   isEvicted: (filePath: string) => boolean,
@@ -24,7 +26,7 @@ export function evictCachedFiles(
     if (!file) {
       continue;
     }
-    if (file.children.some((child) => evicted.has(child))) {
+    if (file.children?.some((child) => evicted.has(child))) {
       file.children = file.children.filter((child) => !evicted.has(child));
     }
     if (evicted.has(file.parent)) {

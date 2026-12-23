@@ -15,6 +15,7 @@ describe("ModuleManager eviction", () => {
   let root: string;
   let loaderFile: string;
   let dependencyFile: string;
+  let dataFile: string;
 
   function write(file: string, source: string): string {
     const filePath = path.join(root, file);
@@ -26,12 +27,14 @@ describe("ModuleManager eviction", () => {
   afterEach(() => {
     delete require.cache[loaderFile];
     delete require.cache[dependencyFile];
+    delete require.cache[dataFile];
     rmSync(root, { recursive: true, force: true });
   });
 
   it("frees the old copy of a reloaded module", async () => {
     root = mkdtempSync(path.join(os.tmpdir(), "ajs-reload-"));
     dependencyFile = write("module/node_modules/dep.js", "");
+    dataFile = path.join(root, "data.json");
     const firstFile = write("module/first.js", "");
     write("module/second.js", 'require("./node_modules/dep.js");');
     const entryFile = write(
@@ -40,6 +43,7 @@ describe("ModuleManager eviction", () => {
     );
     loaderFile = write("loader.js", 'require("./module/index.js");');
     require(loaderFile);
+    Reflect.set(require.cache, dataFile, { exports: {}, loaded: true });
     const oldCopy = new WeakRef(defined(require.cache[firstFile]));
     const manager = new ModuleManager();
     manager["loaded"].set("reloaded", {
