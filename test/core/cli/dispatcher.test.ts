@@ -67,7 +67,6 @@ describe("CLI dispatcher", () => {
 
     expect(
       launch.calledOnceWith(path.resolve("fixture"), "production", {
-        concurrency: undefined,
         verbose: undefined,
         refreshConfig: false,
       }),
