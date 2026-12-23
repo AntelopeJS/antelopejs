@@ -90,6 +90,7 @@
   "devDependencies": {
     "@antelopejs/core": "link:.",
     "@antelopejs/interface-api": "~0.4.0",
+    "@antelopejs/interface-api-util": "~0.4.0",
     "@antelopejs/interface-auth": "~0.3.0",
     "@antelopejs/interface-data-api": "~0.9.0",
     "@antelopejs/interface-database": "~0.4.0",
