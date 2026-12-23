@@ -6,7 +6,7 @@ import { Logging } from "@antelopejs/interface-core/logging";
 import * as path from "node:path";
 
 import type { ModuleCache, ModuleManifest } from "../modules";
-import { isString } from "../../utils";
+import { createLimiter, isString } from "../../utils";
 import { expandHome } from "./utils";
 
 const Logger = new Logging.Channel("loader.common");
@@ -56,8 +56,7 @@ const MAX_CONCURRENT_LOADS = 4;
  * once, since each may run a package manager whose memory adds up.
  */
 export class DownloaderRegistry {
-  private running = 0;
-  private readonly queued: (() => void)[] = [];
+  private readonly run = createLimiter(MAX_CONCURRENT_LOADS);
   private waiting = new Map<ModuleSource["type"], WaitingType[]>();
   private knownTypes = new Map<ModuleSource["type"], KnownDownloader>();
 
@@ -88,26 +87,6 @@ export class DownloaderRegistry {
         ).then(waiter.resolve, waiter.reject);
       }
       this.waiting.delete(type);
-    }
-  }
-
-  private async run(
-    load: () => Promise<ModuleManifest[]>,
-  ): Promise<ModuleManifest[]> {
-    if (this.running < MAX_CONCURRENT_LOADS) {
-      this.running += 1;
-    } else {
-      await new Promise<void>((resolve) => this.queued.push(resolve));
-    }
-    try {
-      return await load();
-    } finally {
-      const startNext = this.queued.shift();
-      if (startNext) {
-        startNext();
-      } else {
-        this.running -= 1;
-      }
     }
   }
 
