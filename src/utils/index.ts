@@ -6,4 +6,5 @@ export * from "./object";
 export * from "./package-resolution";
 export * from "./process";
 export * from "./promise";
+export * from "./require-cache";
 export * from "./type-guards";

@@ -5,6 +5,7 @@ import {
   clearPathResolutionCache,
   createLoadedFileMatcher,
   createPathWithinMatcher,
+  evictCachedFiles,
   isPathWithin,
   normalizeExistingPath,
   type PathMatcher,
@@ -49,21 +50,19 @@ export function evictModuleFiles(
     isInModule,
   ).map((folder) => createLoadedFileMatcher(folder));
 
-  for (const filePath of Object.keys(require.cache)) {
+  evictCachedFiles((filePath) => {
     if (!isLoadedInModule(filePath)) {
-      continue;
+      return false;
     }
     if (
       shouldPreserveInterfaceGraph &&
       filePath !== moduleEntryFile &&
       this.belongsToInterfacePackageTree(filePath, isInModule)
     ) {
-      continue;
+      return false;
     }
-    if (!avoidedMatchers.some((isAvoided) => isAvoided(filePath))) {
-      delete require.cache[filePath];
-    }
-  }
+    return !avoidedMatchers.some((isAvoided) => isAvoided(filePath));
+  });
 }
 
 function matchAny(matchers: readonly PathMatcher[]): PathMatcher {
@@ -155,9 +154,5 @@ export function evictInterfacePackageCopies(
     ])
     .flatMap(({ root, realRoot }) => [root, realRoot])
     .map((root) => createLoadedFileMatcher(path.resolve(root)));
-  for (const filePath of Object.keys(require.cache)) {
-    if (matchers.some((isInCopy) => isInCopy(filePath))) {
-      delete require.cache[filePath];
-    }
-  }
+  evictCachedFiles(matchAny(matchers));
 }
