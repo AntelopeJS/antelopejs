@@ -1,5 +1,5 @@
 import type { ModuleSourcePackage } from "@antelopejs/interface-core/config";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { NodeFileSystem } from "../filesystem";
 import { removeModuleEntry, setModuleEntry } from "./config-editor";
 import { loadTsConfigFile } from "./ts-config-file";
@@ -77,12 +77,12 @@ function editConfigFile(
     const edited = edit(source, configPath);
     if (edited === source) return;
     recordOwnConfigWrite(configPath, bytes, edited);
-    await writeFile(configPath, edited, FILE_ENCODING).catch(
-      (error: unknown) => {
+    await new NodeFileSystem()
+      .writeFile(configPath, edited)
+      .catch((error: unknown) => {
         forgetOwnConfigWrites(configPath);
         throw error;
-      },
-    );
+      });
   });
   pendingWrite = run.catch(() => undefined);
   return run;

@@ -1,11 +1,15 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { expect } from "chai";
 import sinon from "sinon";
 
-import { NodeFileSystem } from "../../../src/core/filesystem";
+import {
+  NodeFileSystem,
+  WRITE_TEMP_SUFFIX,
+} from "../../../src/core/filesystem";
 import { FileHasher, FileWatcher } from "../../../src/core/runtime";
 
 const EVENT_SETTLE_MS = 300;
@@ -60,6 +64,35 @@ describe("FileWatcher Integration", () => {
     try {
       await writeFile(path.join(tempDir, "test.js"), "export const v = 2;");
       expect(await changePromise).to.equal("test");
+    } finally {
+      watcher.stopWatching();
+    }
+  });
+
+  it("reports a config write and ignores its temporary file", async function () {
+    this.timeout(5000);
+    const fs = new NodeFileSystem();
+    const configPath = path.join(tempDir, "antelope.config.ts");
+    await writeFile(configPath, "old");
+    const watcher = new FileWatcher(fs);
+    await watcher.scanModule("test", tempDir);
+    const moduleChange = sinon.spy();
+    const configChange = sinon.spy();
+    watcher.onModuleChanged(moduleChange);
+    watcher.watchFile(configPath, configChange, {
+      readHashes: new Map([
+        [configPath, await new FileHasher(fs).hashFile(configPath)],
+      ]),
+    });
+    watcher.startWatching();
+
+    try {
+      await fs.writeFile(configPath, "new");
+      await writeFile(`${configPath}.other${WRITE_TEMP_SUFFIX}`, "partial");
+      await delay(EVENT_SETTLE_MS);
+
+      expect(configChange.calledOnce).to.equal(true);
+      expect(moduleChange.called).to.equal(false);
     } finally {
       watcher.stopWatching();
     }

@@ -1,7 +1,39 @@
-import type * as fsSync from "node:fs";
+import { randomUUID } from "node:crypto";
+import * as fsSync from "node:fs";
 import * as fs from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
 
 import type { IFileSystem } from "../../types";
+
+/**
+ * Ends the name of the file {@link NodeFileSystem.writeFile} fills before
+ * renaming it over its target.
+ */
+export const WRITE_TEMP_SUFFIX = ".ajs-write.tmp";
+
+/** Windows refuses a rename over a file that another process has open. */
+const BUSY_CODES = new Set(["EACCES", "EBUSY", "EPERM"]);
+const RENAME_ATTEMPTS = 10;
+const RENAME_DELAY_MS = 20;
+
+function errorCode(error: Error): string {
+  return "code" in error ? String(error.code) : "";
+}
+
+async function renameOnceFree(from: string, to: string): Promise<void> {
+  for (let attempt = 1; attempt < RENAME_ATTEMPTS; attempt += 1) {
+    try {
+      await fs.rename(from, to);
+      return;
+    } catch (error) {
+      if (!(error instanceof Error && BUSY_CODES.has(errorCode(error)))) {
+        throw error;
+      }
+      await delay(RENAME_DELAY_MS * attempt);
+    }
+  }
+  await fs.rename(from, to);
+}
 
 export class NodeFileSystem implements IFileSystem {
   async readFile(filePath: string): Promise<Buffer> {
@@ -15,8 +47,33 @@ export class NodeFileSystem implements IFileSystem {
     return fs.readFile(filePath, encoding);
   }
 
+  /**
+   * Replaces the file in one rename, so that a read made meanwhile gets the
+   * whole previous content or the whole new one. A symbolic link and the file
+   * mode stay, and a file that may not be written is refused.
+   */
   async writeFile(filePath: string, data: Buffer | string): Promise<void> {
-    await fs.writeFile(filePath, data);
+    let target: string;
+    try {
+      target = await fs.realpath(filePath);
+    } catch (error) {
+      if (!(error instanceof Error && errorCode(error) === "ENOENT")) {
+        throw error;
+      }
+      await fs.writeFile(filePath, data);
+      return;
+    }
+    await fs.access(target, fsSync.constants.W_OK);
+    const { mode } = await fs.stat(target);
+    const temp = `${target}.${randomUUID()}${WRITE_TEMP_SUFFIX}`;
+    try {
+      await fs.writeFile(temp, data, { mode });
+      await fs.chmod(temp, mode);
+      await renameOnceFree(temp, target);
+    } catch (error) {
+      await fs.rm(temp, { force: true });
+      throw error;
+    }
   }
 
   async readdir(dirPath: string): Promise<string[]> {

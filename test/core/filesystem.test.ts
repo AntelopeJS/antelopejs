@@ -1,4 +1,5 @@
 import { expect } from "chai";
+import { chmod, link, lstat, symlink } from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 
@@ -139,6 +140,52 @@ import { InMemoryFileSystem } from "../helpers/in-memory-filesystem";
         await fs.writeFile(filePath, "ok");
         expect(await fs.exists(filePath)).to.equal(true);
         await fs.access(filePath);
+      });
+
+      it("replaces a file without ever changing the previous one", async () => {
+        await fs.mkdir(tempDir, { recursive: true });
+        const filePath = path.join(tempDir, "config.ts");
+        const previous = path.join(tempDir, "previous.ts");
+        await fs.writeFile(filePath, "old");
+        await link(filePath, previous);
+
+        await fs.writeFile(filePath, "new");
+
+        expect(await fs.readFileString(previous)).to.equal("old");
+        expect(await fs.readFileString(filePath)).to.equal("new");
+        expect(await fs.readdir(tempDir)).to.have.members([
+          "config.ts",
+          "previous.ts",
+        ]);
+      });
+
+      it("writes through a symbolic link and keeps the file mode", async () => {
+        await fs.mkdir(path.join(tempDir, "shared"), { recursive: true });
+        const target = path.join(tempDir, "shared", "config.ts");
+        const linkPath = path.join(tempDir, "config.ts");
+        await fs.writeFile(target, "old");
+        await chmod(target, 0o664);
+        const { mode } = await fs.stat(target);
+        await symlink(target, linkPath, "file");
+
+        await fs.writeFile(linkPath, "new");
+
+        expect((await lstat(linkPath)).isSymbolicLink()).to.equal(true);
+        expect(await fs.readFileString(target)).to.equal("new");
+        expect((await fs.stat(target)).mode).to.equal(mode);
+      });
+
+      it("removes its temporary file when the rename fails", async () => {
+        const folder = path.join(tempDir, "folder");
+        await fs.mkdir(folder, { recursive: true });
+
+        const failure = await fs.writeFile(folder, "new").then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+
+        expect(failure).to.be.instanceOf(Error);
+        expect(await fs.readdir(tempDir)).to.deep.equal(["folder"]);
       });
 
       it("copies and renames files", async () => {
