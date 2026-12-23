@@ -58,7 +58,7 @@ export const journeys: Journey[] = [
       const project = await useProject(context);
       const modules = { "drain-a": `export async function drain(): Promise<void> {\n  await new Promise((resolve) => setTimeout(resolve, 600));\n  console.log("drain done");\n}\n`, "stop-b": `export function stop(): void {\n  console.log("stop B");\n}\n` };
       for (const [name, main] of Object.entries(modules)) {
-        const folder = path.join(context.work, name);
+        const folder = path.join(project, name);
         context.edit(`write ${name}`, path.join(folder, "package.json"), `${JSON.stringify({ name, version: "1.0.0", main: "dist/index.js" })}\n`);
         context.edit(`write ${name} tsconfig`, path.join(folder, "tsconfig.json"), `${JSON.stringify({ compilerOptions: { module: "commonjs", target: "es2022", rootDir: "src", outDir: "dist", strict: true }, include: ["src"] })}\n`);
         context.edit(`write ${name} main`, path.join(folder, "src", "index.ts"), main);
