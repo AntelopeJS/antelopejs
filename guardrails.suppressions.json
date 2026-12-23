@@ -1,7 +1,5 @@
 {
-  "rules": {
-    "anti-slop/no-unknown-parameters": 1
-  },
+  "rules": {},
   "tsExpectError": 0,
   "tsIgnore": 0,
   "safety": 5,
