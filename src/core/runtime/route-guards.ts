@@ -73,9 +73,9 @@ interface AuthInterface {
 
 /**
  * Who a route answers: `guarded` refuses a caller who is not signed in,
- * `optional-auth` reads who calls and answers anyone, `public` carries a
- * `@PublicRoute` marker, whose reason may be blank, and `unguarded` does none
- * of these.
+ * `optional-auth` reads who calls and leaves the refusal to the handler,
+ * `public` carries a `@PublicRoute` marker, whose reason may be blank, and
+ * `unguarded` does none of these.
  */
 type RouteAccess =
   | { kind: "guarded" | "optional-auth" | "unguarded" }

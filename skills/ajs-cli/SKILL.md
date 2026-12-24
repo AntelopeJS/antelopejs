@@ -55,7 +55,7 @@ Modules declared in `antelope.config.ts` are downloaded into `.antelope/cache` b
 ajs doctor                   # one line per route of the project's own source that answers a signed-out caller (-e, -j for JSON)
 ```
 
-`ajs doctor` constructs the modules without starting them and runs each route's decorators with a request without credentials; handlers never run. It exits `1` on a finding. For each `unguarded-route`, **ask the user** whether the route must be public, with your guess and why, before you choose a fix: add the guard that fits, or mark it `@PublicRoute("why it is public")` from `@antelopejs/interface-auth`. A check inside the handler (a webhook signature, a token it reads itself) is not seen, so such a route needs the marker too. `empty-public-reason` is a marker without a reason. `dev` and `start` print the unguarded routes as one warning.
+`ajs doctor` constructs the modules without starting them and runs each route's decorators with a request without credentials; handlers never run. It needs the services modules connect to while they are constructed (the database), as `dev` does. It exits `1` on a finding. For each `unguarded-route`, **ask the user** whether the route must be public, with your guess and why, before you choose a fix: add the guard that fits, or mark it `@PublicRoute("why it is public")` from `@antelopejs/interface-auth`. A check inside the handler (a webhook signature, a token it reads itself) is not seen, so such a route needs the marker too. `empty-public-reason` is a marker without a reason. `dev` and `start` print the unguarded routes as one warning.
 
 ## Embedded mode: no `ajs project`
 

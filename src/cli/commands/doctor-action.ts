@@ -21,7 +21,8 @@ interface DoctorOptions {
 
 const COLUMN_GAP = "  ";
 const OPEN_ROUTES_TITLE = "Routes open on purpose";
-const OPTIONAL_GUARD = "optional guard: answers signed-out callers too";
+const OPTIONAL_GUARD =
+  "optional guard: the handler decides for signed-out callers";
 const UNKNOWN_SOURCE = "unknown source";
 const FINDING_FIXES =
   "For each one, ask whether it must be public: add the guard that fits, or mark it @PublicRoute(reason) from @antelopejs/interface-auth";
