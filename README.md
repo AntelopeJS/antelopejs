@@ -33,7 +33,7 @@ A replacement provider leaves consuming code unchanged only when it supports the
 Create a project with a first module, then run it in development mode. Inside a project that lists `@antelopejs/core` as a dependency, npx runs that installed copy:
 
 ```bash
-npx @antelopejs/core project init my-app --template blank-typescript --pm pnpm --no-git-init
+npx -y @antelopejs/core project init my-app --template blank-typescript --pm pnpm --no-git-init --yes
 cd my-app
 npx @antelopejs/core project dev --watch
 ```

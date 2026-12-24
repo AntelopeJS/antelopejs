@@ -5,7 +5,7 @@ mode: reference
 navigation: false
 ---
 
-Each guide covers one task. They assume you can [run a local module](/docs/get-started/quick-start). Each interface also needs a compatible provider in your application configuration.
+Each guide covers one task. They assume you can [run a project](/docs/get-started/quick-start). Each interface also needs a compatible provider in your application configuration.
 
 ## Build an API in stages
 
