@@ -86,7 +86,11 @@ describe("project modules install behavior: checks interface ranges after adding
   it("fails with the conflict once the selected modules are added", async () => {
     const { output } = fixture.stubUnresolvedImport([MOD_A]);
     fakePrompts();
-    fixture.rangeCheck.resolves({ conflicts: [AUTH_CONFLICT], bumps: [] });
+    fixture.rangeCheck.resolves({
+      unresolved: [],
+      conflicts: [AUTH_CONFLICT],
+      bumps: [],
+    });
 
     const failure = await rejectionOf(
       cmdInstall().parseAsync(["node", "test", "--project", "/tmp/project"]),
@@ -113,7 +117,11 @@ describe("project modules install behavior: checks interface ranges after adding
 
   it("checks every analyzed environment and reports a conflict they share once", async () => {
     stubEnvironments(fixture);
-    fixture.rangeCheck.resolves({ conflicts: [AUTH_CONFLICT], bumps: [] });
+    fixture.rangeCheck.resolves({
+      unresolved: [],
+      conflicts: [AUTH_CONFLICT],
+      bumps: [],
+    });
 
     const failure = await rejectionOf(
       cmdInstall().parseAsync(["node", "test", "--project", "/tmp/project"]),
@@ -128,9 +136,11 @@ describe("project modules install behavior: checks interface ranges after adding
 
   it("with --fix resolves the provider again and checks again before it finishes", async () => {
     stubEnvironments(fixture);
-    fixture.rangeCheck
-      .onFirstCall()
-      .resolves({ conflicts: [AUTH_CONFLICT], bumps: [RELOCK_AUTH_JWT] });
+    fixture.rangeCheck.onFirstCall().resolves({
+      unresolved: [],
+      conflicts: [AUTH_CONFLICT],
+      bumps: [RELOCK_AUTH_JWT],
+    });
     const refresh = sinon.stub(moduleLocks, "refreshModuleLocks").resolves([]);
 
     await cmdInstall().parseAsync([

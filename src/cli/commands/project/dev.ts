@@ -8,10 +8,6 @@ const WATCH_OPTION = new Option(
   "-w, --watch",
   "Reload modules when their source files change",
 );
-const CONCURRENCY_OPTION = new Option(
-  "-c, --concurrency <number>",
-  "Number of modules to load concurrently",
-).argParser(parseInt);
 const INSPECT_OPTION = new Option(
   "--inspect [host:port]",
   "Enable the Node.js inspector (default: 127.0.0.1:9229)",
@@ -54,7 +50,7 @@ function withDevCommandOptions(command: Command): Command {
     .addOption(Options.project)
     .addOption(Options.env)
     .addOption(WATCH_OPTION)
-    .addOption(CONCURRENCY_OPTION)
+    .addOption(Options.concurrency)
     .addOption(INSPECT_OPTION)
     .addOption(INTERACTIVE_OPTION);
 }

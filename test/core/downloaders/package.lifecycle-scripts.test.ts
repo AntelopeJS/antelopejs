@@ -16,6 +16,8 @@ import { cleanupTempDir, makeTempDir } from "../../helpers/temp";
 const INSTALL_TIMEOUT_MS = 120_000;
 const TARBALL = "pkg-1.0.0.tgz";
 const BUILT_MARKER = "built";
+/** Set to 0, lets a corepack `pnpm` shim run on a `packageManager` that names no version. */
+const COREPACK_PROJECT_SPEC = "COREPACK_ENABLE_PROJECT_SPEC";
 
 const FAILING_LIFECYCLE_SCRIPTS = {
   "pnpm:devPreinstall": "exit 2",
@@ -69,13 +71,21 @@ async function loadPacked(
 describe("PackageDownloader installing a module whose own lifecycle scripts fail", function () {
   this.timeout(INSTALL_TIMEOUT_MS);
   let root: string;
+  let projectSpec: string | undefined;
 
   beforeEach(() => {
     root = makeTempDir("ajs-package-lifecycle-scripts-");
+    projectSpec = process.env[COREPACK_PROJECT_SPEC];
+    process.env[COREPACK_PROJECT_SPEC] = "0";
   });
 
   afterEach(() => {
     cleanupTempDir(root);
+    if (projectSpec === undefined) {
+      delete process.env[COREPACK_PROJECT_SPEC];
+    } else {
+      process.env[COREPACK_PROJECT_SPEC] = projectSpec;
+    }
   });
 
   it("installs it with pnpm without running them", async () => {

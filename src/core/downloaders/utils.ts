@@ -4,7 +4,13 @@ import * as path from "node:path";
 
 import type { IFileSystem } from "../../types";
 import { isObject } from "../../utils";
-import { CliError, ExecError, FAILURE_EXIT_CODE, runTask } from "../output";
+import {
+  CliError,
+  ExecError,
+  FAILURE_EXIT_CODE,
+  runTask,
+  translateExecError,
+} from "../output";
 import { DownloadLockTakenOverError, type ModuleCache } from "../modules";
 import type { CommandRunner, DebugLogger } from "./types";
 
@@ -92,7 +98,7 @@ function normalizeCommands(installCommand?: ModuleInstallCommand): string[] {
   return Array.isArray(installCommand) ? installCommand : [installCommand];
 }
 
-async function runInstallCommand(
+export async function runInstallCommand(
   exec: CommandRunner,
   folder: string,
   command: string,
@@ -118,14 +124,18 @@ async function runInstallCommand(
   }
 }
 
-export function installFailure(label: string, failure: ExecError): CliError {
+export function installFailure(
+  label: string,
+  failure: ExecError,
+  fallbackFixes: string[] = [],
+): CliError {
+  const known = translateExecError(failure);
+  const exit = `'${failure.command}' exited with code ${failure.exitCode}.`;
   return new CliError(
     {
       title: `Install failed for ${label}`,
-      reason: `'${failure.command}' exited with code ${failure.exitCode}.`,
-      fixes: [
-        `Fix the command, or change the installCommand of ${label} in the project configuration`,
-      ],
+      reason: known ? `${exit} ${known.title}.` : exit,
+      fixes: known?.fixes ?? fallbackFixes,
     },
     { cause: failure },
   );
@@ -142,7 +152,9 @@ async function runCommandsInOrder(
     logger.Debug(`Executing command: ${command}`);
     const failure = await runInstallCommand(exec, folder, command);
     if (failure !== undefined) {
-      throw installFailure(label, failure);
+      throw installFailure(label, failure, [
+        `Fix the command, or change the installCommand of ${label} in the project configuration`,
+      ]);
     }
   }
 }

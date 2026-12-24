@@ -1,7 +1,7 @@
 import type { ModuleSourcePackage } from "@antelopejs/interface-core/config";
 import { satisfies, validRange } from "semver";
 
-import { isObject, isString } from "../../utils";
+import { createLimiter, isObject, isString } from "../../utils";
 import type { ExpandedModuleConfig } from "../config";
 import {
   CliError,
@@ -33,6 +33,7 @@ const CARET_PREFIX = "^";
 const UPDATE_COMMAND = "ajs project modules update";
 const SLOW_CHECK_THRESHOLD_MS = 15_000;
 const MAX_REASON_LENGTH = 200;
+const MAX_CONCURRENT_LOOKUPS = 5;
 
 const RANGE_PREFIX_PATTERN = /^[\^~]/;
 const BUMPABLE_SPEC_PATTERN =
@@ -129,9 +130,10 @@ function whenAborted(signal?: AbortSignal): Promise<void> {
 
 /**
  * Looks up the latest version of every package as one transient task: its
- * line disappears once the registry answered, the results speak for it.
- * Aborting `signal` terminates the lookups still running and stops waiting
- * for them.
+ * line disappears once the registry answered, the results speak for it. At
+ * most five lookups run at once, since each is an npm process. Aborting
+ * `signal` terminates the lookups still running, starts none of the others and
+ * stops waiting for them.
  */
 async function fetchLatestVersions(
   packageNames: string[],
@@ -146,11 +148,15 @@ async function fetchLatestVersions(
         "Set NPM_CONFIG_FETCH_RETRIES=0 to fail fast.",
     );
   }, SLOW_CHECK_THRESHOLD_MS);
+  const limit = createLimiter(MAX_CONCURRENT_LOOKUPS);
   try {
     return await Promise.race([
       Promise.allSettled(
         packageNames.map((packageName) =>
-          fetchLatestVersion(packageName, signal),
+          limit(async () => {
+            signal?.throwIfAborted();
+            return fetchLatestVersion(packageName, signal);
+          }),
         ),
       ),
       whenAborted(signal).then(() => []),

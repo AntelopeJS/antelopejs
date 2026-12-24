@@ -13,22 +13,10 @@ import { launchFromBuild } from "../core/repl";
 import { findBuildModuleSetChange } from "../core/runtime";
 
 export interface ProductionStartOptions {
-  concurrency?: number;
   env: string;
   project: string;
   refreshConfig: boolean;
   verbose?: string[];
-}
-
-function parseConcurrency(value?: string): number | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  const concurrency = Number(value);
-  if (!Number.isInteger(concurrency) || concurrency < 1) {
-    throw new Error("Concurrency must be a positive integer");
-  }
-  return concurrency;
 }
 
 function parseVerbose(value?: string): string[] | undefined {
@@ -38,6 +26,10 @@ function parseVerbose(value?: string): string[] | undefined {
   return value.replaceAll(/%/g, "*").split(",");
 }
 
+/**
+ * The options of `ajs project start`. `-c, --concurrency` is accepted and
+ * ignored, so a script that still passes it keeps running.
+ */
 export function parseProductionStartArgs(
   args: string[],
 ): ProductionStartOptions {
@@ -56,7 +48,6 @@ export function parseProductionStartArgs(
       values.project ?? process.env.ANTELOPEJS_PROJECT ?? process.cwd(),
     ),
     env: values.env ?? process.env[LAUNCH_ENVIRONMENT_VARIABLE] ?? DEFAULT_ENV,
-    concurrency: parseConcurrency(values.concurrency),
     verbose: parseVerbose(values.verbose ?? process.env.ANTELOPEJS_VERBOSE),
     refreshConfig: values["refresh-config"] ?? false,
   };
@@ -66,7 +57,6 @@ export async function startFromBuild(
   options: ProductionStartOptions,
 ): Promise<void> {
   await launchFromBuild(options.project, options.env, {
-    concurrency: options.concurrency,
     verbose: options.verbose,
     refreshConfig: options.refreshConfig,
   });

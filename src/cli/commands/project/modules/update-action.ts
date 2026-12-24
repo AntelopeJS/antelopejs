@@ -122,6 +122,7 @@ interface UpdateReport {
   keptLocks: number;
   options: UpdateOptions;
   durationMs: number;
+  cannotStart: boolean;
 }
 
 function countPackageModules(
@@ -169,7 +170,7 @@ function updateHeadline(report: UpdateReport): string {
 }
 
 function updateNextSteps(report: UpdateReport): NextStep[] {
-  if (report.outdated.length === 0) {
+  if (report.outdated.length === 0 || report.cannotStart) {
     return [];
   }
   if (report.options.dryRun) {
@@ -287,6 +288,7 @@ export async function updateModules(
         environments: [environment],
         config,
         command: UPDATE_COMMAND,
+        requireProviders: true,
       });
   displayResults({
     modules,
@@ -296,6 +298,7 @@ export async function updateModules(
     keptLocks,
     options,
     durationMs: Date.now() - startedAt,
+    cannotStart: interfaceFailure !== undefined,
   });
   if (interfaceFailure) {
     throw interfaceFailure;

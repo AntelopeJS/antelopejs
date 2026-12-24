@@ -12,12 +12,7 @@ export default function () {
     )
     .addOption(Options.project)
     .addOption(Options.env)
-    .addOption(
-      new Option(
-        "-c, --concurrency <number>",
-        "Number of modules to load concurrently",
-      ).argParser(parseInt),
-    )
+    .addOption(Options.concurrency)
     .addOption(
       new Option(
         "--refresh-config",

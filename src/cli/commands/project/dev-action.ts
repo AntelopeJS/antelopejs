@@ -28,7 +28,6 @@ interface RunnerEnv extends NodeJS.ProcessEnv {
   ANTELOPE_PROJECT_PATH: string;
   ANTELOPE_ENV?: string;
   ANTELOPE_WATCH: string;
-  ANTELOPE_CONCURRENCY: string;
   ANTELOPE_VERBOSE?: string;
 }
 
@@ -88,7 +87,6 @@ function buildRunnerScript(entryPath: string): string {
       process.env.ANTELOPE_ENV,
       {
         watch: process.env.ANTELOPE_WATCH === 'true',
-        concurrency: process.env.ANTELOPE_CONCURRENCY ? parseInt(process.env.ANTELOPE_CONCURRENCY, 10) : undefined,
         verbose: process.env.ANTELOPE_VERBOSE?.split(',') ?? undefined
       }
     ).catch(err => {
@@ -104,7 +102,6 @@ function buildRunnerEnv(options: DevCommandOptions): RunnerEnv {
     ANTELOPE_PROJECT_PATH: options.project,
     ANTELOPE_ENV: options.env,
     ANTELOPE_WATCH: options.watch ? "true" : "false",
-    ANTELOPE_CONCURRENCY: options.concurrency?.toString() || "",
     ANTELOPE_VERBOSE: options.verbose?.join(","),
   };
 }

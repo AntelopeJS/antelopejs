@@ -74,6 +74,10 @@ export class ModuleManager {
   private readonly isolation = new ModuleIsolation();
 
   private startupOrder: string[] = [];
+
+  /** The fix an unresolved interface error advises, when the CLI one does not apply. */
+  unresolvedInterfacesFix?: string;
+
   constructor(deps: ModuleManagerDeps = {}) {
     this.registry = deps.registry ?? new ModuleRegistry();
     this.resolver = deps.resolver ?? new Resolver(new PathMapper());

@@ -52,7 +52,6 @@ import { expectInstanceOf } from "./fixtures";
         expect(options).to.deep.equal({
           project: path.resolve("fixture"),
           env: "production",
-          concurrency: 3,
           verbose: ["runtime", "resolution.*"],
           refreshConfig: false,
         });
@@ -70,17 +69,10 @@ import { expectInstanceOf } from "./fixtures";
 
         expect(
           launch.calledOnceWith(path.resolve("fixture"), "production", {
-            concurrency: undefined,
             verbose: undefined,
             refreshConfig: false,
           }),
         ).to.equal(true);
-      });
-
-      it("rejects invalid concurrency", () => {
-        expect(() => parseProductionStartArgs(["--concurrency", "0"])).to.throw(
-          "Concurrency must be a positive integer",
-        );
       });
 
       it("reports invalid arguments as a usage error without starting", async () => {
@@ -89,12 +81,12 @@ import { expectInstanceOf } from "./fixtures";
           .resolves();
         const stderrStub = sinon.stub(process.stderr, "write").returns(true);
 
-        await runProductionStart(["--concurrency", "0"]);
+        await runProductionStart(["--unknown"]);
         stderrStub.restore();
 
         expect(launchStub.called).to.equal(false);
         expect(String(stderrStub.firstCall.args[0])).to.include(
-          "Concurrency must be a positive integer",
+          "Unknown option '--unknown'",
         );
         expect(process.exitCode).to.equal(USAGE_EXIT_CODE);
       });
@@ -127,7 +119,6 @@ import { expectInstanceOf } from "./fixtures";
         expect(options).to.include({
           project: path.resolve("fixture"),
           env: "production",
-          concurrency: 2,
         });
       });
 
@@ -141,7 +132,6 @@ import { expectInstanceOf } from "./fixtures";
         expect(options).to.deep.equal({
           project: path.resolve("environment-project"),
           env: "staging",
-          concurrency: undefined,
           verbose: ["runtime", "resolution.*"],
           refreshConfig: false,
         });

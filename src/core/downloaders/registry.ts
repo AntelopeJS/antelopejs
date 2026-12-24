@@ -6,7 +6,7 @@ import { Logging } from "@antelopejs/interface-core/logging";
 import * as path from "node:path";
 
 import type { ModuleCache, ModuleManifest } from "../modules";
-import { isString } from "../../utils";
+import { createLimiter, isString } from "../../utils";
 import { expandHome } from "./utils";
 
 const Logger = new Logging.Channel("loader.common");
@@ -49,7 +49,14 @@ interface KnownDownloader {
   loader: ModuleLoader;
 }
 
+const MAX_CONCURRENT_LOADS = 4;
+
+/**
+ * Loads modules from their sources. At most four loads of a registry run at
+ * once, since each may run a package manager whose memory adds up.
+ */
 export class DownloaderRegistry {
+  private readonly run = createLimiter(MAX_CONCURRENT_LOADS);
   private waiting = new Map<ModuleSource["type"], WaitingType[]>();
   private knownTypes = new Map<ModuleSource["type"], KnownDownloader>();
 
@@ -75,9 +82,9 @@ export class DownloaderRegistry {
     const waitingList = this.waiting.get(type);
     if (waitingList) {
       for (const waiter of waitingList) {
-        void known
-          .loader(waiter.cache, waiter.source, waiter.options)
-          .then(waiter.resolve, waiter.reject);
+        void this.run(() =>
+          known.loader(waiter.cache, waiter.source, waiter.options),
+        ).then(waiter.resolve, waiter.reject);
       }
       this.waiting.delete(type);
     }
@@ -103,7 +110,7 @@ export class DownloaderRegistry {
             : path.resolve(projectFolder, expanded);
         }
       }
-      return type.loader(cache, source, options);
+      return this.run(() => type.loader(cache, source, options));
     }
 
     Logger.Info(`No loader found for type ${source.type}, adding to waitlist`);

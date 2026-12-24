@@ -22,6 +22,7 @@ import {
   hasInstalledDependencies,
   installFailure,
   readDeclaredDependencies,
+  runInstallCommand,
   underDownloadLock,
 } from "./utils";
 
@@ -424,12 +425,9 @@ async function downloadPackage(
 
   Logger.Debug(`Installing dependencies for ${source.package}@${version}`);
   const cmd = await ctx.getInstallCommand(folder);
-  const installResult = await ctx.exec(cmd, { cwd: folder });
-  if (installResult.code !== 0) {
-    throw installFailure(
-      `${source.package}@${version}`,
-      new ExecError({ ...installResult, command: cmd }),
-    );
+  const failure = await runInstallCommand(ctx.exec, folder, cmd);
+  if (failure !== undefined) {
+    throw installFailure(`${source.package}@${version}`, failure);
   }
   if (packedVersion !== undefined) {
     await cache.commitVersion(entry, packedVersion);

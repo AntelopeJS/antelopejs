@@ -19,7 +19,6 @@ interface StartCommandOptions
   extends ProjectCommandOptions, BuildLaunchOptions {
   project: string;
 }
-const DISABLED_LABEL = "disabled";
 
 function normalizeOptions(
   command: Command,
@@ -33,13 +32,10 @@ function normalizeOptions(
 
 function showStartConfiguration(options: StartCommandOptions): void {
   const ui = getProcessUi();
-  const concurrency =
-    options.concurrency?.toString() ?? ui.palette().dim(DISABLED_LABEL);
   ui.details(
     [
       { label: "Environment", value: options.env ?? DEFAULT_ENV },
       { label: "Project", value: displayPath(options.project) },
-      { label: "Concurrency", value: concurrency },
     ],
     "feedback",
   );
@@ -62,7 +58,6 @@ export async function runStart(
     await startFromBuild({
       project: commandOptions.project,
       env: commandOptions.env ?? DEFAULT_ENV,
-      concurrency: commandOptions.concurrency,
       verbose: commandOptions.verbose,
       refreshConfig: commandOptions.refreshConfig ?? false,
     });
