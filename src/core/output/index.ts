@@ -24,6 +24,7 @@ export * as packageManagerModule from "./package-manager";
 export * from "./package-json-layout";
 export * from "./package-manager-name";
 export * from "./prompt";
+export * from "./redact";
 export * from "./symbols";
 export * from "./tasks";
 export * from "./translations";
