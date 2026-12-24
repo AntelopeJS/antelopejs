@@ -1,5 +1,6 @@
 import { expect } from "chai";
 import { spawn } from "node:child_process";
+import { runInNewContext } from "node:vm";
 
 import {
   collectDescendants,
@@ -11,6 +12,7 @@ interface FakeProcess {
   pid: number;
   parentPid: number;
   ignoresSigterm?: boolean;
+  deniesProbe?: boolean;
 }
 
 interface FakeTable {
@@ -25,6 +27,10 @@ interface FakeTable {
   alive: Set<number>;
 }
 
+function systemError(code: string): NodeJS.ErrnoException {
+  return Object.assign(new Error(code), { code });
+}
+
 function fakeTable(processes: FakeProcess[]): FakeTable {
   const alive = new Set(processes.map((entry) => entry.pid));
   const signals: Array<{ pid: number; signal: string | number }> = [];
@@ -37,15 +43,18 @@ function fakeTable(processes: FakeProcess[]): FakeTable {
       listProcesses: () => processes.map((entry) => entry.pid),
       getParentPid: (pid) => byPid.get(pid)?.parentPid,
       kill: (pid, signal) => {
+        if (signal !== 0) {
+          signals.push({ pid, signal });
+        }
         if (!alive.has(pid)) {
-          const error: NodeJS.ErrnoException = new Error("ESRCH");
-          error.code = "ESRCH";
-          throw error;
+          throw systemError("ESRCH");
         }
         if (signal === 0) {
+          if (byPid.get(pid)?.deniesProbe) {
+            throw systemError("EPERM");
+          }
           return;
         }
-        signals.push({ pid, signal });
         if (signal === "SIGKILL" || !byPid.get(pid)?.ignoresSigterm) {
           alive.delete(pid);
         }
@@ -67,6 +76,23 @@ describe("Process tree", () => {
       ]);
 
       expect(collectDescendants(10, table.options)).to.deep.equal([20, 30]);
+    });
+
+    it("returns when parent pids loop back to the root", () => {
+      const table = fakeTable([
+        { pid: 10, parentPid: 30 },
+        { pid: 20, parentPid: 10 },
+        { pid: 30, parentPid: 20 },
+      ]);
+
+      const walk = () => collectDescendants(10, table.options);
+
+      const boundedWalk = (): void => {
+        runInNewContext("walk()", { walk }, { timeout: 1000 });
+      };
+
+      expect(boundedWalk).to.not.throw();
+      expect(walk()).to.deep.equal([20, 30]);
     });
 
     it("is a no-op outside Linux", () => {
@@ -176,5 +202,32 @@ describe("Process tree", () => {
       expect(terminated).to.include(grandchildPid);
       expect(() => process.kill(grandchildPid, 0)).to.throw();
     });
+  });
+});
+
+describe("Process tree survivors", () => {
+  it("still polls for exit when the grace period is zero", async () => {
+    const table = fakeTable([
+      { pid: 10, parentPid: 1 },
+      { pid: 20, parentPid: 10 },
+    ]);
+
+    await terminateProcessTree(10, { ...table.options, gracePeriodMs: 0 });
+
+    expect(table.signals).to.deep.equal([{ pid: 20, signal: "SIGTERM" }]);
+  });
+
+  it("escalates to SIGKILL when the probe is denied", async () => {
+    const table = fakeTable([
+      { pid: 10, parentPid: 1 },
+      { pid: 20, parentPid: 10, ignoresSigterm: true, deniesProbe: true },
+    ]);
+
+    await terminateProcessTree(10, { ...table.options, gracePeriodMs: 10 });
+
+    expect(table.signals).to.deep.equal([
+      { pid: 20, signal: "SIGTERM" },
+      { pid: 20, signal: "SIGKILL" },
+    ]);
   });
 });
