@@ -1,5 +1,33 @@
 # Changelog
 
+## v1.26.3
+
+[compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.26.2...v1.26.3)
+
+### 🩹 Fixes
+
+- **cli:** Pass the data type to ui.json so TypeScript 7.1 compiles writeData ([#679](https://github.com/AntelopeJS/antelopejs/pull/679))
+- **config:** Replace a config file in one rename so a load never reads half of it ([#681](https://github.com/AntelopeJS/antelopejs/pull/681))
+- **dev:** Free a module's old copy when a reload evicts it ([#683](https://github.com/AntelopeJS/antelopejs/pull/683))
+- Event store: logs and events in an opt-in database ([#686](https://github.com/AntelopeJS/antelopejs/pull/686))
+
+### 💅 Refactors
+
+- **config:** Type the config walkers and drop 20 of 21 lint suppressions ([#680](https://github.com/AntelopeJS/antelopejs/pull/680))
+- **types:** Type the config construct receives as ConfigValue ([#684](https://github.com/AntelopeJS/antelopejs/pull/684))
+
+### 📦 Build
+
+- **deps:** Declare interface-api-util ~0.4.0 so the lockfile keeps it in range ([#685](https://github.com/AntelopeJS/antelopejs/pull/685))
+
+### ✅ Tests
+
+- **verify:** Build the drain journey's modules with the project's TypeScript ([#682](https://github.com/AntelopeJS/antelopejs/pull/682))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v1.26.2
 
 [compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.26.1...v1.26.2)
