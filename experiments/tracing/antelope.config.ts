@@ -56,7 +56,7 @@ export default defineConfig({
       config: {
         url:
           process.env.DEMO_DATABASE_URL ??
-          "postgres://postgres:postgres@127.0.0.1:5433/postgres",
+          "postgres://postgres@127.0.0.1:5433/postgres",
       },
     },
   },

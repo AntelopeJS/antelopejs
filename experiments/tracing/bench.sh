@@ -84,7 +84,7 @@ cpu_ticks() { awk '{ print $14 + $15 }' "/proc/$SERVER/stat"; }
 
 pin postgres $DATABASE_CORE; pin tempo $COLLECTOR_CORE; pin grafana $COLLECTOR_CORE
 COLLECTOR=http://$(address tempo):4318
-export DEMO_DATABASE_URL=postgres://postgres:postgres@$(address postgres):5432/postgres
+export DEMO_DATABASE_URL=postgres://postgres@$(address postgres):5432/postgres
 prepare "$MAIN" main; prepare "$EXPERIMENT" experiment
 trap 'kill $SERVER 2>/dev/null || true' EXIT
 printf 'round\tarm\tpath\tconnections\trequests\trps\tp50\tp99\tfailed\tspans\tcpu_ticks\n'
