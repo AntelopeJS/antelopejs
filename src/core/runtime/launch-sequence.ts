@@ -51,6 +51,7 @@ import {
   setupProcessHandlers,
   withRaisedMaxListeners,
 } from "./runtime-bootstrap";
+import { warnUnguardedRoutes } from "./route-guards";
 import { DEFAULT_RUNTIME_POLICY, type RuntimePolicy } from "./runtime-policy";
 import type {
   LoaderConfig,
@@ -521,6 +522,7 @@ const MODULE_STEPS: readonly LaunchStep<ProjectLaunch>[] = [
   addModules,
   hashWatchedModules,
   constructProjectModules,
+  ({ manager }) => warnUnguardedRoutes(manager),
   startProjectModules,
 ];
 

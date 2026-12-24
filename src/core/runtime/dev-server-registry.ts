@@ -117,6 +117,8 @@ export class DevRegistryStore {
 
 export interface RuntimeInterfaceOptions {
   dev: boolean;
+  /** Whether the servers the modules register are recorded in the project; `dev` by default. */
+  recordsServers?: boolean;
   projectPath: string;
   env: string;
   fs: IFileSystem;
@@ -128,7 +130,7 @@ async function setupDevRegistryStore(
   options: RuntimeInterfaceOptions,
   projectPath: string,
 ): Promise<DevRegistryStore | undefined> {
-  if (!options.dev) {
+  if (!(options.recordsServers ?? options.dev)) {
     return undefined;
   }
 
