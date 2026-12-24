@@ -168,7 +168,7 @@ export const shellJourneys: Journey[] = [
       const expected = textField(parseJson(readFileSync(path.join(REPO_DIR, "package.json"), "utf8")), "version");
       context.expect(version.folder, [exitIs(version, 0), equal("version", version.stdout.trim(), expected)]);
       const help = await context.ajs("--help", ["--help"]);
-      context.expect(help.folder, [exitIs(help, 0), ...["project", "module", "config", "update", "plugins"].map((name) => has("stdout", help.stdout, new RegExp(`^  ${name}\\b`, "m")))]);
+      context.expect(help.folder, [exitIs(help, 0), ...["project", "module", "doctor", "config", "update", "plugins"].map((name) => has("stdout", help.stdout, new RegExp(`^  ${name}\\b`, "m")))]);
       const sub = await context.ajs("help project", ["help", "project"]);
       context.expect(sub.folder, [exitIs(sub, 0), ...["init", "modules", "logging", "dev", "build", "start", "run"].map((name) => has("stdout", sub.stdout, new RegExp(`^  ${name}\\b`, "m")))]);
     },

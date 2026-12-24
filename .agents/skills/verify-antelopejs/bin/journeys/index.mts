@@ -1,4 +1,5 @@
 import type { Journey } from "../lib/journey.mts";
+import { journeys as doctor } from "./doctor.mts";
 import { journeys as interfaceLookup } from "./interface-lookup.mts";
 import { initJourneys as moduleInit, testJourneys as moduleTest } from "./module.mts";
 import { buildJourneys, startJourneys } from "./project-build-start.mts";
@@ -22,6 +23,7 @@ const FEATURES = {
   "project-logging": projectLogging,
   "module-init": moduleInit,
   "module-test": moduleTest,
+  doctor,
   config: configJourneys,
   plugins: pluginJourneys,
   "cli-shell": shellJourneys,
