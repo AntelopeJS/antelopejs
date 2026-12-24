@@ -15,7 +15,7 @@ import { stubLoadedConfig } from "../../fixtures";
 describe("project modules behavior: remove-config", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("errors when environment is missing for removal", async () => {

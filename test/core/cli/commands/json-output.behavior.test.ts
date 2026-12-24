@@ -90,7 +90,7 @@ describe("data commands with --json", () => {
     restoreVariables(variables);
     process.stderr.isTTY = originalStderrTerminal;
     process.argv = originalArgv.slice();
-    process.exitCode = undefined;
+    process.exitCode = 0;
     cleanupTempDir(home);
     cleanupTempDir(projectDir);
   });

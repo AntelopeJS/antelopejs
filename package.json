@@ -60,6 +60,7 @@
     "test:playground": "pnpm build && pnpm --dir playground install && ts-node playground/test-playground.ts",
     "test:watch": "mocha --require ts-node/register --require test/setup.ts --no-parallel --watch --watch-extensions ts 'test/**/*.test.ts' --timeout 30000",
     "test:coverage": "c8 --check-coverage --lines 90 --functions 90 --branches 90 --statements 90 mocha --no-parallel --require ts-node/register --require test/setup.ts 'test/**/*.test.ts' --exit --timeout 30000",
+    "test:bun": "pnpm build && pnpm --dir playground install && ts-node test/bun/run.ts",
     "test:embedded": "pnpm build && ts-node test/embedded/run.ts",
     "test:cli-smoke": "pnpm build && ts-node test/cli-smoke/run.ts",
     "prepare": "node -e \"const{existsSync}=require('fs'),{spawnSync}=require('child_process');const env=Object.assign({},process.env,{GIT_DIR:'.git',GIT_WORK_TREE:'.'});const run=(command,stdio)=>spawnSync(command,{env,stdio,shell:true}).status;if(existsSync('.git')&&run('git rev-parse --git-dir','ignore')===0&&run('lefthook version','ignore')===0)process.exitCode=run('lefthook install','inherit')\"",

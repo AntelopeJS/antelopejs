@@ -106,7 +106,7 @@ export function installFixture() {
 
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   function stubUnresolvedImport(

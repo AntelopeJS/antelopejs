@@ -11,7 +11,7 @@ import { stubLoadedConfig } from "../../fixtures";
 describe("project modules behavior: remove-missing", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("errors when none of the specified modules are installed", async () => {

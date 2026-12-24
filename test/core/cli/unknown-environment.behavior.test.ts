@@ -104,7 +104,7 @@ describe("unknown --env", () => {
   afterEach(() => {
     sinon.restore();
     process.argv = originalArgv.slice();
-    process.exitCode = undefined;
+    process.exitCode = 0;
     cleanupTempDir(projectDir);
   });
 
@@ -184,7 +184,7 @@ describe("--env without declared environments", () => {
   afterEach(() => {
     sinon.restore();
     process.argv = originalArgv.slice();
-    process.exitCode = undefined;
+    process.exitCode = 0;
     cleanupTempDir(projectDir);
   });
 
@@ -196,7 +196,7 @@ describe("--env without declared environments", () => {
       ACCEPTED_ENVIRONMENT,
     ]);
 
-    expect(code).to.equal(undefined);
+    expect(code).to.equal(0);
     expect(buildStub.firstCall.args[1]).to.equal(ACCEPTED_ENVIRONMENT);
   });
 
@@ -207,7 +207,7 @@ describe("--env without declared environments", () => {
 
     const code = await runCommand(projectDir, ["project", "build"]);
 
-    expect(code).to.equal(undefined);
+    expect(code).to.equal(0);
     expect(buildStub.firstCall.args[1]).to.equal(ACCEPTED_ENVIRONMENT);
   });
 });

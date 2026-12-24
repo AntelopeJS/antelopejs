@@ -30,7 +30,7 @@ describe("project modules behavior: update-versions", () => {
   });
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   let refresh: sinon.SinonStub;
@@ -96,7 +96,7 @@ describe("project modules behavior: update-versions", () => {
     expect(writeStub.firstCall.args[1].modules).to.deep.equal({
       pkg: { source: { type: "package", package: "pkg", version: "2.0.0" } },
     });
-    expect(process.exitCode).to.equal(undefined);
+    expect(process.exitCode).to.equal(0);
     expect(messageLines(messageStub)).to.deep.equal([
       "success Checked interface versions in default",
       "success Updated pkg 1.0.0 → 2.0.0",
@@ -187,7 +187,7 @@ describe("project modules behavior: update-versions in an environment", () => {
   });
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   beforeEach(() => {

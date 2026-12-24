@@ -13,7 +13,7 @@ import {
 describe("project modules behavior: update-config", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("errors when project config is missing for update", async () => {

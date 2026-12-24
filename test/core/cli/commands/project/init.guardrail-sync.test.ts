@@ -73,7 +73,7 @@ describe("project init for a template that syncs its guardrails", function () {
   afterEach(() => {
     sinon.restore();
     restoreEnvironment();
-    process.exitCode = undefined;
+    process.exitCode = 0;
     cleanupTempDir(root);
   });
 

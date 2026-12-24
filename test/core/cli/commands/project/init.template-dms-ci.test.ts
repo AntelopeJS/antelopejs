@@ -63,7 +63,7 @@ describe("project init from template-dms", function () {
     sinon.restore();
     process.env.PATH = savedPath;
     restoreEnvironment();
-    process.exitCode = undefined;
+    process.exitCode = 0;
     cleanupTempDir(root);
   });
 

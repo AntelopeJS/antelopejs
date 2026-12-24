@@ -21,7 +21,7 @@ function messageLines(stub: sinon.SinonStub): string[] {
 describe("project modules behavior: remove-force", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("removes modules with force and writes config", async () => {
@@ -43,7 +43,7 @@ describe("project modules behavior: remove-force", () => {
     });
 
     expect(writeStub.calledOnce).to.equal(true);
-    expect(process.exitCode).to.equal(undefined);
+    expect(process.exitCode).to.equal(0);
     expect(messageLines(messageStub)).to.deep.equal([
       "success Removed foo",
       "skip Skipped missing: not in the project",

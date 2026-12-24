@@ -29,7 +29,7 @@ const INCOMPATIBLE_DMS: pluginManagement.PluginStatus = {
 describe("plugin commands behavior", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("updates everything when no plugin is given", async () => {

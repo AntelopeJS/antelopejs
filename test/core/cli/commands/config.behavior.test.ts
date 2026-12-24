@@ -159,7 +159,7 @@ describe("config get behavior", () => {
 describe("config set behavior", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("sets configuration value and warns on non-default git", async () => {
@@ -260,7 +260,7 @@ describe("config set behavior", () => {
 describe("config reset behavior", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("does nothing when reset has no changes", async () => {

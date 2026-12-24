@@ -43,7 +43,7 @@ function detailLines(...rows: [string, string][]): string {
 describe("project logging show behavior", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("show fails when config is missing", async () => {

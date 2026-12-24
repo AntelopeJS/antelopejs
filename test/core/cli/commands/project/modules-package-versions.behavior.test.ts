@@ -7,7 +7,7 @@ import { defined } from "../../../../helpers/defined";
 describe("project modules behavior: package-versions", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("package handler resolves latest version as a floating caret range", async () => {

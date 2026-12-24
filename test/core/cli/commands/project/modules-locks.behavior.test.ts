@@ -58,7 +58,7 @@ function useTempProject() {
   });
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
     delete process.env.ANTELOPEJS_FROZEN_MODULES;
     cleanupTempDir(project.folder);
   });

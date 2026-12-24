@@ -67,7 +67,7 @@ function projectWithPnpmCore(version: string): string {
 describe("project modules: running core guard", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   for (const [name, run] of [

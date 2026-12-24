@@ -13,7 +13,7 @@ describe("project modules behavior: update-default-environment", () => {
   });
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("shows up to date when no npm modules are available to update", async () => {

@@ -16,7 +16,7 @@ import {
 describe("project modules behavior: modes-and-config", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("offers every add handler as a --mode choice", () => {

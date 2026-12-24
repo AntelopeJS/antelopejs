@@ -22,7 +22,7 @@ function messageLines(stub: sinon.SinonStub): string[] {
 describe("project modules behavior: remove-dependencies", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("removes prefixed modules and warns about remaining dependencies", async () => {
@@ -47,7 +47,7 @@ describe("project modules behavior: remove-dependencies", () => {
     });
 
     expect(writeStub.calledOnce).to.equal(true);
-    expect(process.exitCode).to.equal(undefined);
+    expect(process.exitCode).to.equal(0);
     expect(config.modules).to.not.have.property(":foo");
     expect(messageLines(messageStub)).to.deep.equal(["success Removed foo"]);
     expect(summaryStub.firstCall.args[0]).to.deep.include({

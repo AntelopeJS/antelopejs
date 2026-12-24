@@ -27,7 +27,7 @@ function messageLines(stub: sinon.SinonStub): string[] {
 describe("project modules behavior: add-created", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("adds modules and skips existing ones", async () => {

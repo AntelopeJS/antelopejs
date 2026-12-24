@@ -11,6 +11,7 @@ import {
   WRITE_TEMP_SUFFIX,
 } from "../../../src/core/filesystem";
 import { FileHasher, FileWatcher } from "../../../src/core/runtime";
+import { countFsWatchHandles } from "../../helpers/fs-watch-handles";
 
 const EVENT_SETTLE_MS = 300;
 
@@ -280,15 +281,10 @@ describe("FileWatcher Integration with a deleted watched folder", () => {
   let parentDir: string;
   let watchedDir: string;
 
-  const openWatchers = () =>
-    process
-      .getActiveResourcesInfo()
-      .filter((resource) => resource === "FSEventWrap").length;
-
   const watchersClose = (target: number) =>
     new Promise<void>((resolve, reject) => {
       const check = setInterval(() => {
-        if (openWatchers() <= target) {
+        if (countFsWatchHandles() <= target) {
           clearInterval(check);
           clearTimeout(timeout);
           resolve();
@@ -296,7 +292,9 @@ describe("FileWatcher Integration with a deleted watched folder", () => {
       }, 25);
       const timeout = setTimeout(() => {
         clearInterval(check);
-        reject(new Error(`${openWatchers() - target} watchers stayed open`));
+        reject(
+          new Error(`${countFsWatchHandles() - target} watchers stayed open`),
+        );
       }, 2000);
     });
 
@@ -304,9 +302,9 @@ describe("FileWatcher Integration with a deleted watched folder", () => {
     watcher: FileWatcher,
     awaitingFolders = 0,
   ) => {
-    const baseline = openWatchers();
+    const baseline = countFsWatchHandles();
     watcher.startWatching();
-    expect(openWatchers()).to.be.greaterThan(baseline);
+    expect(countFsWatchHandles()).to.be.greaterThan(baseline);
 
     await rm(watchedDir, { recursive: true, force: true });
     await watchersClose(baseline + awaitingFolders);

@@ -16,7 +16,7 @@ import { stubLoadedConfig } from "../../fixtures";
 describe("project modules behavior: update-requested", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("fails without checking or writing when a requested module is not in the project", async () => {

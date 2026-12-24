@@ -21,7 +21,7 @@ const MODULE_WITH_TESTS = {
 describe("module test behavior", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("fails once when the module directory does not exist", async () => {
@@ -116,7 +116,7 @@ describe("module test behavior", () => {
 
     await moduleTestCommand("/tmp/module", { file: [] });
 
-    expect(process.exitCode).to.equal(undefined);
+    expect(process.exitCode).to.equal(0);
   });
 
   it("parses file options and forwards them", async () => {

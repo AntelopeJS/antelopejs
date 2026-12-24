@@ -23,7 +23,7 @@ function messageLines(stub: sinon.SinonStub): string[] {
 describe("project modules behavior: update-dry-run", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("checks only the requested modules in a dry run", async () => {
@@ -83,7 +83,7 @@ describe("project modules behavior: update-dry-run", () => {
       ],
     });
     expect(writeStub.called).to.equal(false);
-    expect(process.exitCode).to.equal(undefined);
+    expect(process.exitCode).to.equal(0);
   });
 
   it("points to the new versions in ASCII on a dry run", async () => {

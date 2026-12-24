@@ -76,7 +76,7 @@ export function useSetCommandSandbox(
 
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   return () => {

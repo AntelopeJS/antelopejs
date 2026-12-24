@@ -58,7 +58,7 @@ describe("project init interface repository", function () {
   afterEach(() => {
     sinon.restore();
     restoreEnvironment();
-    process.exitCode = undefined;
+    process.exitCode = 0;
     cleanupTempDir(root);
   });
 

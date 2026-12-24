@@ -12,7 +12,7 @@ import {
 describe("project modules behavior: local-paths", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("local and dir handlers resolve paths", async () => {

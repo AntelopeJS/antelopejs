@@ -3,13 +3,13 @@ import "@antelopejs/interface-core/logging";
 import { setImmediate as nextCheckPhase } from "node:timers/promises";
 
 import { getProcessTasks } from "../src/core/output";
+import { countFsWatchHandles } from "./helpers/fs-watch-handles";
 
 type SignalName = "SIGINT" | "SIGTERM";
 type SignalListener = NodeJS.SignalsListener;
 
 const SIGNALS: SignalName[] = ["SIGINT", "SIGTERM"];
 const FAILING_EXIT_CODE = 1;
-const FS_WATCH_RESOURCE = "FSEventWrap";
 
 /**
  * The variables `hasUnicodeSupport` reads, pinned to a terminal that draws the
@@ -61,12 +61,6 @@ function releaseLeakedSignalListeners(): void {
       }
     }
   }
-}
-
-function countFsWatchHandles(): number {
-  return process
-    .getActiveResourcesInfo()
-    .filter((resource) => resource === FS_WATCH_RESOURCE).length;
 }
 
 /**

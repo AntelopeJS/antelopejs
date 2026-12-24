@@ -52,7 +52,7 @@ describe("project init for a template with a pnpm workspace", function () {
   afterEach(() => {
     sinon.restore();
     restoreEnvironment();
-    process.exitCode = undefined;
+    process.exitCode = 0;
     cleanupTempDir(root);
   });
 

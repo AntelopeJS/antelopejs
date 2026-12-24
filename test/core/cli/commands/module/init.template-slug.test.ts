@@ -91,7 +91,7 @@ describe("module init template slugs", () => {
   afterEach(() => {
     sinon.restore();
     cleanupTempDir(moduleDir);
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("resolves --template by slug", async () => {

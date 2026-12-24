@@ -88,7 +88,7 @@ describe("project init for a template that installs itself", function () {
   afterEach(() => {
     sinon.restore();
     restoreEnvironment();
-    process.exitCode = undefined;
+    process.exitCode = 0;
     cleanupTempDir(root);
   });
 

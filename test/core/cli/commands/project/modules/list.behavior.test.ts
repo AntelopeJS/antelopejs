@@ -81,7 +81,7 @@ async function runList(
 describe("project modules list behavior", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("fails when project config is missing", async () => {

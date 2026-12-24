@@ -290,7 +290,7 @@ describe("project modules update behavior: --fix in a pnpm workspace", () => {
       `pnpm update ${DATA_API}@0.1.9 --no-save`,
     );
     expect(execute.lastCall.args[1]).to.deep.equal({ cwd: member });
-    expect(process.exitCode).to.equal(undefined);
+    expect(process.exitCode).to.equal(0);
   });
 });
 
@@ -382,7 +382,7 @@ describe("project modules update behavior: --fix with a real package manager", (
           TARGET,
         );
       }
-      expect(process.exitCode).to.equal(undefined);
+      expect(process.exitCode).to.equal(0);
     }).timeout(120_000);
   }
 });

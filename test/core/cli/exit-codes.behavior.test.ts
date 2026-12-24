@@ -244,7 +244,7 @@ const INSTALLED_MODULE = "billing";
     afterEach(() => {
       sinon.restore();
       process.argv = originalArgv.slice();
-      process.exitCode = undefined;
+      process.exitCode = 0;
       cleanupTempDir(projectDir);
     });
 
@@ -268,7 +268,7 @@ describe("CLI exit code without arguments", () => {
   afterEach(() => {
     sinon.restore();
     process.argv = originalArgv.slice();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("exits 0 and prints the help on stdout", async () => {
