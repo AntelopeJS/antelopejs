@@ -1,0 +1,16 @@
+{
+  "antelopejs": { "editorOnly": true },
+  "compilerOptions": {
+    "target": "es2023",
+    "module": "node20",
+    "types": ["node"],
+    "outDir": "dist",
+    "rootDir": ".",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true
+  },
+  "include": ["antelope.config.ts", "sdk.ts", "src/**/*.ts"]
+}
