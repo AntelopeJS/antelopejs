@@ -177,6 +177,20 @@ function withHangGuard<T>(promise: Promise<T>): Promise<T> {
         ).to.equal(false);
       });
 
+      it("advises the createRuntime modules map when no module implements an interface", async () => {
+        runtime = startEmbedded(fixture, { modules: {} });
+
+        const error = await runtime.start().then(
+          () => undefined,
+          (reason: unknown) => reason,
+        );
+
+        expect(error).to.have.property(
+          "message",
+          `Unresolved interface dependencies:\n  - ${HOST_MODULE_ID} requires ${INTERFACE_PACKAGE}\n\nAdd a module that provides the interface to the 'modules' map of createRuntime().`,
+        );
+      });
+
       it("fails to start when a declared interface resolves to nothing", async () => {
         runtime = startEmbedded(fixture, {
           uses: [INTERFACE_PACKAGE, "not-installed-pkg"],
@@ -207,6 +221,25 @@ function withHangGuard<T>(promise: Promise<T>): Promise<T> {
       const greeter = runtime.use(INTERFACE_PACKAGE);
       expect(await withHangGuard(greeter.Greeter.greet("beta"))).to.equal(
         "Hello beta",
+      );
+    });
+
+    it("advises the host dependencies when a module's package is not installed", async () => {
+      const manifest = path.join(fixture.providerFolder, "package.json");
+      const declared = '{ "optionalDependencies": { "absent": "1" },';
+      await fs.writeFile(
+        manifest,
+        (await fs.readFile(manifest, "utf8")).replace("{", declared),
+      );
+      const main = path.join(fixture.providerFolder, "index.js");
+      await fs.writeFile(main, 'require("absent");');
+      runtime = startEmbedded(fixture);
+
+      const error = await runtime.start().catch((reason: unknown) => reason);
+
+      expect(error).to.have.nested.property(
+        "errors[0].message",
+        `${PROVIDER_MODULE} requires absent, which is not installed. Add it to the dependencies of the host application and install them, or install the dependencies of the module if it is a local one.`,
       );
     });
 

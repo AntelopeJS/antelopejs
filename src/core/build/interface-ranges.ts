@@ -1,5 +1,8 @@
 import { type InterfaceBump, ModuleManager } from "../modules";
-import type { InterfaceRangeConflict } from "../output";
+import type {
+  InterfaceRangeConflict,
+  UnresolvedInterfaceDependency,
+} from "../output";
 import {
   createLoaderContext,
   createModuleEntriesForManager,
@@ -12,6 +15,8 @@ import {
 
 /** What {@link checkProjectInterfaces} finds in one environment. */
 export interface ProjectInterfaceCheck {
+  /** The interfaces a required module needs and no loaded module implements. */
+  unresolved: UnresolvedInterfaceDependency[];
   /** The required modules whose range excludes the shared copy. */
   conflicts: InterfaceRangeConflict[];
   /** The changes that give each module the copy every module accepts. */
@@ -22,9 +27,9 @@ export interface ProjectInterfaceCheck {
  * Loads the modules of the project for `env` the way `build` does, without
  * running their code, and lists every required module whose declared range of
  * an interface package excludes the shared copy it would get at startup,
- * with the bumps that fix it. An `optional: true` module is checked after
- * them as a launch adds it and is left out, with a warning, when it would
- * fail. A required interface that no module implements is not reported here.
+ * with the bumps that fix it, and every required interface that no module
+ * implements. An `optional: true` module is checked after them as a launch
+ * adds it and is left out, with a warning, when it would fail.
  */
 export async function checkProjectInterfaces(
   projectFolder: string,
@@ -41,12 +46,15 @@ export async function checkProjectInterfaces(
         false,
         await createLoaderContext({ ...normalizedConfig, installCommands }),
       );
+      let unresolved: UnresolvedInterfaceDependency[] = [];
       const conflicts = await findEntryRangeConflicts(
         manager,
         entries,
-        planInterfacePackages,
+        (required) => {
+          unresolved = planInterfacePackages(required);
+        },
       );
-      return { conflicts, bumps: manager.findInterfaceBumps() };
+      return { unresolved, conflicts, bumps: manager.findInterfaceBumps() };
     } finally {
       await manager.destroyAll();
     }

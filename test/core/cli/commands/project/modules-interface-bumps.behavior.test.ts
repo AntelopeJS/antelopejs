@@ -14,6 +14,7 @@ import {
 import {
   installedVersion,
   type PackageRegistry,
+  redirectPackageManagers,
   startPackageRegistry,
 } from "../../../../helpers/package-registry";
 import { cleanupTempDir, makeTempDir } from "../../../../helpers/temp";
@@ -312,45 +313,20 @@ describe("project modules update behavior: --fix with a real package manager", (
       lock: "pnpm-lock.yaml",
     },
   ];
-  const ENVIRONMENT = {
-    COREPACK_ENABLE_DOWNLOAD_PROMPT: "0",
-    COREPACK_NPM_REGISTRY: "https://registry.npmjs.org",
-    npm_config_offline: "false",
-    npm_config_prefer_offline: "false",
-    npm_config_audit: "false",
-    npm_config_fund: "false",
-    npm_config_update_notifier: "false",
-    npm_config_userconfig: "",
-    npm_config_globalconfig: "",
-  };
   let registry: PackageRegistry;
   let sandbox: string;
-  const saved = new Map<string, string | undefined>();
+  let restoreEnvironment: () => void;
 
   before(async () => {
     sandbox = makeTempDir("ajs-registry-");
     registry = await startPackageRegistry(path.join(sandbox, "registry"), [
       { name: DATA_API, versions: [OLD, TARGET, NEWER] },
     ]);
-    for (const [key, value] of Object.entries({
-      ...ENVIRONMENT,
-      npm_config_registry: registry.url,
-      npm_config_cache: path.join(sandbox, "npm-cache"),
-      npm_config_store_dir: path.join(sandbox, "pnpm-store"),
-    })) {
-      saved.set(key, process.env[key]);
-      process.env[key] = value;
-    }
+    restoreEnvironment = redirectPackageManagers(registry, sandbox);
   });
 
   after(async () => {
-    saved.forEach((value, key) => {
-      if (value === undefined) {
-        delete process.env[key];
-      } else {
-        process.env[key] = value;
-      }
-    });
+    restoreEnvironment();
     await registry.close();
     cleanupTempDir(sandbox);
   });

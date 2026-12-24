@@ -38,6 +38,13 @@ export namespace Options {
     "-e, --env <environment>",
     "Environment of antelope.config.ts to use instead of the base configuration",
   ).env(LAUNCH_ENVIRONMENT_VARIABLE);
+  /**
+   * Accepted and ignored, so a script that still passes it keeps running: no
+   * launch reads it.
+   */
+  export const concurrency = new Option(
+    "-c, --concurrency <number>",
+  ).hideHelp();
   export const git = new Option(
     "-g, --git <url>",
     "Interface repository URL, overriding the git CLI setting",

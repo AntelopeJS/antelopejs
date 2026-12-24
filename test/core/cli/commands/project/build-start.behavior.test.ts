@@ -135,7 +135,6 @@ const PROJECT_WITH_PRODUCTION: AntelopeConfig = {
         expect(startStub.firstCall.args[0]).to.equal(PROJECT_FOLDER);
         expect(startStub.firstCall.args[1]).to.equal("production");
         expect(startStub.firstCall.args[2]).to.deep.equal({
-          concurrency: 3,
           verbose: undefined,
           refreshConfig: false,
         });

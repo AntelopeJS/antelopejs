@@ -1,6 +1,7 @@
 export interface LaunchOptions {
   watch?: boolean;
   interactive?: boolean;
+  /** @deprecated No launch reads it. */
   concurrency?: number;
   verbose?: string[];
   inspect?: string | boolean;

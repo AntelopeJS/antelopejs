@@ -63,6 +63,36 @@ describe("version-checker cancellation", () => {
     expect(execStub.called).to.equal(false);
   });
 
+  it("starts none of the lookups still waiting for a place once cancelled", async () => {
+    const controller = new AbortController();
+    const answers: (() => void)[] = [];
+    const execStub = sinon.stub(command, "ExecuteFile").callsFake(
+      () =>
+        new Promise((resolve) => {
+          answers.push(() =>
+            resolve({ code: 0, stdout: "1.0.0\n", stderr: "" }),
+          );
+        }),
+    );
+    const modules = Object.fromEntries(
+      Array.from({ length: 12 }, (_, index) => [
+        `mod-${index}`,
+        packageModules()["mod-a"],
+      ]),
+    );
+
+    const pending = checkOutdatedModules(modules, controller.signal);
+    await new Promise((resolve) => setImmediate(resolve));
+    controller.abort();
+    await pending;
+    for (const answer of answers) {
+      answer();
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(execStub.callCount).to.equal(5);
+  });
+
   it("terminates the lookups it started and returns at once", async function () {
     if (process.platform === "win32") {
       this.skip();
