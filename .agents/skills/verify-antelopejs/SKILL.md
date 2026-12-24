@@ -46,7 +46,7 @@ A one-file run executes that file alone:
 ```console
 $ pnpm exec mocha --require ts-node/register --require test/setup.ts test/engines.test.ts
   ...
-  15 passing (681ms)
+  7 passing (4ms)
 ```
 
 ## Services
