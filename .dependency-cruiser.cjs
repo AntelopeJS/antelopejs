@@ -10,6 +10,7 @@ const modules = [
   { name: "modules", path: "src/core/modules", layer: 4.3 },
   { name: "resolution", path: "src/core/resolution", layer: 4.6 },
   { name: "config", path: "src/core/config", layer: 5 },
+  { name: "tracing", path: "src/core/tracing", layer: 5.5 },
   { name: "logging", path: "src/logging", layer: 6 },
   { name: "output", path: "src/core/output", layer: 6.2 },
   { name: "filesystem", path: "src/core/filesystem", layer: 6.4 },

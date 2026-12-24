@@ -9,6 +9,7 @@ covers:
   - src/core/repl/**
   - src/core/repl-session/**
   - src/core/runtime/**
+  - src/core/tracing/**
   - src/core/modules/**
   - src/core/config/**
   - src/core/filesystem/**
@@ -20,6 +21,7 @@ docs:
   - docs/5.cli/2.project.md
   - docs/2.concepts/7.runtime.md
   - docs/2.concepts/2.modules.md
+  - docs/2.concepts/9.diagnostics.md
 ---
 
 # Project dev
