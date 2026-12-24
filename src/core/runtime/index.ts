@@ -9,6 +9,7 @@ export * from "./module-loading";
 export * as moduleLoadingModule from "./module-loading";
 export * from "./process-claim";
 export * as processClaimModule from "./process-claim";
+export * from "./project-tracing";
 export * from "./runtime-bootstrap";
 export * from "./runtime-policy";
 export * from "./runtime-types";

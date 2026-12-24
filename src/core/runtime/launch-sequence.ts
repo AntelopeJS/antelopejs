@@ -51,6 +51,7 @@ import {
   setupProcessHandlers,
   withRaisedMaxListeners,
 } from "./runtime-bootstrap";
+import { traceProjectRequests } from "./project-tracing";
 import { DEFAULT_RUNTIME_POLICY, type RuntimePolicy } from "./runtime-policy";
 import type {
   LoaderConfig,
@@ -419,6 +420,10 @@ function setupLogging({ request, project }: ProjectLaunch): void {
   logProjectEnv(request.projectFolder);
 }
 
+function traceProject({ request, shutdownManager }: ProjectLaunch) {
+  return traceProjectRequests(request.projectFolder, shutdownManager);
+}
+
 function verifyProject({
   project,
   shutdownManager,
@@ -537,6 +542,7 @@ function loadProjectModules(launch: ProjectLaunch): Promise<void> {
  */
 const LAUNCH_STEPS: readonly LaunchStep<ProjectLaunch>[] = [
   setupLogging,
+  traceProject,
   verifyProject,
   registerRuntimeInterface,
   loadProjectModules,
