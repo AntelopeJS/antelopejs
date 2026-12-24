@@ -315,14 +315,14 @@ async function waitForAsyncWork(): Promise<void> {
 
         expect(rmStub.called).to.equal(true);
         expect(exitStub.calledWith(0)).to.equal(true);
-        expect(process.exitCode).to.equal(undefined);
+        expect(process.exitCode).to.equal(0);
       });
     };
 
   registerProjectRunBehavior = () => {
     afterEach(() => {
       sinon.restore();
-      process.exitCode = undefined;
+      process.exitCode = 0;
     });
 
     describe("fails when project config is missing", function () {

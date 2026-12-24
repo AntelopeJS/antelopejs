@@ -24,7 +24,7 @@ function messageLines(stub: sinon.SinonStub): string[] {
 describe("project modules behavior: add-cache-and-skips", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("uses absolute cache folder when configured", async () => {

@@ -32,7 +32,7 @@ describe("project dev --inspect child environment", () => {
 
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
     delete process.env[FROM_ENV_FILE];
     delete process.env[FROM_SHELL];
     cleanupTempDir(project);

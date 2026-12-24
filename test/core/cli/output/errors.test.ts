@@ -13,7 +13,7 @@ import { createMemoryUi } from "../../../helpers/memory-ui";
 
 describe("CliError", () => {
   afterEach(() => {
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("fails with the generic failure exit code by default", () => {

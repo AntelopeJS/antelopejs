@@ -19,7 +19,7 @@ import { stubLoadedConfig } from "../../fixtures";
 describe("project modules behavior: add-handler-cache-errors", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("handles handler errors and initializes env modules", async () => {

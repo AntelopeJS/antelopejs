@@ -458,7 +458,7 @@ function expectDependencies(moduleDir: string) {
     afterEach(() => {
       sinon.restore();
       cleanupTempDir(moduleDir);
-      process.exitCode = undefined;
+      process.exitCode = 0;
     });
 
     describe("runs through module initialization flow", function () {

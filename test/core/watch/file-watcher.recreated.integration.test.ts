@@ -6,6 +6,7 @@ import { expect } from "chai";
 
 import { NodeFileSystem } from "../../../src/core/filesystem";
 import { FileWatcher } from "../../../src/core/runtime";
+import { countFsWatchHandles } from "../../helpers/fs-watch-handles";
 
 const CHANGE_TIMEOUT_MS = 2000;
 
@@ -139,11 +140,6 @@ describe("FileWatcher Integration while waiting for a missing folder", () => {
     }
   }
 
-  const openWatchers = () =>
-    process
-      .getActiveResourcesInfo()
-      .filter((resource) => resource === "FSEventWrap").length;
-
   const statsWhileQuiet = async (fs: SlowCountingFileSystem) => {
     const before = fs.stats;
     await new Promise((resolve) => setTimeout(resolve, QUIET_MS));
@@ -223,7 +219,7 @@ describe("FileWatcher Integration while waiting for a missing folder", () => {
   });
 
   it("leaves no watcher open when stopped while it looks for the folder", async () => {
-    const baseline = openWatchers();
+    const baseline = countFsWatchHandles();
     const fs = new SlowCountingFileSystem(50);
     const watcher = new FileWatcher(fs);
     await watcher.scanModule("test", path.join(parentDir, "missing"));
@@ -231,6 +227,6 @@ describe("FileWatcher Integration while waiting for a missing folder", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     watcher.stopWatching();
     await new Promise((resolve) => setTimeout(resolve, QUIET_MS));
-    expect(openWatchers()).to.equal(baseline);
+    expect(countFsWatchHandles()).to.equal(baseline);
   });
 });

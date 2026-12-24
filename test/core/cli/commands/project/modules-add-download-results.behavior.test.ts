@@ -24,7 +24,7 @@ function messageLines(stub: sinon.SinonStub): string[] {
 describe("project modules behavior: add-download-results", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("logs download success when registry returns no manifests", async () => {

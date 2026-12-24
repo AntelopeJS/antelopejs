@@ -470,7 +470,7 @@ export default () => ({ name: "dashboard", modules: { mongodb: { config: { datab
         expect(failure).to.equal("boom");
         expect(stubs.add.called).to.equal(false);
         expect(stubs.error.called).to.equal(false);
-        expect(process.exitCode).to.equal(undefined);
+        expect(process.exitCode).to.equal(0);
       });
 
       it("lets a usage error of module init reach the error boundary", async () => {
@@ -541,7 +541,7 @@ export default () => ({ name: "dashboard", modules: { mongodb: { config: { datab
     afterEach(() => {
       sinon.restore();
       cleanupTempDir(tempRoot);
-      process.exitCode = undefined;
+      process.exitCode = 0;
     });
 
     describe("creates project and initializes module", function () {

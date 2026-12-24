@@ -227,7 +227,7 @@ function writeProjectConfig(projectFolder: string, source: string): void {
 
     afterEach(() => {
       sinon.restore();
-      process.exitCode = undefined;
+      process.exitCode = 0;
       cleanupTempDir(projectFolder);
     });
 

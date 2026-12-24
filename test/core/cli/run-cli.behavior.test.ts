@@ -221,7 +221,7 @@ import { expectInstanceOf } from "./fixtures";
 
     afterEach(() => {
       process.argv = originalArgv.slice();
-      process.exitCode = undefined;
+      process.exitCode = 0;
       sinon.restore();
     });
 
@@ -244,7 +244,7 @@ describe("runCLI usage errors", () => {
 
   afterEach(() => {
     process.argv = originalArgv.slice();
-    process.exitCode = undefined;
+    process.exitCode = 0;
     sinon.restore();
   });
 
@@ -308,7 +308,7 @@ describe("runCLI usage errors", () => {
     ]).finally(() => stdoutWrite.restore());
 
     expect(feedback.text).to.equal("");
-    expect(process.exitCode).to.equal(undefined);
+    expect(process.exitCode).to.equal(0);
   });
 
   it("formats an unknown option of a nested command", async () => {

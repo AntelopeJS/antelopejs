@@ -210,7 +210,7 @@ const PROJECT_WITH_PRODUCTION: AntelopeConfig = {
   registerProjectBuildStartBehavior = () => {
     afterEach(() => {
       sinon.restore();
-      process.exitCode = undefined;
+      process.exitCode = 0;
     });
 
     describe("fails build when project config is missing", function () {

@@ -16,7 +16,7 @@ import { stubLoadedConfig } from "../../fixtures";
 describe("project modules behavior: add-source-errors", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("reports a module of an unknown source as failed", async () => {

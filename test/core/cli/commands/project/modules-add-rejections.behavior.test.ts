@@ -18,7 +18,7 @@ import { stubLoadedConfig } from "../../fixtures";
 describe("project modules behavior: add-rejections", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("reports handler rejection with non-error", async () => {

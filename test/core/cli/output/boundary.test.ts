@@ -19,7 +19,7 @@ const BUILD_EXIT_CODE = 3;
 
 describe("runWithErrorBoundary", () => {
   afterEach(() => {
-    process.exitCode = undefined;
+    process.exitCode = 0;
     sinon.restore();
   });
 

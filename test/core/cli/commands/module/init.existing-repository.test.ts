@@ -56,7 +56,7 @@ describe("init in a directory that holds a git repository", () => {
     process.chdir(initialDirectory);
     sinon.restore();
     cleanupTempDir(repository);
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("refuses ajs module init . and leaves the repository untouched", async () => {

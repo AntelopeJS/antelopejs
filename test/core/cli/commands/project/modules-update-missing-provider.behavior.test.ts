@@ -69,7 +69,7 @@ describe("project modules update behavior: a module version that requires anothe
   afterEach(() => {
     sinon.restore();
     process.argv = originalArgv.slice();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   async function update(name: string, modules: Record<string, string>) {

@@ -23,6 +23,25 @@ import * as logging from "../../../src/logging";
 
 const COMMAND_LINE = [process.execPath, "ajs", "project"];
 
+/**
+ * Loads `file` as the program's entry, and returns what makes the entry the
+ * previous one again. Bun names the entry in `Bun.main`, and its
+ * `Module._load` does nothing.
+ */
+function loadAsMain(file: string): () => void {
+  const bun = globalThis.Bun;
+  if (!bun) {
+    Module._load(file, null, true);
+    return () => {};
+  }
+  const previous = bun.main;
+  bun.main = file;
+  require(file);
+  return () => {
+    bun.main = previous;
+  };
+}
+
 {
   let registerCLIMainGuard: (this: Mocha.Suite) => void;
 
@@ -49,10 +68,9 @@ const COMMAND_LINE = [process.execPath, "ajs", "project"];
   function loadCliAsMain() {
     delete require.cache[cliPath];
     delete Module._cache[cliPath];
-    const originalMain = require.main;
-    Module._load(cliPath, null, true);
+    const restoreMain = loadAsMain(cliPath);
     return () => {
-      require.main = originalMain;
+      restoreMain();
       delete Module._cache[cliPath];
     };
   }

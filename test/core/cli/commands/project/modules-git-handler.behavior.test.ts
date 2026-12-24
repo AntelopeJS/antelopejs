@@ -6,7 +6,7 @@ import { defined } from "../../../../helpers/defined";
 describe("project modules behavior: git-handler", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   it("git handler validates url format", async () => {

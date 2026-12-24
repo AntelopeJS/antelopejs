@@ -186,7 +186,7 @@ import { expectInstanceOf } from "./fixtures";
 
       expectInstanceOf(thrown, Error);
       expect(thrown.message).to.equal("boom");
-      expect(process.exitCode).to.equal(undefined);
+      expect(process.exitCode).to.equal(0);
     });
 
     it("reports a distinct exit code for a module set change", () => {
@@ -206,7 +206,7 @@ import { expectInstanceOf } from "./fixtures";
 
     afterEach(() => {
       sinon.restore();
-      process.exitCode = undefined;
+      process.exitCode = 0;
       setEnvironment("ANTELOPEJS_PROJECT", originalProject);
       setEnvironment("ANTELOPEJS_LAUNCH_ENV", originalEnv);
       setEnvironment("ANTELOPEJS_VERBOSE", originalVerbose);

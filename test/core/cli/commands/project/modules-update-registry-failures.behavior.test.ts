@@ -18,7 +18,7 @@ describe("project modules behavior: update-registry-failures", () => {
   });
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = 0;
   });
 
   beforeEach(() => {

@@ -2,10 +2,14 @@ import Module from "node:module";
 import path from "node:path";
 
 import type {} from "../../node-module-internals";
+import {
+  installLoaderHook,
+  type LoaderHook,
+  type ModuleLoader,
+} from "./loader-hook";
 import type { ResolveResult, Resolver } from "./resolver";
 
 type ModuleResolver = typeof Module._resolveFilename;
-type ModuleLoader = typeof Module._load;
 type ResolveParent = Parameters<ModuleResolver>[1];
 type ResolveOptions = Parameters<ModuleResolver>[3];
 
@@ -18,8 +22,7 @@ class ResolverDetourCoordinator {
   private readonly leases: ResolverLease[] = [];
   private originalResolver?: ModuleResolver;
   private installedResolver?: ModuleResolver;
-  private originalLoader?: ModuleLoader;
-  private installedLoader?: ModuleLoader;
+  private loaderHook?: LoaderHook;
 
   attach(owner: symbol, resolver: Resolver): boolean {
     if (this.leases.some((lease) => lease.owner === owner)) {
@@ -38,7 +41,7 @@ class ResolverDetourCoordinator {
     this.leases[leaseIndex].resolver.clearCache();
     this.leases.splice(leaseIndex, 1);
     const ownsResolver = Module._resolveFilename === this.installedResolver;
-    const ownsLoader = Module._load === this.installedLoader;
+    const ownsLoader = this.loaderHook?.isIntact() ?? false;
     if (this.leases.length > 0 && (!ownsResolver || !ownsLoader)) {
       this.throwHookReplacement(ownsResolver, ownsLoader);
     }
@@ -48,8 +51,8 @@ class ResolverDetourCoordinator {
     if (ownsResolver && this.originalResolver) {
       Module._resolveFilename = this.originalResolver;
     }
-    if (ownsLoader && this.originalLoader) {
-      Module._load = this.originalLoader;
+    if (ownsLoader) {
+      this.loaderHook?.remove();
     }
     this.releaseHooks();
     this.throwHookReplacement(ownsResolver, ownsLoader);
@@ -61,20 +64,19 @@ class ResolverDetourCoordinator {
       return;
     }
     this.originalResolver = Module._resolveFilename;
-    this.originalLoader = Module._load;
     this.installedResolver = (request, parent, isMain, options) =>
       this.resolve(request, parent, isMain, options);
-    this.installedLoader = (request, parent, isMain) =>
-      this.load(request, parent, isMain);
     Module._resolveFilename = this.installedResolver;
-    Module._load = this.installedLoader;
+    this.loaderHook = installLoaderHook((request, parent, isMain) =>
+      this.load(request, parent, isMain),
+    );
   }
 
   private ensureHookOwnership(): void {
     if (Module._resolveFilename !== this.installedResolver) {
       throw new Error("Node module resolver hook was replaced externally");
     }
-    if (Module._load !== this.installedLoader) {
+    if (!this.loaderHook?.isIntact()) {
       throw new Error("Node module loader hook was replaced externally");
     }
   }
@@ -90,7 +92,7 @@ class ResolverDetourCoordinator {
       parent ?? undefined,
     );
     if (!activeResolver || !instance) {
-      return this.originalLoader?.(request, parent, isMain);
+      return this.loaderHook?.loadOriginal(request, parent, isMain);
     }
     const resolvedPath = this.resolveWith(
       activeResolver,
@@ -110,9 +112,9 @@ class ResolverDetourCoordinator {
     }
     return activeResolver.runInInstance(instance, () => {
       if (entry) {
-        this.originalLoader?.(entry, parent, isMain);
+        this.loaderHook?.loadOriginal(entry, parent, isMain);
       }
-      return this.originalLoader?.(resolvedPath, parent, isMain);
+      return this.loaderHook?.loadOriginal(resolvedPath, parent, isMain);
     });
   }
 
@@ -195,8 +197,7 @@ class ResolverDetourCoordinator {
   private releaseHooks(): void {
     this.originalResolver = undefined;
     this.installedResolver = undefined;
-    this.originalLoader = undefined;
-    this.installedLoader = undefined;
+    this.loaderHook = undefined;
   }
 
   private throwHookReplacement(
