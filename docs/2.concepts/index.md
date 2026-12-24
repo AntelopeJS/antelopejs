@@ -60,7 +60,7 @@ Inspect the runtime environment, and register development servers so external to
 ::
 
 ::card{icon="i-ph-pulse" title="Diagnostics" to="/docs/concepts/diagnostics"}
-Module lifecycle spans on `node:diagnostics_channel` for tracing and metrics, and the project lifecycle events.
+Module lifecycle spans on `node:diagnostics_channel`, OpenTelemetry traces of requests, and the project lifecycle events.
 ::
 
 ::card{icon="i-ph-plugs-connected" title="Embedded runtime" to="/docs/concepts/embedded-runtime"}
