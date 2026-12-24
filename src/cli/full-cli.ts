@@ -19,6 +19,7 @@ import {
   setupAntelopeProjectLogging,
 } from "../logging";
 import cmdConfig from "./commands/config/index";
+import cmdDoctor from "./commands/doctor";
 import cmdModule from "./commands/module/index";
 import cmdPlugins from "./commands/plugins";
 import cmdProject from "./commands/project/index";
@@ -86,6 +87,7 @@ export function createCLI(version: string) {
     .addOption(Options.noColor)
     .addCommand(cmdProject())
     .addCommand(cmdModule())
+    .addCommand(cmdDoctor())
     .addCommand(cmdConfig())
     .addCommand(cmdUpdate())
     .addCommand(cmdPlugins())

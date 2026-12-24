@@ -211,6 +211,24 @@ export class Resolver {
   }
 
   /**
+   * What an interface instance exports, evaluating it if it is not loaded
+   * yet, or `undefined` when it has no entry or `isExports` refuses it.
+   */
+  readInstance<Exports>(
+    instance: string,
+    isExports: (value: unknown) => value is Exports,
+  ): Exports | undefined {
+    const entry = this.instanceEntry(instance);
+    if (entry === undefined) {
+      return undefined;
+    }
+    return this.runInInstance(instance, () => {
+      const exported: unknown = require(entry);
+      return isExports(exported) ? exported : undefined;
+    });
+  }
+
+  /**
    * The entry an interface request must evaluate before the file it asked
    * for: a subpath of an interface package is loaded through the package's
    * declaration root, so a cycle between the two starts from the root.

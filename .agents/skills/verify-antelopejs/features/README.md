@@ -6,6 +6,7 @@ One file per feature. `covers:` lists the source globs it owns, and `docs:` the 
 |---|---|---|
 | [cli-shell](cli-shell.md) | The root of `ajs`: version, help, command routing, exit codes and the output flags shared by every command. | version-help, unknown-command, quiet-verbose |
 | [config](config.md) | `ajs config show\|get\|set\|reset` reads and writes `~/.antelopejs/config.json`, shared by every project. | config-defaults, config-set-get, config-set-invalid, config-unknown-key, config-reset, config-base-file |
+| [doctor](doctor.md) | `ajs doctor` loads the project's modules without starting them and reports each route that answers a signed-out caller without saying so. | doctor-find-fix, doctor-no-project |
 | [embedded-runtime](embedded-runtime.md) | `createRuntime` from `@antelopejs/core` lets a host application load modules and call interfaces without the CLI. | embedded-start-use-stop, embedded-missing-provider |
 | [interface-resolution](interface-resolution.md) | Every interface package has one shared copy per project. A consumer's range must admit it, and a provider must implement it. | resolution-provider-consumer, resolution-range-conflict, resolution-range-union, resolution-missing-provider |
 | [interface-lookup](interface-lookup.md) | The interface resolver of the agent-skills plugin reads the versioned `.antelope/cache/<package>@<version>` folders that `ajs project build` fills, offline. | lookup-pinned-cached-version |

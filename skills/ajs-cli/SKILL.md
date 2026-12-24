@@ -49,6 +49,14 @@ Modules declared in `antelope.config.ts` are downloaded into `.antelope/cache` b
 
 **Module locks.** The lockfile an npm module's package manager writes in its cache folder is recorded in `antelope-lock/<package>@<version>/` (`pnpm-lock.yaml`, `package-lock.json` or `yarn.lock`), and replayed on every later install, so the same commit installs the same dependency versions on every machine and every day. Commit `antelope-lock/` with `antelope.config.ts`. A locked range (`^1.0.0`) stays on its recorded version. `modules update` moves an exact version to the newest release, and a `^` or `~` range only when the newest release does not satisfy it (`^1.5.0` with `2.0.0` out becomes `^2.0.0`). It keeps any other range (`>=0.20.2 <0.21.0`, a partial `1.2`), locking the newest release it accepts. Only `modules update` resolves the dependencies again (and drops the locks no environment uses, as `modules remove` does): that is how a dependency fix reaches the project, and its diff is the review. In CI and image builds run `ajs project build --frozen-modules` (env `ANTELOPEJS_FROZEN_MODULES`): it installs only from the locks and fails on an npm module without one. Git and local modules carry their own lockfiles and are not locked here.
 
+## Routes nobody guards
+
+```bash
+ajs doctor                   # one line per route of the project's own source that answers a signed-out caller (-e, -j for JSON)
+```
+
+`ajs doctor` constructs the modules without starting them and runs each route's decorators with a request without credentials; handlers never run. It needs the services modules connect to while they are constructed (the database), as `dev` does. It exits `1` on a finding. For each `unguarded-route`, **ask the user** whether the route must be public, with your guess and why, before you choose a fix: add the guard that fits, or mark it `@PublicRoute("why it is public")` from `@antelopejs/interface-auth`. A check inside the handler (a webhook signature, a token it reads itself) is not seen, so such a route needs the marker too. `empty-public-reason` is a marker without a reason. `dev` and `start` print the unguarded routes as one warning.
+
 ## Embedded mode: no `ajs project`
 
 In **embedded** mode the host application (AdonisJS, Express, Fastify…) owns the process and starts the runtime itself with `createRuntime({ projectFolder, modules, uses, provides })` from `@antelopejs/core`, calling `start()` and `stop()` from its own lifecycle (in AdonisJS, a service provider). Recognize it before running any `ajs project` command: **no `antelope.config.*`**, and a host file calls `createRuntime`.
@@ -99,6 +107,6 @@ The interface repository defaults to `https://github.com/AntelopeJS/interfaces.g
 
 ## Common flags and output
 
-Global: `--verbose[=channels]` (TRACE logs, stack traces, full output of failed commands; env `ANTELOPEJS_VERBOSE`), `-q, --quiet` (results, warnings and errors only), `--no-color`. Per command: `-p, --project <path>` (env `ANTELOPEJS_PROJECT`), `-e, --env` (env `ANTELOPEJS_LAUNCH_ENV`), `-j, --json` on the read commands (`modules list`, `logging show`, `config show|get`, `plugins`). Results go to stdout, progress and errors to stderr. Exit codes: `0` ok, `1` failure, `2` usage error, `3` refreshed config differs from the build, `130` cancelled. When a command misbehaves, re-run it with `--verbose` before guessing.
+Global: `--verbose[=channels]` (TRACE logs, stack traces, full output of failed commands; env `ANTELOPEJS_VERBOSE`), `-q, --quiet` (results, warnings and errors only), `--no-color`. Per command: `-p, --project <path>` (env `ANTELOPEJS_PROJECT`), `-e, --env` (env `ANTELOPEJS_LAUNCH_ENV`), `-j, --json` on the read commands (`modules list`, `logging show`, `config show|get`, `plugins`, `doctor`). Results go to stdout, progress and errors to stderr. Exit codes: `0` ok, `1` failure, `2` usage error, `3` refreshed config differs from the build, `130` cancelled. When a command misbehaves, re-run it with `--verbose` before guessing.
 
 `ajs update` updates a global CLI install and its global plugins (`ajs update dms` for one plugin); plugins installed in a project are updated with pnpm instead.
