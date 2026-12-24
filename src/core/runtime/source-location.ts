@@ -70,7 +70,8 @@ function readSourceMap(file: string, url: string): SourceMap | undefined {
 /**
  * Finds where functions and classes are declared, through an inspector
  * session on this process and the source maps next to the compiled files.
- * The session slows the process down while it is open, so close it.
+ * The session slows the process down while it is open, so close it. Closing
+ * it erases the block coverage V8 holds, so a test runs it in a child process.
  */
 export class DeclarationLocator {
   private readonly session = new Session();

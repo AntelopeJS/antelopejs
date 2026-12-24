@@ -1,16 +1,16 @@
 import { expect } from "chai";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 
 import launch from "../../src";
-import { createCLI } from "../../src/cli";
 import { stripAnsi } from "../../src/core/output";
-import {
-  type CapturedOutput,
-  captureOutputAsync,
-} from "../helpers/capture-output";
+import { captureOutputAsync } from "../helpers/capture-output";
 import { createRouteProject, type RouteModule } from "../helpers/route-project";
 import { cleanupTempDir, readText } from "../helpers/temp";
 
+const REPOSITORY = path.resolve(__dirname, "../..");
+const CLI_ENTRY = path.join(REPOSITORY, "src/core/cli/index.ts");
+const CLI_TIMEOUT_MS = 60_000;
 const UNGUARDED = "unguarded-route";
 const EMPTY_REASON = "empty-public-reason";
 
@@ -99,25 +99,32 @@ describe("route guards", () => {
   let project = "";
 
   afterEach(() => {
-    process.exitCode = undefined;
     cleanupTempDir(project);
   });
 
-  async function runDoctor(
-    modules: Record<string, RouteModule>,
-  ): Promise<CapturedOutput> {
+  async function runDoctorProcess(modules: Record<string, RouteModule>) {
     project = await createRouteProject(modules);
-    const output = await captureOutputAsync(() =>
-      createCLI("0.0.1").parseAsync(["doctor", "-p", project], {
-        from: "user",
-      }),
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      ["-r", "ts-node/register", CLI_ENTRY, "doctor", "-p", project],
+      {
+        cwd: REPOSITORY,
+        encoding: "utf8",
+        env: { ...process.env, TS_NODE_TRANSPILE_ONLY: "true" },
+        timeout: CLI_TIMEOUT_MS,
+      },
     );
-    return { ...output, stdout: stripAnsi(output.stdout) };
+    return { status, stdout: stripAnsi(stdout), stderr };
   }
 
-  describe("ajs doctor", () => {
+  describe("ajs doctor", function () {
+    this.timeout(CLI_TIMEOUT_MS);
+
     it("fails with one line per finding: its check, its route and its source location", async () => {
-      const { stdout } = await runDoctor({ open: OPEN, installed: INSTALLED });
+      const { status, stdout, stderr } = await runDoctorProcess({
+        open: OPEN,
+        installed: INSTALLED,
+      });
 
       const source = path.join(project, "packages", "open", "src", "routes.ts");
       const lines = readText(source).split("\n");
@@ -135,11 +142,14 @@ describe("route guards", () => {
       ]);
       expect(apart).to.contain("GET /shop/cart");
       expect(apart).to.contain("GET /shop/wishlist");
-      expect(process.exitCode).to.equal(1);
+      expect(status, stderr).to.equal(1);
     });
 
     it("lists the marked routes with their reason and succeeds when nothing is unguarded", async () => {
-      const { stdout } = await runDoctor({ guarded: GUARDED, public: PUBLIC });
+      const { status, stdout, stderr } = await runDoctorProcess({
+        guarded: GUARDED,
+        public: PUBLIC,
+      });
 
       expect(stdout).to.contain("POST /webhooks/payment");
       expect(stdout).to.contain("signed by the payment provider");
@@ -149,7 +159,7 @@ describe("route guards", () => {
       expect(stdout).to.not.contain("/orders");
       expect(stdout).to.not.contain("/account");
       expect(stdout).to.not.contain("/reports");
-      expect(process.exitCode ?? 0).to.equal(0);
+      expect(status, stderr).to.equal(0);
     });
   });
 
