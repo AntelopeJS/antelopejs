@@ -201,15 +201,17 @@ function normalizePackageManager(packageManager?: string): PackageManagerName {
   );
 }
 
-function hasCorepack(): boolean {
+function commandSucceeds(command: string, cwd?: string): boolean {
   try {
-    loadChildProcess().execSync("corepack --version", {
-      stdio: "ignore",
-    });
+    loadChildProcess().execSync(command, { cwd, stdio: "ignore" });
     return true;
   } catch {
     return false;
   }
+}
+
+function hasCorepack(): boolean {
+  return commandSucceeds("corepack --version");
 }
 
 function packageManagerName(packageManager?: string): PackageManagerName {
@@ -218,15 +220,39 @@ function packageManagerName(packageManager?: string): PackageManagerName {
   );
 }
 
-function resolvePackageManager(packageManager?: string): PackageManager {
+/**
+ * The corepack command that runs the package manager of the module in
+ * `directory`, or `undefined` to run the bare binary. A corepack shim refuses
+ * a bare binary when `packageManager` names no version, so corepack then gets
+ * the fallback's major, whose command line flags match the ones used here.
+ */
+function corepackExecutable(
+  directory: string,
+  name: PackageManagerName,
+  packageManager: string,
+): string | undefined {
+  if (PACKAGE_MANAGER_PATTERN.test(packageManager)) {
+    return hasCorepack() ? `corepack ${packageManager}` : undefined;
+  }
+  if (commandSucceeds(`${name} --version`, directory)) {
+    return undefined;
+  }
+  const fallback = `corepack ${FALLBACK_VERSIONS[name].split(".")[0]}`;
+  return commandSucceeds(`${fallback} --version`, directory)
+    ? fallback
+    : undefined;
+}
+
+function resolvePackageManager(
+  directory: string,
+  packageManager?: string,
+): PackageManager {
   const name = packageManagerName(packageManager);
-  const executable =
-    packageManager !== undefined &&
-    PACKAGE_MANAGER_PATTERN.test(packageManager) &&
-    hasCorepack()
-      ? `corepack ${packageManager}`
-      : name;
-  return { executable, name };
+  const corepack =
+    packageManager === undefined
+      ? undefined
+      : corepackExecutable(directory, name, packageManager);
+  return { executable: corepack ?? name, name };
 }
 
 async function hasPackageManagerLockfile(
@@ -358,6 +384,7 @@ export async function getInstallPackagesCommand(
   fileSystem: IFileSystem = new NodeFileSystem(),
 ): Promise<string> {
   const packageManager = resolvePackageManager(
+    directory,
     await getModulePackageManager(directory, fileSystem),
   );
   return INSTALL_COMMANDS[packageManager.name]({
@@ -384,6 +411,7 @@ async function installDependenciesCommand(
   options: InstallCommandOptions,
 ): Promise<string> {
   const packageManager = resolvePackageManager(
+    directory,
     (await getModulePackageManager(directory, fileSystem)) ??
       options.fallbackPackageManager,
   );
@@ -467,6 +495,7 @@ export async function getUpdatePackagesPlan(
   const workspaceRoot = await findPnpmWorkspaceRoot(directory, fileSystem);
   const root = workspaceRoot ?? directory;
   const packageManager = resolvePackageManager(
+    root,
     (await getModulePackageManager(root, fileSystem)) ??
       (await packageManagerOfLockfile(root, fileSystem)) ??
       (workspaceRoot === undefined ? undefined : "pnpm"),
