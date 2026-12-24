@@ -4,6 +4,8 @@ import { stripAnsi } from "../../src/core/output";
 export interface CapturedOutput {
   stdout: string;
   stderr: string;
+  /** Both streams in the order they were written. */
+  combined: string;
 }
 
 type StreamWrite = typeof process.stdout.write;
@@ -11,12 +13,15 @@ type StreamWrite = typeof process.stdout.write;
 interface StreamCapture {
   stdout: string[];
   stderr: string[];
+  combined: string[];
   restore(): void;
 }
 
-function collectInto(sink: string[]): StreamWrite {
+function collectInto(...sinks: string[][]): StreamWrite {
   return (chunk: Parameters<StreamWrite>[0]): boolean => {
-    sink.push(String(chunk));
+    for (const sink of sinks) {
+      sink.push(String(chunk));
+    }
     return true;
   };
 }
@@ -24,15 +29,17 @@ function collectInto(sink: string[]): StreamWrite {
 function startCapture(): StreamCapture {
   const stdout: string[] = [];
   const stderr: string[] = [];
+  const combined: string[] = [];
   const stdoutStub = sinon
     .stub(process.stdout, "write")
-    .callsFake(collectInto(stdout));
+    .callsFake(collectInto(stdout, combined));
   const stderrStub = sinon
     .stub(process.stderr, "write")
-    .callsFake(collectInto(stderr));
+    .callsFake(collectInto(stderr, combined));
   return {
     stdout,
     stderr,
+    combined,
     restore: () => {
       stdoutStub.restore();
       stderrStub.restore();
@@ -41,7 +48,11 @@ function startCapture(): StreamCapture {
 }
 
 function collected(capture: StreamCapture): CapturedOutput {
-  return { stdout: capture.stdout.join(""), stderr: capture.stderr.join("") };
+  return {
+    stdout: capture.stdout.join(""),
+    stderr: capture.stderr.join(""),
+    combined: capture.combined.join(""),
+  };
 }
 
 export function captureOutput(emit: () => void): CapturedOutput {

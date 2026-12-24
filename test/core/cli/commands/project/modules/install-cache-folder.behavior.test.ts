@@ -1,5 +1,5 @@
-import type { AntelopeConfig } from "@antelopejs/interface-core/config";
 import { expect } from "chai";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 import sinon from "sinon";
 
@@ -7,60 +7,47 @@ import {
   commandsProjectModulesInstallCommand as cmdInstall,
   commonModule as common,
   gitOperationsModule as gitOps,
+  writeConfig,
 } from "../../../../../../src/cli";
+import { collectStderr } from "../../../../../helpers/capture-output";
 import {
-  ModuleCache,
-  ModuleManifest,
-} from "../../../../../../src/core/modules";
-import { cliUiModule as cliUi } from "../../../../../../src/core/output";
-import { stubLoadedConfig } from "../../../fixtures";
-import { installFixture, stubTaskOutput } from "./install-fixtures";
+  cleanupTempDir,
+  listDirectory,
+  makeTempDir,
+} from "../../../../../helpers/temp";
 
 describe("project modules install behavior: uses absolute cache folder when configured", () => {
-  const fixture = installFixture();
+  let root: string;
 
-  it("uses absolute cache folder when configured", async () => {
-    const baseConfig: AntelopeConfig = {
+  beforeEach(() => {
+    root = makeTempDir("ajs-install-cache-");
+  });
+
+  afterEach(() => {
+    sinon.restore();
+    cleanupTempDir(root);
+  });
+
+  it("creates the module cache in an absolute cacheFolder, not in the project", async () => {
+    const project = path.join(root, "project");
+    mkdirSync(project);
+    await writeConfig(project, {
       name: "proj",
-      cacheFolder: "/tmp/cache",
+      cacheFolder: path.join(root, "shared-cache"),
       modules: {},
-    };
-    sinon.stub(common, "readConfig").resolves(baseConfig);
+    });
     sinon
       .stub(common, "readUserConfig")
       .resolves({ git: common.DEFAULT_GIT_REPO });
-    sinon.stub(common, "displayNonDefaultGitWarning").returns();
-    sinon.stub(gitOps, "loadManifestFromGit").resolves({
-      interfaces: {
-        [fixture.ifaceName]: "test-iface",
-        [fixture.ifaceName2]: "test-iface2",
-      },
-      starredInterfaces: [],
-      templates: [],
-    });
+    sinon
+      .stub(gitOps, "loadManifestFromGit")
+      .resolves({ interfaces: {}, starredInterfaces: [], templates: [] });
+    const stderr = collectStderr();
 
-    stubLoadedConfig();
+    await cmdInstall().parseAsync(["node", "test", "--project", project]);
 
-    let capturedPath = "";
-    sinon.stub(ModuleCache.prototype, "load").callsFake(function (
-      this: ModuleCache,
-    ) {
-      capturedPath = this.path;
-      return Promise.resolve();
-    });
-
-    sinon.stub(ModuleManifest, "create").rejects(new Error("skip core"));
-
-    stubTaskOutput();
-
-    sinon.stub(cliUi, "info");
-    sinon.stub(cliUi, "success");
-    sinon.stub(cliUi, "warning");
-    sinon.stub(cliUi, "error");
-
-    const cmd = cmdInstall();
-    await cmd.parseAsync(["node", "test", "--project", "/tmp/project"]);
-
-    expect(capturedPath).to.equal(path.resolve("/tmp/cache"));
+    expect(stderr()).to.contain("All interfaces are implemented");
+    expect(listDirectory(root)).to.have.members(["project", "shared-cache"]);
+    expect(listDirectory(project)).to.deep.equal(["antelope.config.ts"]);
   });
 });
