@@ -83,6 +83,9 @@ export function expandImportOverrides(
   }));
 }
 
+/** A string that is one `${key}` reference and nothing else. */
+const PURE_TEMPLATE = /^\$\{([^}]+)\}$/;
+
 /**
  * Reads the text an `envOverrides` variable gives the configuration path it
  * maps, or `undefined` to leave that path as configured.
@@ -130,7 +133,7 @@ export class ConfigParser {
     values: Map<string, string>,
   ): ConfigValue {
     if (isString(value)) {
-      const pureMatch = value.match(/^\$\{([^}]+)\}$/);
+      const pureMatch = value.match(PURE_TEMPLATE);
       if (!pureMatch) {
         return value.replace(/\$\{([^}]+)\}/g, (token: string, key: string) =>
           isConfigVarKey(key) ? token : (values.get(key) ?? ""),
@@ -164,6 +167,26 @@ export class ConfigParser {
     }
 
     return value;
+  }
+
+  /**
+   * Whether `path` goes into a value `config` holds as a pure template. Such a
+   * path exists only once {@link processTemplates} has resolved the template,
+   * so its override is set afterwards, as `ajs project start` does. The other
+   * overrides are set before, so that templates read them.
+   */
+  goesIntoTemplate(config: DraftProjectConfig, path: string): boolean {
+    let current: unknown = config;
+    for (const key of path.split(".")) {
+      if (isString(current)) {
+        return PURE_TEMPLATE.test(current);
+      }
+      if (!Array.isArray(current) && !isPlainObject(current)) {
+        return false;
+      }
+      current = Object.getOwnPropertyDescriptor(current, key)?.value;
+    }
+    return false;
   }
 
   /**

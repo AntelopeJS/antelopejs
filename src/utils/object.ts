@@ -1,5 +1,5 @@
 import type { ConfigValue } from "../types";
-import { isObject, isPlainObject } from "./type-guards";
+import { isObject, isObjectOrArray, isPlainObject } from "./type-guards";
 
 /**
  * A deep copy of `value`: arrays and plain objects are rebuilt, and every other
@@ -52,10 +52,20 @@ export function mergeDeep<T extends object>(
 
 type ObjectEntry = [string, unknown];
 
+function assertListEntry(list: unknown[], keys: string[], depth: number): void {
+  if (Array.from(list.keys(), String).includes(keys[depth])) {
+    return;
+  }
+  throw new Error(
+    `Configuration path '${keys.join(".")}' names no entry of the list '${keys.slice(0, depth).join(".")}': '${keys[depth]}' is not an index of that list, whose length is ${list.length}.`,
+  );
+}
+
 /**
  * Writes `value` at the dotted `path` of `target`, through any object on the
- * way, a class instance included, and creates the missing ones. A `target`
- * that is not an object has no path to write and is left as it is.
+ * way, a list or a class instance included, and creates the missing ones. A
+ * segment that names no entry of a list throws. A `target` that is not an
+ * object has no path to write and is left as it is.
  */
 export function set(
   target: ConfigValue,
@@ -69,11 +79,14 @@ export function set(
   let current = target;
 
   for (const [index, key] of keys.entries()) {
+    if (Array.isArray(current)) {
+      assertListEntry(current, keys, index);
+    }
     const isLast = index === keys.length - 1;
     if (!isLast) {
       const present = key !== "__proto__" || Object.hasOwn(current, key);
       const existing = current[key];
-      if (present && isObject(existing)) {
+      if (present && isObjectOrArray(existing)) {
         current = existing;
         continue;
       }

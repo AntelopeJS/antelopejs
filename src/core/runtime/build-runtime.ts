@@ -98,13 +98,35 @@ export function serializeModuleConfig(
   };
 }
 
-function serializeBuildModuleEntries(entries: ModuleManifestEntry[]) {
+function serializeInDeclaredOrder(
+  entry: ModuleManifestEntry,
+  stored: LoadedConfig,
+): SerializedModuleConfig {
+  const id = entry.manifest.source.id;
+  if (id === undefined || !Object.hasOwn(stored.modules, id)) {
+    return serializeModuleConfig(entry.config);
+  }
+  const declared = stored.modules[id];
+  return {
+    ...serializeModuleConfig(toModuleConfig(declared)),
+    importOverrides:
+      declared.importOverrides.length > 0
+        ? declared.importOverrides
+        : undefined,
+    disabledExports: declared.disabledExports,
+  };
+}
+
+function serializeBuildModuleEntries(
+  entries: ModuleManifestEntry[],
+  stored: LoadedConfig,
+) {
   const modules: Record<string, BuildModuleEntry> = {};
 
   entries.forEach((entry) => {
     modules[entry.manifest.name] = {
       ...entry.manifest.serialize(),
-      ...serializeModuleConfig(entry.config),
+      ...serializeInDeclaredOrder(entry, stored),
     };
   });
 
@@ -189,17 +211,6 @@ export async function ensureBuildModulesExist(
   await Promise.all(checks);
 }
 
-function withStoredConfig(
-  entry: ModuleManifestEntry,
-  stored: LoadedConfig,
-): ModuleManifestEntry {
-  const id = entry.manifest.source.id;
-  if (id === undefined || !Object.hasOwn(stored.modules, id)) {
-    return entry;
-  }
-  return { ...entry, config: toModuleConfig(stored.modules[id]) };
-}
-
 /**
  * Writes `build.json` for the modules of `entries`. Their configuration and
  * the logging settings are those of {@link loadBuildConfig}, so the artifact
@@ -212,9 +223,7 @@ export async function writeProjectBuildArtifact(
   fs: NodeFileSystem,
 ): Promise<void> {
   const stored = await loadBuildConfig(normalizedConfig.projectFolder, env, fs);
-  const modules = serializeBuildModuleEntries(
-    entries.map((entry) => withStoredConfig(entry, stored)),
-  );
+  const modules = serializeBuildModuleEntries(entries, stored);
 
   const artifact = createBuildArtifact({
     configHash: hashResolvedConfig(stored, env),

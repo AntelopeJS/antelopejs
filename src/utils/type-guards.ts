@@ -29,8 +29,14 @@ export const isFunction = hasTypeofTag("function");
 /** Whether a value is an object of any kind, `null` and arrays included. */
 export const isObjectOrNull = hasTypeofTag("object");
 
+export function isObjectOrArray(
+  item: unknown,
+): item is Record<string, unknown> {
+  return isObjectOrNull(item) && item !== null;
+}
+
 export function isObject(item: unknown): item is Record<string, unknown> {
-  return isObjectOrNull(item) && item !== null && !Array.isArray(item);
+  return isObjectOrArray(item) && !Array.isArray(item);
 }
 
 /**

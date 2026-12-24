@@ -14,6 +14,7 @@ import { FileWatcher } from "../src/core/runtime";
 import {
   build,
   BuildModuleSetChangedError,
+  launch,
   launchFromBuild,
 } from "../src/index";
 import {
@@ -30,6 +31,7 @@ interface TestGlobals {
     nested?: { token?: string };
     value?: string;
     port?: number;
+    issuers?: { url: string; audience: string }[];
   };
 }
 const testGlobals: typeof globalThis & TestGlobals = globalThis;
@@ -436,7 +438,115 @@ function readRecordedConfig() {
       expect(warnStub.called).to.equal(false);
       expect(readText(artifactPath)).to.not.include("start-secret");
     });
+
+    const writeIssuersProject = (overridePath: string) => {
+      const projectFolder = makeTempDir("antelope-list-env-overrides-");
+      tempDirs.push(projectFolder);
+      writeRecordingModule(projectFolder);
+      writeTsConfig(
+        projectFolder,
+        recorderConfig(
+          {
+            issuers: [
+              { url: "https://a.example", audience: "a" },
+              { url: "https://b.example", audience: "b" },
+            ],
+          },
+          { envOverrides: { [TOKEN_VARIABLE]: overridePath } },
+        ),
+      );
+      return projectFolder;
+    };
+
+    it("launch and launchFromBuild set the same list entry", async () => {
+      const projectFolder = writeIssuersProject(
+        "modules.recorder.config.issuers.0.audience",
+      );
+      const expected = {
+        issuers: [
+          { url: "https://a.example", audience: "set" },
+          { url: "https://b.example", audience: "b" },
+        ],
+      };
+
+      process.env[TOKEN_VARIABLE] = "set";
+      await (await launch(projectFolder, "default")).destroyAll();
+
+      expect(readRecordedConfig()).to.deep.equal(expected);
+
+      delete testGlobals[RECORDED_CONFIG_KEY];
+      await build(projectFolder, "default");
+      await (await launchFromBuild(projectFolder, "default")).destroyAll();
+
+      expect(readRecordedConfig()).to.deep.equal(expected);
+    });
+
+    it("launch and launchFromBuild refuse an index past the end of a list with the same error", async () => {
+      const overridePath = "modules.recorder.config.issuers.2.audience";
+      const projectFolder = writeIssuersProject(overridePath);
+      const failure = (start: Promise<unknown>) =>
+        start.then(() => "started", String);
+      await build(projectFolder, "default");
+
+      process.env[TOKEN_VARIABLE] = "set";
+      const launched = await failure(launch(projectFolder, "default"));
+
+      expect(launched).to.include(overridePath);
+      expect(await failure(launchFromBuild(projectFolder, "default"))).to.equal(
+        launched,
+      );
+    });
   };
+
+  const checkStartOverridesIntoTemplates: (this: Mocha.Suite) => void =
+    function () {
+      const list = [{ a: 1, b: 2 }];
+      const object = { a: 1, b: 2 };
+      for (const { overridePath, expected } of [
+        {
+          overridePath: "list.0.a",
+          expected: { list: [{ a: "set", b: 2 }], object },
+        },
+        {
+          overridePath: "object.a",
+          expected: { list, object: { a: "set", b: 2 } },
+        },
+        { overridePath: "list", expected: { list: "set", object } },
+      ]) {
+        it(`launch and launchFromBuild set '${overridePath}' over a template holding JSON text`, async () => {
+          const projectFolder = makeTempDir("antelope-template-env-overrides-");
+          tempDirs.push(projectFolder);
+          writeRecordingModule(projectFolder);
+          const texts = {
+            listText: JSON.stringify(list),
+            objectText: JSON.stringify(object),
+          };
+          writeTsConfig(
+            projectFolder,
+            recorderConfig(
+              { ...texts, list: "${listText}", object: "${objectText}" },
+              {
+                envOverrides: {
+                  [TOKEN_VARIABLE]: `modules.recorder.config.${overridePath}`,
+                },
+              },
+            ),
+          );
+          const received = { listText: texts.listText, ...expected };
+
+          process.env[TOKEN_VARIABLE] = "set";
+          await (await launch(projectFolder, "default")).destroyAll();
+
+          expect(readRecordedConfig()).to.deep.include(received);
+
+          delete testGlobals[RECORDED_CONFIG_KEY];
+          await build(projectFolder, "default");
+          await (await launchFromBuild(projectFolder, "default")).destroyAll();
+
+          expect(readRecordedConfig()).to.deep.include(received);
+        });
+      }
+    };
 
   registerBuildAndLaunchFromBuild = () => {
     tempDirs = initializeTempDirs();
@@ -461,6 +571,7 @@ function readRecordedConfig() {
 
     describe("launchFromBuild reads envOverrides at start", function () {
       checkStartReadsEnvOverrides.call(this);
+      checkStartOverridesIntoTemplates.call(this);
     });
   };
 
