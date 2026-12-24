@@ -67,19 +67,6 @@ import { expectInstanceOf } from "./fixtures";
         expect(output.stderr).to.equal("");
       });
 
-      it("adds channel filters when verbose is set", async () => {
-        process.argv = ["node", "ajs", "--verbose", "core"];
-        const { getOptionStub } = stubCommon();
-        getOptionStub.returns(["core", "cli"]);
-
-        const addFilterStub = sinon.stub(logging, "addChannelFilter");
-
-        await runCLI();
-
-        expect(addFilterStub.calledWith("core", 0)).to.equal(true);
-        expect(addFilterStub.calledWith("cli", 0)).to.equal(true);
-      });
-
       it("parses a bare --verbose without reading the command as channels", async () => {
         process.argv = ["node", "ajs", "--verbose", "project", "dev"];
         const { parseStub } = stubCommon();

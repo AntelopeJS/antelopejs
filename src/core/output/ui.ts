@@ -30,6 +30,7 @@ import type {
   Ui,
   UiOptions,
 } from "./types";
+import { redactSecrets } from "./redact";
 import { isQuietRun } from "./verbosity";
 
 type ChannelState = "empty" | "heading" | "content";
@@ -299,7 +300,7 @@ class StreamUi implements Ui {
     this.writeWrapped(
       channel,
       `${indent}${paint(this.symbols.levels[level])} `,
-      text,
+      redactSecrets(text),
     );
   }
 
@@ -307,7 +308,7 @@ class StreamUi implements Ui {
     this.writeWrapped(
       channel,
       DETAIL_INDENT,
-      detail,
+      redactSecrets(detail),
       this.palettes[channel].dim,
     );
   }
