@@ -82,15 +82,29 @@ export class ConfigLoader {
     }
 
     const envOverrides = config.envOverrides ?? {};
+    const intoDisabledModule = (path: string) => {
+      const [root, id] = path.split(".");
+      return (
+        root === "modules" &&
+        Object.hasOwn(modules, id) &&
+        !Object.hasOwn(expandedModules, id)
+      );
+    };
+    const appliedOverrides = Object.fromEntries(
+      Object.entries(envOverrides).map(([name, paths]) => [
+        name,
+        [paths].flat().filter((path) => !intoDisabledModule(path)),
+      ]),
+    );
     const loaded = { ...config, modules: expandedModules };
     const intoTemplates = new Set(
-      Object.values(envOverrides)
+      Object.values(appliedOverrides)
         .flat()
         .filter((path) => this.parser.goesIntoTemplate(loaded, path)),
     );
     const overridden = this.parser.applyEnvOverrides(
       loaded,
-      envOverrides,
+      appliedOverrides,
       decodeOverride,
       (name, path) =>
         intoTemplates.has(path) ? undefined : variables(name, path),
@@ -121,7 +135,7 @@ export class ConfigLoader {
 
     const completed = this.parser.applyEnvOverrides(
       resolved,
-      envOverrides,
+      appliedOverrides,
       decodeOverride,
       (name, path) =>
         intoTemplates.has(path) ? variables(name, path) : undefined,

@@ -131,6 +131,30 @@ describe("ConfigLoader environment overrides of typed fields", () => {
     return loader.load("/project");
   }
 
+  it("skips an override into a disabled module until it is enabled", async () => {
+    process.env.AJS_TEST_OVERRIDE = "postgres://db";
+    const declaring = (disabled: boolean) => ({
+      name: "app",
+      modules: { api: { version: "1.0.0", disabled } },
+      envOverrides: { AJS_TEST_OVERRIDE: "modules.api.config.url" },
+    });
+
+    loadTsConfigFileStub.resolves(declaring(true));
+    assert.deepEqual((await loader.load("/project")).modules, {});
+
+    loadTsConfigFileStub.resolves(declaring(false));
+    assert.deepEqual((await loader.load("/project")).modules.api.config, {
+      url: "postgres://db",
+    });
+  });
+
+  it("refuses an override into a module the configuration does not declare", async () => {
+    await assert.rejects(overriding("modules.ghost.config.url", "x"), {
+      message:
+        "Configuration field 'modules.ghost.source' does not hold a module source of type local, git, package or local-folder after templates and environment overrides.",
+    });
+  });
+
   for (const [text, enabled] of [
     ["true", true],
     ["false", false],
