@@ -37,25 +37,20 @@ const MODULE_STATUS_MAP = new Map<
   ["active", "active"],
 ]);
 
-type ProviderMap = Record<string, string[]>;
-
-/** A module definition whose overrides may be the list a start reads. */
-interface LoadableDefinition extends Omit<
-  moduleInterfaceBeta.ModuleDefinition,
-  "importOverrides"
-> {
-  importOverrides?: ProviderMap | ImportOverride[];
+interface LoadableDefinition extends moduleInterfaceBeta.ModuleDefinition {
+  /** Every override of the module; when given, `importOverrides` is ignored. */
+  connections?: ImportOverride[];
   exportPriority?: Record<string, number>;
 }
 
 function mapImportOverrides(
-  overrides?: ProviderMap | ImportOverride[],
+  overrides?: Record<string, string[]>,
 ): ModuleOverrideMap {
-  if (!overrides || Array.isArray(overrides)) {
-    return buildModuleOverrides(overrides);
+  const mapped: ModuleOverrideMap = new Map();
+  if (!overrides) {
+    return mapped;
   }
 
-  const mapped: ModuleOverrideMap = new Map();
   for (const [interfaceName, modules] of Object.entries(overrides)) {
     const overrideEntries = modules.map((module): ModuleOverrideRef => ({
       module,
@@ -67,7 +62,7 @@ function mapImportOverrides(
 }
 
 function exportImportOverrides(overrides?: ModuleOverrideMap) {
-  const result: ProviderMap = {};
+  const result: Record<string, string[]> = {};
   if (!overrides) {
     return result;
   }
@@ -186,7 +181,9 @@ export function registerCoreModuleInterface(
         const moduleConfig: ModuleConfig = {
           config: declaration.config,
           disabledExports: new Set(declaration.disabledExports ?? []),
-          importOverrides: mapImportOverrides(declaration.importOverrides),
+          importOverrides: declaration.connections
+            ? buildModuleOverrides(declaration.connections)
+            : mapImportOverrides(declaration.importOverrides),
           exportPriority: new Map(
             Object.entries(
               readExportPriority(moduleId, declaration.exportPriority ?? {}),

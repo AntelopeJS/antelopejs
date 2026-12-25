@@ -25,11 +25,8 @@ interface TestGlobals {
 }
 const testGlobals: typeof globalThis & TestGlobals = globalThis;
 
-interface RuntimeDefinition extends Omit<
-  moduleInterface.ModuleDefinition,
-  "importOverrides"
-> {
-  importOverrides?: Record<string, string[]> | ImportOverride[];
+interface RuntimeDefinition extends moduleInterface.ModuleDefinition {
+  connections?: ImportOverride[];
   exportPriority?: Record<string, number>;
 }
 
@@ -56,13 +53,12 @@ interface RuntimeModules {
 }
 const { LoadModule, GetModuleInfo }: RuntimeModules = moduleInterface;
 
-const CONSUMER_ENTRY = {
-  importOverrides: [
-    { interface: DATABASE, source: "mongo", id: "main" },
-    { interface: DATABASE, source: "pg", id: "client" },
-    { interface: DATA_API, id: "client" },
-  ],
-};
+const CONNECTIONS = [
+  { interface: DATABASE, source: "mongo", id: "main" },
+  { interface: DATABASE, source: "pg", id: "client" },
+  { interface: DATA_API, id: "client" },
+];
+const CONSUMER_ENTRY = { importOverrides: CONNECTIONS };
 const PREFERRED_ENTRY = { exportPriority: { [DATABASE]: 1 } };
 
 function apiSource(version: string): string {
@@ -209,12 +205,12 @@ describe("a module loaded at runtime runs as a start loads it", () => {
     const started = await observe("consumer");
 
     await start({ mongo: {}, pg: {} });
-    await load("consumer", CONSUMER_ENTRY);
+    await load("consumer", { connections: CONNECTIONS });
     const loaded = await observe("consumer");
 
     expect(started).to.deep.equal({
       importOverrides: { [DATABASE]: ["mongo", "pg"], [DATA_API]: [] },
-      connections: CONSUMER_ENTRY.importOverrides,
+      connections: CONNECTIONS,
       exportPriority: {},
       status: "active",
       answers: {
@@ -232,16 +228,27 @@ describe("a module loaded at runtime runs as a start loads it", () => {
     this.timeout(30000);
     await start({ mongo: {}, pg: {}, consumer: CONSUMER_ENTRY });
     const started = await observe("consumer");
-    const { connections, ...info } = await GetModuleInfo("consumer");
+    const info = await GetModuleInfo("consumer");
     delete testGlobals[RESULTS_KEY];
 
-    await LoadModule(
-      "consumer",
-      { ...info, importOverrides: connections },
-      true,
-    );
+    await LoadModule("consumer", info, true);
 
     expect(await observe("consumer")).to.deep.equal(started);
+  });
+
+  it("follows connections when the map is given too (fails when the map wins or adds its providers)", async function () {
+    this.timeout(30000);
+    await start({ mongo: {}, pg: {} });
+    const connections = [{ interface: DATABASE, source: "pg", id: "client" }];
+
+    await load("consumer", {
+      importOverrides: { [DATABASE]: ["mongo"] },
+      connections,
+    });
+
+    const loaded = await observe("consumer");
+    expect(loaded.connections).to.deep.equal(connections);
+    expect(loaded.answers).to.include({ plain: "pg:t", client: "pg:t" });
   });
 
   it("gives it the export priority of its entry (fails when a provider loaded at runtime ranks as priority 0)", async function () {
@@ -305,10 +312,10 @@ describe("a standalone interface that arrives with a module loaded at runtime", 
   it("moves to the newer copy an update of its only module needs (fails when a connection still runs the old copy)", async function () {
     this.timeout(30000);
     await start({ mongo: {}, pg: {} });
-    await load("consumer", CONSUMER_ENTRY);
+    await load("consumer", { connections: CONNECTIONS });
     const folder = await releaseWithNewerApi("consumer", "^2.0.0");
 
-    await load("consumer", CONSUMER_ENTRY, folder);
+    await load("consumer", { connections: CONNECTIONS }, folder);
 
     expect(testGlobals[RESULTS_KEY]).to.include({
       clientApi: "pg:t",
