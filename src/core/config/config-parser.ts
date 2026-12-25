@@ -52,7 +52,15 @@ export interface DraftProjectConfig extends Omit<AntelopeConfig, "modules"> {
   modules: Record<string, DraftModuleConfig>;
 }
 
-function readExportPriority(name: string, priorities: Record<string, number>) {
+/**
+ * A copy of the `exportPriority` of module `name`.
+ *
+ * @throws Error if a priority is not an integer.
+ */
+export function readExportPriority(
+  name: string,
+  priorities: Record<string, number>,
+) {
   for (const [interfaceName, priority] of Object.entries(priorities)) {
     if (!Number.isInteger(priority)) {
       throw new Error(

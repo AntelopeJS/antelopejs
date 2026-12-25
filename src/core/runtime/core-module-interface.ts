@@ -1,5 +1,6 @@
 import * as coreInterfaceBeta from "@antelopejs/interface-core";
 import type {
+  ImportOverride,
   ModuleSource,
   ModuleSourceLocal,
 } from "@antelopejs/interface-core/config";
@@ -9,11 +10,13 @@ import path from "node:path";
 import type { ModuleDeclarationChanges } from "../config";
 import {
   listModuleDeclarations,
+  readExportPriority,
   removeModuleDeclaration,
   saveModuleDeclaration,
 } from "../config";
 import type { ModuleConfig, ModuleManager } from "../modules";
 import { ModuleManifest } from "../modules";
+import { buildModuleOverrides, listModuleOverrides } from "./module-config";
 import { activateLoadedModules } from "./module-interfaces";
 import { reloadLoadedModuleFromSource } from "./module-reloading";
 import type {
@@ -34,14 +37,25 @@ const MODULE_STATUS_MAP = new Map<
   ["active", "active"],
 ]);
 
+type ProviderMap = Record<string, string[]>;
+
+/** A module definition whose overrides may be the list a start reads. */
+interface LoadableDefinition extends Omit<
+  moduleInterfaceBeta.ModuleDefinition,
+  "importOverrides"
+> {
+  importOverrides?: ProviderMap | ImportOverride[];
+  exportPriority?: Record<string, number>;
+}
+
 function mapImportOverrides(
-  overrides?: Record<string, string[]>,
+  overrides?: ProviderMap | ImportOverride[],
 ): ModuleOverrideMap {
-  const mapped: ModuleOverrideMap = new Map();
-  if (!overrides) {
-    return mapped;
+  if (!overrides || Array.isArray(overrides)) {
+    return buildModuleOverrides(overrides);
   }
 
+  const mapped: ModuleOverrideMap = new Map();
   for (const [interfaceName, modules] of Object.entries(overrides)) {
     const overrideEntries = modules.map((module): ModuleOverrideRef => ({
       module,
@@ -53,7 +67,7 @@ function mapImportOverrides(
 }
 
 function exportImportOverrides(overrides?: ModuleOverrideMap) {
-  const result: Record<string, string[]> = {};
+  const result: ProviderMap = {};
   if (!overrides) {
     return result;
   }
@@ -157,16 +171,28 @@ export function registerCoreModuleInterface(
           config: entry.config.config,
           disabledExports: [...(entry.config.disabledExports ?? new Set())],
           importOverrides: exportImportOverrides(entry.config.importOverrides),
+          connections: listModuleOverrides(entry.config.importOverrides),
+          exportPriority: Object.fromEntries(entry.config.exportPriority ?? []),
           localPath: entry.module.manifest.folder,
           status: getModuleStatus(entry.module),
         };
       },
       LoadModule: async (
         moduleId: string,
-        declaration: moduleInterfaceBeta.ModuleDefinition,
+        declaration: LoadableDefinition,
         autostart = false,
       ) => {
         const source = toModuleSource(declaration.source);
+        const moduleConfig: ModuleConfig = {
+          config: declaration.config,
+          disabledExports: new Set(declaration.disabledExports ?? []),
+          importOverrides: mapImportOverrides(declaration.importOverrides),
+          exportPriority: new Map(
+            Object.entries(
+              readExportPriority(moduleId, declaration.exportPriority ?? {}),
+            ),
+          ),
+        };
         const loaderContext = await loadContext();
         const manifests = await loaderContext.registry.load(
           loaderContext.projectFolder,
@@ -179,12 +205,6 @@ export function registerCoreModuleInterface(
 
         await retireReplacedModules(manager, manifests);
         await onModulesRead?.(manifests);
-
-        const moduleConfig: ModuleConfig = {
-          config: declaration.config,
-          disabledExports: new Set(declaration.disabledExports ?? []),
-          importOverrides: mapImportOverrides(declaration.importOverrides),
-        };
 
         const created = manager.addModules(
           manifests.map((manifest) => ({ manifest, config: moduleConfig })),
