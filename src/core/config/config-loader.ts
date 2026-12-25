@@ -93,7 +93,20 @@ export class ConfigLoader {
     const appliedOverrides = Object.fromEntries(
       Object.entries(envOverrides).map(([name, paths]) => [
         name,
-        [paths].flat().filter((path) => !intoDisabledModule(path)),
+        [paths].flat().filter((path) => {
+          if (!intoDisabledModule(path)) {
+            return true;
+          }
+          if (
+            path.split(".")[2] === "disabled" &&
+            variables(name, path) !== undefined
+          ) {
+            throw new Error(
+              `Environment variable '${name}' overrides '${path}', but the environment cannot enable a disabled module. Remove 'disabled: true' from the configuration file.`,
+            );
+          }
+          return false;
+        }),
       ]),
     );
     const loaded = { ...config, modules: expandedModules };

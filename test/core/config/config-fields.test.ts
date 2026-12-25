@@ -148,6 +148,23 @@ describe("ConfigLoader environment overrides of typed fields", () => {
     });
   });
 
+  it("refuses an override that would enable a disabled module", async () => {
+    process.env.AJS_TEST_OVERRIDE = "false";
+    loadTsConfigFileStub.resolves({
+      name: "app",
+      modules: { api: { version: "1.0.0", disabled: true } },
+      envOverrides: { AJS_TEST_OVERRIDE: "modules.api.disabled" },
+    });
+
+    await assert.rejects(loader.load("/project"), {
+      message:
+        "Environment variable 'AJS_TEST_OVERRIDE' overrides 'modules.api.disabled', but the environment cannot enable a disabled module. Remove 'disabled: true' from the configuration file.",
+    });
+
+    delete process.env.AJS_TEST_OVERRIDE;
+    assert.deepEqual((await loader.load("/project")).modules, {});
+  });
+
   it("refuses an override into a module the configuration does not declare", async () => {
     await assert.rejects(overriding("modules.ghost.config.url", "x"), {
       message:
