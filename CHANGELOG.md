@@ -1,5 +1,39 @@
 # Changelog
 
+## v1.27.0
+
+[compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.26.3...v1.27.0)
+
+### 🚀 Enhancements
+
+- Require Node.js 24 ([#692](https://github.com/AntelopeJS/antelopejs/pull/692))
+- **modules:** Load a module at runtime with the connections and priority of its entry ([#705](https://github.com/AntelopeJS/antelopejs/pull/705))
+
+### 🩹 Fixes
+
+- **config:** SQL and cloud providers ([#690](https://github.com/AntelopeJS/antelopejs/pull/690))
+- **output:** Install a module whose packageManager names no version ([#694](https://github.com/AntelopeJS/antelopejs/pull/694))
+- **cli:** Print TRACE lines under --verbose without secrets ([#702](https://github.com/AntelopeJS/antelopejs/pull/702))
+- **config:** Skip envOverrides paths into disabled modules ([#704](https://github.com/AntelopeJS/antelopejs/pull/704))
+
+### 📖 Documentation
+
+- **event-store:** Type-check the guide's four examples in CI ([#693](https://github.com/AntelopeJS/antelopejs/pull/693))
+- **quick-start:** End on an authenticated request that reads PostgreSQL ([#696](https://github.com/AntelopeJS/antelopejs/pull/696))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#703](https://github.com/AntelopeJS/antelopejs/pull/703))
+
+### ✅ Tests
+
+- **shutdown:** Cover the process tree guards that survived mutation ([#691](https://github.com/AntelopeJS/antelopejs/pull/691))
+- Cover the bugs and pinned stubs the first test survey found ([#698](https://github.com/AntelopeJS/antelopejs/pull/698))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v1.26.3
 
 [compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.26.2...v1.26.3)
