@@ -119,7 +119,7 @@ If AntelopeJS saves you work, a ⭐ helps other developers find it.
 
 | Package                      | Supported | Tested with |
 | ---------------------------- | --------- | ----------- |
-| `@antelopejs/interface-core` | `~0.5.2`  | `0.5.5`     |
+| `@antelopejs/interface-core` | `~0.5.2`  | `0.5.6`     |
 
 <!-- antelopejs-docs-compat:end -->
 
