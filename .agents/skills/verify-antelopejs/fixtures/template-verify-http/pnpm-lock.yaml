@@ -9,7 +9,7 @@ importers:
   .:
     dependencies:
       '@antelopejs/interface-core':
-        specifier: ~0.5.2
+        specifier: ~0.5.6
         version: 0.5.6
     devDependencies:
       '@types/node':

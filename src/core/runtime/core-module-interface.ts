@@ -1,6 +1,5 @@
 import * as coreInterfaceBeta from "@antelopejs/interface-core";
 import type {
-  ImportOverride,
   ModuleSource,
   ModuleSourceLocal,
 } from "@antelopejs/interface-core/config";
@@ -36,12 +35,6 @@ const MODULE_STATUS_MAP = new Map<
   ["constructed", "constructed"],
   ["active", "active"],
 ]);
-
-interface LoadableDefinition extends moduleInterfaceBeta.ModuleDefinition {
-  /** Every override of the module; when given, `importOverrides` is ignored. */
-  connections?: ImportOverride[];
-  exportPriority?: Record<string, number>;
-}
 
 function mapImportOverrides(
   overrides?: Record<string, string[]>,
@@ -174,7 +167,7 @@ export function registerCoreModuleInterface(
       },
       LoadModule: async (
         moduleId: string,
-        declaration: LoadableDefinition,
+        declaration: moduleInterfaceBeta.ModuleDefinition,
         autostart = false,
       ) => {
         const source = toModuleSource(declaration.source);

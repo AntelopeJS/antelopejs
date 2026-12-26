@@ -1,5 +1,9 @@
 import type { ImportOverride } from "@antelopejs/interface-core/config";
-import * as moduleInterface from "@antelopejs/interface-core/modules";
+import {
+  GetModuleInfo,
+  LoadModule,
+  type ModuleDefinition,
+} from "@antelopejs/interface-core/modules";
 import { expect } from "chai";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -25,33 +29,12 @@ interface TestGlobals {
 }
 const testGlobals: typeof globalThis & TestGlobals = globalThis;
 
-interface RuntimeDefinition extends moduleInterface.ModuleDefinition {
-  connections?: ImportOverride[];
-  exportPriority?: Record<string, number>;
-}
-
-type RuntimeEntry = Omit<RuntimeDefinition, "source">;
+type RuntimeEntry = Omit<ModuleDefinition, "source">;
 
 interface StartEntry {
   importOverrides?: ImportOverride[];
   exportPriority?: Record<string, number>;
 }
-
-interface RuntimeInfo extends moduleInterface.ModuleInfo {
-  connections?: ImportOverride[];
-  exportPriority?: Record<string, number>;
-}
-
-interface RuntimeModules {
-  LoadModule(
-    this: void,
-    id: string,
-    definition: RuntimeDefinition,
-    autostart?: boolean,
-  ): Promise<string[]>;
-  GetModuleInfo(this: void, id: string): Promise<RuntimeInfo>;
-}
-const { LoadModule, GetModuleInfo }: RuntimeModules = moduleInterface;
 
 const CONNECTIONS = [
   { interface: DATABASE, source: "mongo", id: "main" },

@@ -12,7 +12,7 @@ importers:
         specifier: link:..
         version: link:..
       '@antelopejs/interface-core':
-        specifier: ~0.5.2
+        specifier: ~0.5.6
         version: 0.5.6
 
 packages:
