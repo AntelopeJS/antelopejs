@@ -9,6 +9,7 @@ import {
   formatLogMessageWithRightAlignedDate,
   getProcessTasks,
   processStreams,
+  redactSecrets,
 } from "../core/output";
 import { mergeDeep, isString } from "../utils";
 import { renderLogTemplate } from "./log-template";
@@ -200,7 +201,7 @@ function logChannel(levelId: number): OutputChannel {
 }
 
 function writeLogLine(log: Log, module?: string): void {
-  const message = formatLogLine(log, module);
+  const message = redactSecrets(formatLogLine(log, module));
   const stream = processStreams()[logChannel(log.levelId)];
   getProcessTasks().write(stream, `${message}\n`);
 }
