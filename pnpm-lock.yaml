@@ -75,6 +75,9 @@ importers:
       '@antelopejs/interface-email':
         specifier: ~0.2.0
         version: 0.2.3(@antelopejs/interface-core@0.5.5)
+      '@antelopejs/interface-event-store':
+        specifier: ~0.1.0
+        version: 0.1.0(@antelopejs/interface-core@0.5.5)
       '@antelopejs/tooling-configs':
         specifier: ~0.12.2
         version: 0.12.2(eslint-plugin-perfectionist@5.14.0(eslint@10.10.0(jiti@2.7.0))(typescript@5.9.3))(knip@6.51.0(@clack/prompts@1.9.0))(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))
@@ -190,6 +193,12 @@ packages:
 
   '@antelopejs/interface-email@0.2.3':
     resolution: {integrity: sha512-zt7YR+pE8EOscdHAaVwp2nh6w0uKHJfeyKsufTrjUhladxcg03NCUdRtn7tJOaItvPIpXePfLhLIaCdDVoVw5g==}
+    peerDependencies:
+      '@antelopejs/interface-core': ~0.5.1
+
+  '@antelopejs/interface-event-store@0.1.0':
+    resolution: {integrity: sha512-W66KbrwFYXsST1ec41pSBUxDPvhHgbI6I2laeZfdixiY25T42PFPhdnwAcLbbNzxQN0wHhLq1QSs0/8dwB7U5Q==}
+    engines: {node: '>=24'}
     peerDependencies:
       '@antelopejs/interface-core': ~0.5.1
 
@@ -2759,6 +2768,10 @@ snapshots:
       '@antelopejs/interface-core': 0.5.5
 
   '@antelopejs/interface-email@0.2.3(@antelopejs/interface-core@0.5.5)':
+    dependencies:
+      '@antelopejs/interface-core': 0.5.5
+
+  '@antelopejs/interface-event-store@0.1.0(@antelopejs/interface-core@0.5.5)':
     dependencies:
       '@antelopejs/interface-core': 0.5.5
 
