@@ -13,19 +13,20 @@ importers:
         version: link:..
       '@antelopejs/interface-core':
         specifier: ~0.5.2
-        version: 0.5.5
+        version: 0.5.6
 
 packages:
 
-  '@antelopejs/interface-core@0.5.5':
-    resolution: {integrity: sha512-khzVzBLunqGrLZh9A76NEq5kkUKcCbdvvknd8n2aBuTCaoYOLmUCAOegEchUHom705Fpq+I77WAI6wuJLBbDFg==}
+  '@antelopejs/interface-core@0.5.6':
+    resolution: {integrity: sha512-8AENwEI6bNuakjwOBZ/kPtE5DV5moPs7LXiencNY/UKnhi0ZPWQIlSUHfc4phNVHIA+4uH5R1FVPIcS7uf0rJg==}
+    engines: {node: '>=24'}
 
   reflect-metadata@0.2.2:
     resolution: {integrity: sha512-urBwgfrvVP/eAyXx4hluJivBKzuEbSQs9rKWCrCkbSxNv8mxPcUZKeuoF3Uy4mJl3Lwprp6yy5/39VWigZ4K6Q==}
 
 snapshots:
 
-  '@antelopejs/interface-core@0.5.5':
+  '@antelopejs/interface-core@0.5.6':
     dependencies:
       reflect-metadata: 0.2.2
 
