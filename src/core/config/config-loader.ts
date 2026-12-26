@@ -82,15 +82,42 @@ export class ConfigLoader {
     }
 
     const envOverrides = config.envOverrides ?? {};
+    const intoDisabledModule = (path: string) => {
+      const [root, id] = path.split(".");
+      return (
+        root === "modules" &&
+        Object.hasOwn(modules, id) &&
+        !Object.hasOwn(expandedModules, id)
+      );
+    };
+    const appliedOverrides = Object.fromEntries(
+      Object.entries(envOverrides).map(([name, paths]) => [
+        name,
+        [paths].flat().filter((path) => {
+          if (!intoDisabledModule(path)) {
+            return true;
+          }
+          if (
+            path.split(".")[2] === "disabled" &&
+            variables(name, path) !== undefined
+          ) {
+            throw new Error(
+              `Environment variable '${name}' overrides '${path}', but the environment cannot enable a disabled module. Remove 'disabled: true' from the configuration file.`,
+            );
+          }
+          return false;
+        }),
+      ]),
+    );
     const loaded = { ...config, modules: expandedModules };
     const intoTemplates = new Set(
-      Object.values(envOverrides)
+      Object.values(appliedOverrides)
         .flat()
         .filter((path) => this.parser.goesIntoTemplate(loaded, path)),
     );
     const overridden = this.parser.applyEnvOverrides(
       loaded,
-      envOverrides,
+      appliedOverrides,
       decodeOverride,
       (name, path) =>
         intoTemplates.has(path) ? undefined : variables(name, path),
@@ -121,7 +148,7 @@ export class ConfigLoader {
 
     const completed = this.parser.applyEnvOverrides(
       resolved,
-      envOverrides,
+      appliedOverrides,
       decodeOverride,
       (name, path) =>
         intoTemplates.has(path) ? variables(name, path) : undefined,
