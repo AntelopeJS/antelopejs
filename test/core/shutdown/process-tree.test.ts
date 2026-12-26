@@ -13,6 +13,8 @@ interface FakeProcess {
   parentPid: number;
   ignoresSigterm?: boolean;
   deniesProbe?: boolean;
+  /** The liveness poll that finds the process gone, for one slow to exit on `SIGTERM`. */
+  exitsOnPoll?: number;
 }
 
 interface FakeTable {
@@ -35,6 +37,7 @@ function fakeTable(processes: FakeProcess[]): FakeTable {
   const alive = new Set(processes.map((entry) => entry.pid));
   const signals: Array<{ pid: number; signal: string | number }> = [];
   const byPid = new Map(processes.map((entry) => [entry.pid, entry]));
+  const polls = new Map<number, number>();
   return {
     alive,
     signals,
@@ -43,19 +46,27 @@ function fakeTable(processes: FakeProcess[]): FakeTable {
       listProcesses: () => processes.map((entry) => entry.pid),
       getParentPid: (pid) => byPid.get(pid)?.parentPid,
       kill: (pid, signal) => {
-        if (signal !== 0) {
+        const entry = byPid.get(pid);
+        if (signal === 0) {
+          const poll = (polls.get(pid) ?? 0) + 1;
+          polls.set(pid, poll);
+          if (poll === entry?.exitsOnPoll) {
+            alive.delete(pid);
+          }
+        } else {
           signals.push({ pid, signal });
         }
         if (!alive.has(pid)) {
           throw systemError("ESRCH");
         }
         if (signal === 0) {
-          if (byPid.get(pid)?.deniesProbe) {
+          if (entry?.deniesProbe) {
             throw systemError("EPERM");
           }
           return;
         }
-        if (signal === "SIGKILL" || !byPid.get(pid)?.ignoresSigterm) {
+        const survivesSigterm = entry?.ignoresSigterm || entry?.exitsOnPoll;
+        if (signal === "SIGKILL" || !survivesSigterm) {
           alive.delete(pid);
         }
       },
@@ -213,6 +224,17 @@ describe("Process tree survivors", () => {
     ]);
 
     await terminateProcessTree(10, { ...table.options, gracePeriodMs: 0 });
+
+    expect(table.signals).to.deep.equal([{ pid: 20, signal: "SIGTERM" }]);
+  });
+
+  it("sends no SIGKILL to a descendant that exits on the third poll", async () => {
+    const table = fakeTable([
+      { pid: 10, parentPid: 1 },
+      { pid: 20, parentPid: 10, exitsOnPoll: 3 },
+    ]);
+
+    await terminateProcessTree(10, table.options);
 
     expect(table.signals).to.deep.equal([{ pid: 20, signal: "SIGTERM" }]);
   });
