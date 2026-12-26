@@ -206,7 +206,7 @@ function installConsumer(tarball: string): void {
       dependencies: {
         "@antelopejs/core": `file:${tarball}`,
         "@antelopejs/interface-core": interfaceCoreSpec,
-        "@types/node": "22.19.15",
+        "@types/node": "24.19.5",
         "reflect-metadata": "0.2.2",
       },
     }),
