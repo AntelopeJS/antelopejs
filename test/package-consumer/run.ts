@@ -3,6 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { stringify } from "yaml";
+
 import { buildProcessInvocation } from "../../src/core/output";
 import { isObject } from "../../src/utils";
 import {
@@ -10,6 +12,7 @@ import {
   overriddenInterfaceCore,
   repositoryInterfaceCoreRange,
 } from "../helpers/interface-core-override";
+import { repositoryReleaseAgeExclusions } from "../helpers/release-age-exclusions";
 import { listDirectory } from "../helpers/temp";
 
 const root = path.resolve(__dirname, "../..");
@@ -211,13 +214,14 @@ function installConsumer(tarball: string): void {
       },
     }),
   );
-  if (!interfaceCoreTarball) {
-    run(pnpm, ["install", "--ignore-workspace"], consumerFolder);
-    return;
-  }
   fs.writeFileSync(
     path.join(consumerFolder, "pnpm-workspace.yaml"),
-    `overrides:\n  "@antelopejs/interface-core": ${JSON.stringify(interfaceCoreSpec)}\n`,
+    stringify({
+      minimumReleaseAgeExclude: repositoryReleaseAgeExclusions(root),
+      overrides: interfaceCoreTarball
+        ? { "@antelopejs/interface-core": interfaceCoreSpec }
+        : undefined,
+    }),
   );
   run(pnpm, ["install"], consumerFolder);
 }

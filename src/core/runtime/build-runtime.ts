@@ -25,31 +25,10 @@ import type {
   ModuleOverrideMap,
   NormalizedLoadedConfig,
 } from "./runtime-types";
-import { toModuleConfig } from "./module-loading";
+import { listModuleOverrides, toModuleConfig } from "./module-config";
 
 const STALE_BUILD_WARNING = `Configuration has changed since last build. Run 'ajs project build' to update.`;
 const BUILD_MISSING_REBUILD_HINT = "Run 'ajs project build --env <env>' first.";
-
-function mapBuildImportOverrides(
-  overrides?: ModuleOverrideMap,
-): BuildImportOverride[] | undefined {
-  if (!overrides || overrides.size === 0) {
-    return undefined;
-  }
-
-  const entries: BuildImportOverride[] = [];
-  for (const [interfaceName, modules] of overrides.entries()) {
-    for (const { module, id } of modules) {
-      const entry: BuildImportOverride = { interface: interfaceName, id };
-      if (module !== undefined) {
-        entry.source = module;
-      }
-      entries.push(entry);
-    }
-  }
-
-  return entries;
-}
 
 function mapArtifactImportOverrides(
   overrides?: BuildImportOverride[],
@@ -86,7 +65,9 @@ export function serializeModuleConfig(
 ): SerializedModuleConfig {
   return {
     config: config.config,
-    importOverrides: mapBuildImportOverrides(config.importOverrides),
+    importOverrides: config.importOverrides?.size
+      ? listModuleOverrides(config.importOverrides)
+      : undefined,
     disabledExports: config.disabledExports
       ? Array.from(config.disabledExports)
       : undefined,

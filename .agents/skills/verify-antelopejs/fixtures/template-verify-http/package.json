@@ -4,7 +4,7 @@
   "private": true,
   "main": "dist/index.js",
   "dependencies": {
-    "@antelopejs/interface-core": "~0.5.2"
+    "@antelopejs/interface-core": "~0.5.6"
   },
   "devDependencies": {
     "@types/node": "22.20.7",
