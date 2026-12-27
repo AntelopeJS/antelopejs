@@ -5,8 +5,8 @@ import path from "node:path";
 import { createLoadedFileMatcher, evictCachedFiles } from "../../utils";
 import {
   createInstanceCopy,
+  InstanceFolders,
   nextInstanceCopyPath,
-  pruneStaleInstanceCopies,
   removeInstanceCopy,
 } from "../resolution";
 import { Logger } from "./module-manager-logger";
@@ -62,7 +62,7 @@ export class ModuleIsolation {
   private readonly origins = new Map<string, string>();
   private readonly copies = new Map<string, string>();
   private readonly pendingOrigins = new Map<string, string>();
-  private readonly prunedRoots = new Set<string>();
+  private readonly folders = new InstanceFolders();
 
   constructor(private root = DEFAULT_INSTANCE_ROOT) {}
 
@@ -130,23 +130,22 @@ export class ModuleIsolation {
     for (const copy of this.pendingOrigins.keys()) {
       this.removeCopy(copy);
     }
+    this.folders.release();
     this.copies.clear();
     this.pendingOrigins.clear();
     this.origins.clear();
   }
 
   private createCopy(moduleId: string, folder: string): string {
-    if (!this.prunedRoots.has(this.root)) {
-      pruneStaleInstanceCopies(this.root);
-      this.prunedRoots.add(this.root);
-    }
-    const base = path.join(this.root, encodeURIComponent(moduleId));
-    const copy = nextInstanceCopyPath(base);
-    const { followedLinks } = createInstanceCopy(folder, copy, {
-      skippedFolder: this.root,
+    return this.folders.place(folder, this.root, (root) => {
+      const base = path.join(root, encodeURIComponent(moduleId));
+      const copy = nextInstanceCopyPath(base);
+      const { followedLinks } = createInstanceCopy(folder, copy, {
+        skippedFolder: this.root,
+      });
+      warnFollowedLinks(moduleId, folder, followedLinks);
+      return copy;
     });
-    warnFollowedLinks(moduleId, folder, followedLinks);
-    return copy;
   }
 
   private removeCopy(copy: string): void {
