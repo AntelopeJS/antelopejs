@@ -13,6 +13,17 @@ import { ReplSession } from "../src/core/repl-session";
 import { FileWatcher, HotReload } from "../src/core/runtime";
 import { launch } from "../src/index";
 
+function stubModuleOperations() {
+  return {
+    destroy: sinon.stub().resolves(),
+    reload: sinon.stub().resolves(),
+    settled: sinon.stub().resolves(),
+    construct: sinon.stub().resolves(),
+    start: sinon.stub(),
+    setProviderRoutes: sinon.stub(),
+  };
+}
+
 function stubWatchedModuleDownloads() {
   sinon.stub(ConfigLoader.prototype, "load").resolves(
     loadedConfigFixture({
@@ -74,11 +85,7 @@ function stubWatchedModuleDownloads() {
             folder: "/mods/modA",
             manifest: { name: "modA", version: "1.0.0" },
           },
-          destroy: sinon.stub().resolves(),
-          reload: sinon.stub().resolves(),
-          construct: sinon.stub().resolves(),
-          start: sinon.stub(),
-          setProviderRoutes: sinon.stub(),
+          ...stubModuleOperations(),
         };
         const localModuleB = {
           id: "modB",
@@ -88,11 +95,7 @@ function stubWatchedModuleDownloads() {
             folder: "/mods/modB",
             manifest: { name: "modB", version: "1.0.0" },
           },
-          destroy: sinon.stub().resolves(),
-          reload: sinon.stub().resolves(),
-          construct: sinon.stub().resolves(),
-          start: sinon.stub(),
-          setProviderRoutes: sinon.stub(),
+          ...stubModuleOperations(),
         };
 
         const loaded = new Map<string, any>([

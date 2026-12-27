@@ -82,6 +82,22 @@ describe("a module replaced while the project runs", () => {
   beforeEach(setUp);
   afterEach(tearDown);
 
+  it("stops every generation that overlapping reloads and loads started", async () => {
+    const runtime = project("app", moduleFiles("m", GENERATIONS));
+    await runtime.start();
+    await load("m");
+
+    await Promise.all([ReloadModule("m"), ReloadModule("m"), load("m")]);
+    await runtime.stop();
+
+    const numbers = (event: string) =>
+      log
+        .filter((entry) => entry.startsWith(event))
+        .map((entry) => entry.split(" ")[1]);
+    expect(numbers("start")).to.have.length(4);
+    expect(numbers("stop")).to.deep.equal(numbers("start"));
+  });
+
   it("reloads a module that the host configured", async () => {
     const versioned = (version: string) =>
       moduleFiles("m", `exports.start = () => { ${LOG}.push("${version}"); };`);
@@ -156,6 +172,26 @@ exports.construct = () => { Created.register((event) => ${LOG}.push(event)); };`
     await load("caller");
 
     expect(log).to.deep.equal(["created"]);
+  });
+});
+
+describe("a module whose lifecycle hook fails or lasts while it is replaced", () => {
+  beforeEach(setUp);
+  afterEach(tearDown);
+
+  it("runs again when a reload asked for during its start cannot destroy it", async () => {
+    const source = `
+exports.start = async () => { await new Promise((r) => setTimeout(r, 50)); ${LOG}.push("start"); };
+exports.destroy = async () => { throw new Error("destroy"); };`;
+    await project("app", moduleFiles("m", source)).start();
+    await load("m", undefined, false);
+
+    const started = StartModule("m");
+    await assert.rejects(ReloadModule("m"));
+    await started;
+
+    expect(log).to.deep.equal(["start", "start"]);
+    expect((await GetModuleInfo("m")).status).to.equal("active");
   });
 });
 

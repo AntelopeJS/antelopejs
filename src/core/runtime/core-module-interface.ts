@@ -17,7 +17,10 @@ import type { ModuleConfig, ModuleManager } from "../modules";
 import { ModuleManifest } from "../modules";
 import { buildModuleOverrides, listModuleOverrides } from "./module-config";
 import { activateLoadedModules } from "./module-interfaces";
-import { reloadLoadedModuleFromSource } from "./module-reloading";
+import {
+  reloadLoadedModuleFromSource,
+  replaceInTurn,
+} from "./module-reloading";
 import type {
   LoaderContextProvider,
   ModuleOverrideMap,
@@ -183,24 +186,26 @@ export function registerCoreModuleInterface(
             ),
           ),
         };
-        const loaderContext = await loadContext();
-        const manifests = await loaderContext.registry.load(
-          loaderContext.projectFolder,
-          loaderContext.cache,
-          {
-            ...source,
-            id: moduleId,
-          },
-        );
+        return replaceInTurn(manager, moduleId, async () => {
+          const loaderContext = await loadContext();
+          const manifests = await loaderContext.registry.load(
+            loaderContext.projectFolder,
+            loaderContext.cache,
+            {
+              ...source,
+              id: moduleId,
+            },
+          );
 
-        await retireReplacedModules(manager, manifests);
-        await onModulesRead?.(manifests);
+          await retireReplacedModules(manager, manifests);
+          await onModulesRead?.(manifests);
 
-        const created = manager.addModules(
-          manifests.map((manifest) => ({ manifest, config: moduleConfig })),
-        );
-        await activateLoadedModules(manager, created, autostart);
-        return created.map(({ module }) => module.id);
+          const created = manager.addModules(
+            manifests.map((manifest) => ({ manifest, config: moduleConfig })),
+          );
+          await activateLoadedModules(manager, created, autostart);
+          return created.map(({ module }) => module.id);
+        });
       },
       StartModule: async (moduleId: string) => {
         const entry = manager.getModuleEntry(moduleId);

@@ -102,6 +102,11 @@ export class ModuleLifecycle {
     await this.callbacks?.drain?.();
   }
 
+  /** Resolves once every transition asked for so far has settled. */
+  async settled(): Promise<void> {
+    await this.transition;
+  }
+
   stop(): Promise<void> {
     return this.enqueue(() => this.runStop());
   }

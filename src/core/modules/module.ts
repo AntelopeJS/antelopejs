@@ -254,6 +254,11 @@ export class Module {
     );
   }
 
+  /** Resolves once every transition asked for so far has settled. */
+  settled(): Promise<void> {
+    return this.lifecycle.settled();
+  }
+
   async stop(): Promise<void> {
     await RunWithModuleContext(this.executionContext, () =>
       this.lifecycle.stop(),
