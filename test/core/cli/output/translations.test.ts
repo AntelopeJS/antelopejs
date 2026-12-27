@@ -197,6 +197,31 @@ function systemError(code: string, path?: string): NodeJS.ErrnoException {
   });
 }
 
+describe("translateFailure on the commands the CLI runs", () => {
+  for (const command of [
+    "npm.cmd view @acme/missing version",
+    "npm view @acme/missing version",
+  ]) {
+    it(`names the package that ${command} did not find`, () => {
+      expect(
+        translateFailure(execFailure(command, "npm error code E404"))?.fixes,
+      ).to.deep.equal(["Check the name: npm view @acme/missing"]);
+    });
+  }
+
+  for (const command of [
+    "corepack pnpm@10.6.5 install --prod",
+    "corepack npm@10.2.4 ci",
+    "npm.cmd view @acme/api version",
+  ]) {
+    it(`explains an unreachable registry when ${command} fails`, () => {
+      expect(
+        translateFailure(execFailure(command, "connect ECONNREFUSED"))?.title,
+      ).to.equal("Cannot reach the npm registry");
+    });
+  }
+});
+
 describe("translateFailure on a missing executable", () => {
   it("names git, not the repository, when the shell cannot find git", () => {
     const clone = "git clone --depth 1 https://github.com/acme/repo.git repo";

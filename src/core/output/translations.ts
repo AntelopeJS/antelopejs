@@ -39,7 +39,7 @@ const EXEC_TRANSLATIONS: ExecTranslation[] = [
     },
   },
   {
-    command: /^npm view (\S+)/,
+    command: /^npm(?:\.cmd)? view (\S+)/,
     output: /\bE404\b/,
     describe: ([, name]) => ({
       title: `Package '${name}' not found on the npm registry`,
@@ -49,7 +49,7 @@ const EXEC_TRANSLATIONS: ExecTranslation[] = [
     }),
   },
   {
-    command: /^(?:npm|pnpm|yarn)\s/,
+    command: /^(?:corepack )?(?:npm|pnpm|yarn)(?:\.cmd|@\S+)?\s/,
     output: NETWORK_ERROR_CODES,
     describe: (_, [, code]) => ({
       title: "Cannot reach the npm registry",
