@@ -1,3 +1,4 @@
+import { Logging } from "@antelopejs/interface-core/logging";
 import { expect } from "chai";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -48,6 +49,7 @@ async function waitForMarker(markerPath: string, value: string): Promise<void> {
 }
 
 interface EnvProject {
+  configPath: string;
   markerPath: string;
   envPath: string;
 }
@@ -62,6 +64,7 @@ function valueVariable(projectFolder: string): string {
 }
 
 async function writeEnvProject(projectFolder: string): Promise<EnvProject> {
+  const configPath = path.join(projectFolder, "antelope.config.ts");
   const modulePath = path.join(projectFolder, "mod");
   const markerPath = path.join(projectFolder, "marker.txt");
   await fs.mkdir(modulePath, { recursive: true });
@@ -82,11 +85,8 @@ async function writeEnvProject(projectFolder: string): Promise<EnvProject> {
       [valueVariable(projectFolder)]: "modules.mod.config.value",
     },
   };
-  await fs.writeFile(
-    path.join(projectFolder, "antelope.config.ts"),
-    `export default ${JSON.stringify(config)};\n`,
-  );
-  return { markerPath, envPath: path.join(projectFolder, ".env") };
+  await fs.writeFile(configPath, `export default ${JSON.stringify(config)};\n`);
+  return { configPath, markerPath, envPath: path.join(projectFolder, ".env") };
 }
 
 /** Resolves with the shutdown manager of the next launch once it claims the process. */
@@ -156,6 +156,56 @@ describe("project .env in watch mode", () => {
     await waitForMarker(markerPath, "edited");
 
     expect(process.env[valueVariable(projectFolder)]).to.equal("edited");
+  });
+
+  it("keeps the project running through a configuration that does not load, and restarts on the edit that repairs it", async function () {
+    this.timeout(30000);
+    const { configPath, markerPath } = await writeEnvProject(projectFolder);
+    const valid = await fs.readFile(configPath, "utf-8");
+    await launch(projectFolder, "default", { watch: true });
+    await waitForMarker(markerPath, "unset");
+    const running = getActiveShutdownManager();
+    const logged = sinon.stub(Logging.Channel.prototype, "Error");
+    const exit = sinon.stub(process, "exit");
+    try {
+      await fs.writeFile(configPath, "export default { modules: {");
+      await waitUntil(() => logged.called);
+      expect(getActiveShutdownManager()).to.equal(running);
+
+      await fs.writeFile(configPath, valid.replace("unset", "repaired"));
+      await waitForMarker(markerPath, "repaired");
+      expect(exit.called).to.equal(false);
+    } finally {
+      logged.restore();
+      exit.restore();
+    }
+  });
+
+  it("restarts for an edit saved while the previous one fails to load", async function () {
+    this.timeout(30000);
+    const { configPath, markerPath } = await writeEnvProject(projectFolder);
+    const valid = await fs.readFile(configPath, "utf-8");
+    await launch(projectFolder, "default", { watch: true });
+    await waitForMarker(markerPath, "unset");
+    const logged = sinon.stub(Logging.Channel.prototype, "Error");
+    const exit = sinon.stub(process, "exit");
+    try {
+      await fs.writeFile(
+        configPath,
+        `import fs from "node:fs";
+export default async () => {
+  fs.writeFileSync(${JSON.stringify(configPath)}, ${JSON.stringify(valid.replace("unset", "repaired"))});
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  throw new Error("typo");
+};
+`,
+      );
+      await waitForMarker(markerPath, "repaired");
+      expect(exit.called).to.equal(false);
+    } finally {
+      logged.restore();
+      exit.restore();
+    }
   });
 
   it("ends a restart that a shutdown interrupts without exiting the process", async function () {
