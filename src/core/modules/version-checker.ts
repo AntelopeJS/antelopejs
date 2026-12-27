@@ -12,6 +12,7 @@ import {
   describeFailure,
   getProcessTasks,
   getProcessUi,
+  isUpdateCheckDisabled,
   packageManagerExecutable,
   parsePackageInfoOutput,
   pluralize,
@@ -227,7 +228,18 @@ export async function checkOutdatedModules(
   return signal?.aborted ? [] : collectOutdatedModules(packageModules, results);
 }
 
-export function warnOutdatedModules(outdated: OutdatedModule[]): void {
+/**
+ * Warns when {@link checkOutdatedModules} finds an update. With
+ * `AJS_NO_UPDATE_CHECK` set, it does not ask the registry.
+ */
+export async function warnOutdatedModules(
+  modules: Record<string, ExpandedModuleConfig>,
+  signal?: AbortSignal,
+): Promise<void> {
+  if (isUpdateCheckDisabled()) {
+    return;
+  }
+  const outdated = await checkOutdatedModules(modules, signal);
   if (outdated.length === 0) {
     return;
   }

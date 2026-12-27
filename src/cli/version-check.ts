@@ -3,7 +3,12 @@ import { homedir } from "node:os";
 import path from "node:path";
 import semver from "semver";
 
-import { getProcessUi, info, isQuietRun } from "../core/output";
+import {
+  getProcessUi,
+  info,
+  isQuietRun,
+  isUpdateCheckDisabled,
+} from "../core/output";
 import { CORE_PACKAGE_NAME } from "./core-version";
 import {
   isFunction,
@@ -20,7 +25,6 @@ const FETCH_TIMEOUT_MS = 1000;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const CACHE_DIRECTORY = ".antelopejs";
 const CACHE_FILE = "update-check.json";
-const OPT_OUT_VARIABLE = "AJS_NO_UPDATE_CHECK";
 const CI_VARIABLE = "CI";
 const DISABLED_FLAG_VALUES = ["", "0", "false"];
 const SKIPPED_OPTIONS = ["-h", "--help", "-v", "--version", "-j", "--json"];
@@ -70,7 +74,7 @@ export function shouldCheckForUpdates(context: UpdateCheckContext): boolean {
   return (
     context.isStderrTerminal &&
     !isFlagEnabled(context.env[CI_VARIABLE]) &&
-    !isFlagEnabled(context.env[OPT_OUT_VARIABLE]) &&
+    !isUpdateCheckDisabled(context.env) &&
     !isInformationalInvocation(context.args) &&
     !isQuietRun({ argv: context.args, env: context.env })
   );
