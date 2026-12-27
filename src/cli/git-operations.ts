@@ -3,7 +3,12 @@ import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { ExecError, ExecuteCMD, remoteFolderName } from "../core/output";
+import {
+  ExecError,
+  ExecuteCMD,
+  getProcessUi,
+  remoteFolderName,
+} from "../core/output";
 import {
   decodeGitManifest,
   decodeInterfaceManifest,
@@ -46,6 +51,31 @@ async function setupGit(
   await runGitCommand("git checkout", folderPath);
 }
 
+const reportedStaleCatalogs = new Set<string>();
+
+function reportStaleCatalog(git: string): void {
+  if (reportedStaleCatalogs.has(git)) {
+    return;
+  }
+  reportedStaleCatalogs.add(git);
+  getProcessUi().message("warn", `Could not update the catalog of ${git}`, {
+    detail: "Using the copy downloaded earlier, which may be out of date.",
+  });
+}
+
+/**
+ * Moves the clone in `folderPath` to the newest upstream commit, whatever its
+ * own history. `--git-dir` keeps git from looking for a repository in the
+ * parent folders when the clone is incomplete.
+ */
+async function updateGit(folderPath: string, branch = "HEAD"): Promise<void> {
+  await runGitCommand(
+    `git --git-dir=.git fetch --depth 1 origin ${branch}`,
+    folderPath,
+  );
+  await runGitCommand("git --git-dir=.git reset --hard FETCH_HEAD", folderPath);
+}
+
 async function loadGit(git: string, branch?: string): Promise<string> {
   const folderName = remoteFolderName(git);
   const cachePath = path.join(homedir(), ".antelopejs", "cache");
@@ -56,12 +86,19 @@ async function loadGit(git: string, branch?: string): Promise<string> {
 
   const folderPath = path.join(cachePath, folderName);
 
-  if (!(await stat(folderPath).catch(() => false))) {
-    await setupGit(cachePath, git, folderName, branch);
-  } else {
-    await ExecuteCMD("git pull", { cwd: folderPath });
+  if (fs.existsSync(folderPath)) {
+    try {
+      await updateGit(folderPath, branch);
+      return folderPath;
+    } catch {
+      if (fs.existsSync(path.join(folderPath, "manifest.json"))) {
+        reportStaleCatalog(git);
+        return folderPath;
+      }
+      rmSync(folderPath, { recursive: true, force: true });
+    }
   }
-
+  await setupGit(cachePath, git, folderName, branch);
   return folderPath;
 }
 

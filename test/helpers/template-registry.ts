@@ -85,6 +85,20 @@ export function buildRegistry(
   return repo;
 }
 
+/** Replaces the only commit of a registry by one whose manifest lists no template. */
+export function rewriteRegistryHistory(repo: string): void {
+  writeFileSync(
+    path.join(repo, "manifest.json"),
+    JSON.stringify({
+      interfaces: {},
+      starredInterfaces: [],
+      templates: [],
+      projectTemplates: [],
+    }),
+  );
+  git(repo, "commit", "--all", "--amend", "--message", "rewritten");
+}
+
 /**
  * Gives the test its own home folder whose CLI setting points at a missing
  * registry, and returns the function that puts the environment back. Git

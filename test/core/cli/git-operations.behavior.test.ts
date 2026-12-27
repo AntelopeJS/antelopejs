@@ -1,14 +1,29 @@
 import { expect } from "chai";
+import { renameSync, rmSync } from "node:fs";
 import * as fsPromises from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import sinon from "sinon";
 
+import { gitOperationsModule } from "../../../src/cli";
 import {
   commandModule as command,
   remoteFolderName,
 } from "../../../src/core/output";
+import { captureOutputAsync } from "../../helpers/capture-output";
 import { redirectHome } from "../../helpers/home";
-import { cleanupTempDir, makeTempDir, writeJson } from "../../helpers/temp";
+import {
+  buildRegistry,
+  isolateHome,
+  rewriteRegistryHistory,
+  TEMPLATE_NAME,
+} from "../../helpers/template-registry";
+import {
+  cleanupTempDir,
+  listDirectory,
+  makeTempDir,
+  writeJson,
+} from "../../helpers/temp";
 
 {
   let registerGitOperationsBehavior: (this: Mocha.Suite) => void;
@@ -68,41 +83,6 @@ import { cleanupTempDir, makeTempDir, writeJson } from "../../helpers/temp";
           ]);
           expect(infos.foo).to.not.equal(undefined);
           expect(infos.missing).to.equal(undefined);
-        } finally {
-          restoreHome();
-          cleanupTempDir(homeDir);
-        }
-      });
-
-      it("pulls when git cache already exists", async () => {
-        const homeDir = makeTempDir();
-        const restoreHome = redirectHome(homeDir);
-        try {
-          const gitOps = await loadGitOps();
-          const gitUrl = "https://example.com/repo.git";
-          const folderName = remoteFolderName(gitUrl);
-          const repoPath = path.join(
-            homeDir,
-            ".antelopejs",
-            "cache",
-            folderName,
-          );
-          await fsPromises.mkdir(repoPath, { recursive: true });
-          writeJson(path.join(repoPath, "manifest.json"), {
-            interfaces: {},
-            starredInterfaces: [],
-            templates: [],
-          });
-
-          const execStub = sinon
-            .stub(command, "ExecuteCMD")
-            .resolves({ code: 0, stdout: "", stderr: "" });
-
-          await gitOps.loadManifestFromGit(gitUrl);
-
-          expect(execStub.calledWith("git pull", { cwd: repoPath })).to.equal(
-            true,
-          );
         } finally {
           restoreHome();
           cleanupTempDir(homeDir);
@@ -231,3 +211,61 @@ import { cleanupTempDir, makeTempDir, writeJson } from "../../helpers/temp";
     registerGitOperationsBehavior.call(this);
   });
 }
+
+describe("Cached catalog", function () {
+  this.timeout(30_000);
+
+  let root: string;
+  let registry: string;
+  let url: string;
+  let restoreHome: () => void;
+
+  async function projectTemplateNames(): Promise<string[]> {
+    const manifest = await gitOperationsModule.loadManifestFromGit(url);
+    return (manifest.projectTemplates ?? []).map((template) => template.name);
+  }
+
+  function cachedCopy(): string {
+    const cache = path.join(root, "home", ".antelopejs", "cache");
+    const [folder] = listDirectory(cache);
+    return path.join(cache, folder);
+  }
+
+  beforeEach(async () => {
+    root = makeTempDir();
+    restoreHome = isolateHome(root);
+    registry = buildRegistry(root);
+    url = pathToFileURL(registry).href;
+    expect(await projectTemplateNames()).to.deep.equal([TEMPLATE_NAME]);
+  });
+
+  afterEach(() => {
+    restoreHome();
+    cleanupTempDir(root);
+  });
+
+  it("follows a catalog whose history was rewritten", async () => {
+    rewriteRegistryHistory(registry);
+
+    expect(await projectTemplateNames()).to.deep.equal([]);
+  });
+
+  it("downloads a catalog again after an interrupted download", async () => {
+    rmSync(path.join(cachedCopy(), ".git", "HEAD"));
+    rmSync(path.join(cachedCopy(), "manifest.json"));
+
+    expect(await projectTemplateNames()).to.deep.equal([TEMPLATE_NAME]);
+  });
+
+  it("reads the cached copy with a warning when the catalog cannot be reached", async () => {
+    renameSync(registry, `${registry}-unreachable`);
+
+    let names: string[] = [];
+    const { stderr } = await captureOutputAsync(async () => {
+      names = await projectTemplateNames();
+    });
+
+    expect(names).to.deep.equal([TEMPLATE_NAME]);
+    expect(stderr).to.include(url).and.to.include("may be out of date");
+  });
+});
