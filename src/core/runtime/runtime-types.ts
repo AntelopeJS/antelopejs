@@ -89,8 +89,14 @@ export interface PreparedProject {
   dev: boolean;
   logging?: AntelopeLogging;
   loadContext: LoaderContextProvider;
-  /** Checks the project before its modules load; aborting `stopping` cancels the check. */
-  verify: (stopping: AbortSignal) => Promise<void>;
+  /** Checks the project before its modules load. */
+  verify: () => Promise<void>;
+  /**
+   * Starts to look for module updates once the modules run, so that the
+   * lookups take no processor time from their start, and does not wait for the
+   * answers; aborting `stopping` cancels the lookups.
+   */
+  startUpdateCheck?: (stopping: AbortSignal) => Promise<void>;
   createEntries: () => Promise<ModuleManifestEntry[]>;
   /** Folder for instance copies of module packages loaded more than once. */
   instanceRoot?: string;

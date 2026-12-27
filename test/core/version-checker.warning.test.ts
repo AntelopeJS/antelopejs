@@ -4,11 +4,14 @@ import sinon from "sinon";
 
 import {
   checkOutdatedModules,
+  startOutdatedModulesCheck,
   warnOutdatedModules,
 } from "../../src/core/modules";
 import {
   cliUiModule as cliUi,
+  type CommandResult,
   commandModule as command,
+  getProcessTasks,
 } from "../../src/core/output";
 
 const source: ModuleSourcePackage = {
@@ -83,6 +86,50 @@ describe("version-checker warnOutdatedModules", () => {
 
     expect(await checkOutdatedModules(modules)).to.deep.equal([
       { name: "a", current: "1.0.0", latest: "2.0.0" },
+    ]);
+  });
+});
+
+describe("version-checker startOutdatedModulesCheck", () => {
+  let answer: (result: CommandResult) => void;
+  let fail: (error: Error) => void;
+  let warn: sinon.SinonStub;
+
+  beforeEach(() => {
+    sinon.stub(process, "env").value({});
+    sinon.stub(command, "ExecuteFile").returns(
+      new Promise((resolve, reject) => {
+        answer = resolve;
+        fail = reject;
+      }),
+    );
+    warn = sinon.stub(cliUi, "warning");
+    startOutdatedModulesCheck(modules, new AbortController().signal);
+  });
+
+  afterEach(() => {
+    sinon.restore();
+  });
+
+  it("draws no task over the output of the running project", () => {
+    expect(getProcessTasks().hasRunningTasks()).to.equal(false);
+    answer({ code: 0, stdout: "1.0.0\n", stderr: "" });
+  });
+
+  it("still warns about an update once npm answers", async () => {
+    answer({ code: 0, stdout: "2.0.0\n", stderr: "" });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(warn.calledOnce).to.equal(true);
+    expect(warn.firstCall.args[0]).to.include("1 module(s)");
+  });
+
+  it("still warns about a lookup that fails", async () => {
+    fail(new Error("offline"));
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(warn.args).to.deep.equal([
+      ["Could not check latest version of mod-a: offline"],
     ]);
   });
 });

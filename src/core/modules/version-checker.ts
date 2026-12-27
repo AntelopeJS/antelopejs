@@ -69,16 +69,20 @@ export function toFloatingSpec(version: string): string {
 }
 
 /**
- * Runs `npm view` on a package. Aborting `signal` terminates the lookup.
+ * Runs `npm view` on a package. With `background`, the lookup does not keep
+ * the process alive, and aborting the signal terminates it.
  */
 async function viewPackage(
   packageName: string,
   fieldArguments: string[],
-  signal?: AbortSignal,
+  background?: AbortSignal,
 ): Promise<CommandResult> {
   const executable = packageManagerExecutable(REGISTRY_CLIENT);
   const args = [VIEW_ARGUMENT, packageName, ...fieldArguments];
-  const result = await ExecuteFile(executable, args, { signal });
+  const result = await ExecuteFile(executable, args, {
+    signal: background,
+    unref: background !== undefined,
+  });
   if (result.code !== 0) {
     throw new ExecError({
       ...result,
@@ -119,9 +123,9 @@ export async function validateVersionSpec(
 
 export async function fetchLatestVersion(
   packageName: string,
-  signal?: AbortSignal,
+  background?: AbortSignal,
 ): Promise<string> {
-  const result = await viewPackage(packageName, VERSION_ARGUMENTS, signal);
+  const result = await viewPackage(packageName, VERSION_ARGUMENTS, background);
   return parsePackageInfoOutput(result.stdout);
 }
 
@@ -132,15 +136,34 @@ function whenAborted(signal?: AbortSignal): Promise<void> {
 }
 
 /**
- * Looks up the latest version of every package as one transient task: its
- * line disappears once the registry answered, the results speak for it. At
- * most five lookups run at once, since each is an npm process. Aborting
- * `signal` terminates the lookups still running, starts none of the others and
- * stops waiting for them.
+ * Looks up the latest version of every package. At most five lookups run at
+ * once, since each is an npm process. Aborting `background` terminates the
+ * lookups still running, starts none of the others and stops waiting for them.
  */
-async function fetchLatestVersions(
+function fetchLatestVersions(
   packageNames: string[],
-  signal?: AbortSignal,
+  background?: AbortSignal,
+): Promise<PromiseSettledResult<string>[]> {
+  const limit = createLimiter(MAX_CONCURRENT_LOOKUPS);
+  return Promise.race([
+    Promise.allSettled(
+      packageNames.map((packageName) =>
+        limit(async () => {
+          background?.throwIfAborted();
+          return fetchLatestVersion(packageName, background);
+        }),
+      ),
+    ),
+    whenAborted(background).then(() => []),
+  ]);
+}
+
+/**
+ * {@link fetchLatestVersions} as one transient task: its line disappears once
+ * the registry answered, the results speak for it.
+ */
+async function awaitLatestVersions(
+  packageNames: string[],
 ): Promise<PromiseSettledResult<string>[]> {
   const task = getProcessTasks().start(
     `Checking ${pluralize(packageNames.length, "module")} on npm`,
@@ -151,19 +174,8 @@ async function fetchLatestVersions(
         "Set NPM_CONFIG_FETCH_RETRIES=0 to fail fast.",
     );
   }, SLOW_CHECK_THRESHOLD_MS);
-  const limit = createLimiter(MAX_CONCURRENT_LOOKUPS);
   try {
-    return await Promise.race([
-      Promise.allSettled(
-        packageNames.map((packageName) =>
-          limit(async () => {
-            signal?.throwIfAborted();
-            return fetchLatestVersion(packageName, signal);
-          }),
-        ),
-      ),
-      whenAborted(signal).then(() => []),
-    ]);
+    return await fetchLatestVersions(packageNames);
   } finally {
     clearTimeout(slowWarning);
     task.dismiss();
@@ -211,23 +223,26 @@ function collectOutdatedModules(
 
 /**
  * The package modules whose latest version on npm is outside of the range
- * they are configured with. Aborting `signal` cancels the check: it returns
+ * they are configured with. A check in the `background` shows no progress and
+ * does not keep the process alive. Aborting that signal cancels it: it returns
  * at once, without waiting for the registry, and finds nothing outdated.
  */
 export async function checkOutdatedModules(
   modules: Record<string, ExpandedModuleConfig>,
-  signal?: AbortSignal,
+  background?: AbortSignal,
 ): Promise<OutdatedModule[]> {
   const packageModules = Object.entries(modules).filter(isPackageModule);
-  if (packageModules.length === 0 || signal?.aborted) {
+  if (packageModules.length === 0 || background?.aborted) {
     return [];
   }
 
-  const results = await fetchLatestVersions(
-    packageModules.map(([, info]) => info.source.package),
-    signal,
-  );
-  return signal?.aborted ? [] : collectOutdatedModules(packageModules, results);
+  const packageNames = packageModules.map(([, info]) => info.source.package);
+  const results = await (background
+    ? fetchLatestVersions(packageNames, background)
+    : awaitLatestVersions(packageNames));
+  return background?.aborted
+    ? []
+    : collectOutdatedModules(packageModules, results);
 }
 
 /**
@@ -236,12 +251,12 @@ export async function checkOutdatedModules(
  */
 export async function warnOutdatedModules(
   modules: Record<string, ExpandedModuleConfig>,
-  signal?: AbortSignal,
+  background?: AbortSignal,
 ): Promise<void> {
   if (isUpdateCheckDisabled()) {
     return;
   }
-  const outdated = await checkOutdatedModules(modules, signal);
+  const outdated = await checkOutdatedModules(modules, background);
   if (outdated.length === 0) {
     return;
   }
@@ -249,4 +264,22 @@ export async function warnOutdatedModules(
     `${outdated.length} module(s) have updates available.` +
       ` Run '${UPDATE_COMMAND}' to upgrade.`,
   );
+}
+
+/**
+ * Starts {@link warnOutdatedModules} without waiting for the registry. The
+ * check ends, and terminates its npm processes, once `stopping` is aborted or
+ * the process exits.
+ */
+export function startOutdatedModulesCheck(
+  modules: Record<string, ExpandedModuleConfig>,
+  stopping: AbortSignal,
+): void {
+  const exiting = new AbortController();
+  const cancel = () => exiting.abort();
+  process.once("exit", cancel);
+  void warnOutdatedModules(
+    modules,
+    AbortSignal.any([stopping, exiting.signal]),
+  ).finally(() => process.removeListener("exit", cancel));
 }

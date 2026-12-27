@@ -23,6 +23,11 @@ const CONSTRUCTING_MARKER = "blocker: constructing";
 const STARTED_MARKER = "blocker: started";
 const CONSTRUCT_BLOCK_MS = 1500;
 const REGISTRY_LOOKUP_FILE = "registry-lookup.pid";
+const REMOTE_STARTED_MARKER = "remote: started";
+const STAY_RUNNING = "setTimeout(() => {}, 120000);";
+const RUN_UNTIL_LOOKUP_STARTED = `const poll = setInterval(() => {
+    if (fs.statSync(lookupFile, { throwIfNoEntry: false })?.size) clearInterval(poll);
+  }, 10);`;
 const UNCHECKED_VERSION_WARNING = "Could not check latest version";
 
 interface StopResult {
@@ -126,30 +131,73 @@ exports.start = () => console.log(${JSON.stringify(STARTED_MARKER)});
 }
 
 /**
- * A project with a module from npm, and an `npm` on the PATH that never
- * answers: the module version check waits on the registry until stopped.
+ * A project with an installed module from npm, and an `npm` on the PATH that
+ * never answers: the module version check waits on the registry until stopped.
+ * The module runs `work`, which can read `lookupFile`, once it started.
  */
-async function createUnreachableRegistryProject(): Promise<string> {
+async function createUnreachableRegistryProject(work: string): Promise<string> {
+  const name = "ajs-unreachable";
+  const version = "1.0.0";
   const projectFolder = await createProjectFolder({
     name: "dev-stop-registry",
     modules: {
-      remote: {
-        source: {
-          type: "package",
-          package: "ajs-unreachable",
-          version: "1.0.0",
-        },
-      },
+      remote: { source: { type: "package", package: name, version } },
     },
   });
+  const cacheFolder = path.join(projectFolder, ".antelope", "cache");
+  const moduleFolder = path.join(cacheFolder, `${name}@${version}`);
+  const lookupFile = path.join(projectFolder, REGISTRY_LOOKUP_FILE);
+  await fs.mkdir(moduleFolder, { recursive: true });
+  await fs.writeFile(
+    path.join(cacheFolder, "manifest.json"),
+    JSON.stringify({ [`${name}@${version}`]: version }),
+  );
+  await fs.writeFile(
+    path.join(moduleFolder, "package.json"),
+    JSON.stringify({ name, version, main: "index.js" }),
+  );
+  await fs.writeFile(
+    path.join(moduleFolder, "index.js"),
+    `const fs = require("node:fs");
+const lookupFile = ${JSON.stringify(lookupFile)};
+exports.start = () => {
+  console.log(${JSON.stringify(REMOTE_STARTED_MARKER)});
+  ${work}
+};
+`,
+  );
   const binFolder = path.join(projectFolder, "bin");
   await fs.mkdir(binFolder);
   await fs.writeFile(
     path.join(binFolder, "npm"),
-    `#!/bin/sh\necho $$ > ${JSON.stringify(path.join(projectFolder, REGISTRY_LOOKUP_FILE))}\nexec sleep 60\n`,
+    `#!/bin/sh\necho $$ > ${JSON.stringify(lookupFile)}\nexec sleep 120\n`,
     { mode: 0o755 },
   );
   return projectFolder;
+}
+
+/** Runs `drive` on a dev whose `npm` never answers, and tells whether that `npm` is gone. */
+async function driveUnreachableRegistry(
+  work: string,
+  drive: (cli: ChildProcess, lookupFile: string) => Promise<TimedStopResult>,
+): Promise<TimedStopResult & { isLookupGone: boolean }> {
+  const projectFolder = await createUnreachableRegistryProject(work);
+  const lookupFile = path.join(projectFolder, REGISTRY_LOOKUP_FILE);
+  let lookupPid: number | undefined;
+  try {
+    const cli = startDev(projectFolder, {
+      ...process.env,
+      PATH: `${path.join(projectFolder, "bin")}${path.delimiter}${process.env.PATH}`,
+    });
+    const result = await drive(cli, lookupFile);
+    lookupPid = Number.parseInt(await fs.readFile(lookupFile, "utf8"), 10);
+    return { ...result, isLookupGone: await waitUntilGone(lookupPid) };
+  } finally {
+    if (lookupPid !== undefined && isRunning(lookupPid)) {
+      process.kill(lookupPid, SIGKILL);
+    }
+    await fs.rm(projectFolder, { recursive: true, force: true });
+  }
 }
 
 function startDev(
@@ -279,31 +327,36 @@ describe("stopping ajs project dev", function () {
     expect(result.isChildGone).to.equal(true);
   });
 
-  it("stops at once while the module version check waits on the registry", async () => {
-    const projectFolder = await createUnreachableRegistryProject();
-    const lookupFile = path.join(projectFolder, REGISTRY_LOOKUP_FILE);
-    let lookupPid: number | undefined;
-    try {
-      const result = await interruptWhen(
-        startDev(projectFolder, {
-          ...process.env,
-          PATH: `${path.join(projectFolder, "bin")}${path.delimiter}${process.env.PATH}`,
-        }),
-        () => fileExists(lookupFile),
-      );
-      lookupPid = Number.parseInt(await fs.readFile(lookupFile, "utf8"), 10);
+  it("starts the modules while npm never answers, and stops at once with its npm", async () => {
+    const result = await driveUnreachableRegistry(
+      STAY_RUNNING,
+      (cli, lookupFile) =>
+        interruptWhen(
+          cli,
+          async (stdout) =>
+            stdout.includes(REMOTE_STARTED_MARKER) &&
+            (await fileExists(lookupFile)),
+        ),
+    );
 
-      expect(result.code).to.equal(CANCELLED_EXIT_CODE);
-      expect(result.elapsedMs).to.be.below(PROMPT_EXIT_MS);
-      expect(result.stderr).to.contain("Stopped the project");
-      expect(result.stderr).to.not.contain(UNCHECKED_VERSION_WARNING);
-      expect(await waitUntilGone(lookupPid)).to.equal(true);
-    } finally {
-      if (lookupPid !== undefined && isRunning(lookupPid)) {
-        process.kill(lookupPid, SIGKILL);
-      }
-      await fs.rm(projectFolder, { recursive: true, force: true });
-    }
+    expect(result.stdout).to.contain(REMOTE_STARTED_MARKER);
+    expect(result.code).to.equal(CANCELLED_EXIT_CODE);
+    expect(result.elapsedMs).to.be.below(PROMPT_EXIT_MS);
+    expect(result.stderr).to.contain("Stopped the project");
+    expect(result.stderr).to.not.contain(UNCHECKED_VERSION_WARNING);
+    expect(result.isLookupGone).to.equal(true);
+  });
+
+  it("exits once the project has nothing left to do, without waiting for npm or leaving it behind", async () => {
+    const result = await driveUnreachableRegistry(
+      RUN_UNTIL_LOOKUP_STARTED,
+      (cli) => interruptWhen(cli, async () => false),
+    );
+
+    expect(result.stdout).to.contain(REMOTE_STARTED_MARKER);
+    expect(result.code).to.equal(0);
+    expect(result.stderr).to.not.contain(UNCHECKED_VERSION_WARNING);
+    expect(result.isLookupGone).to.equal(true);
   });
 
   it("starts no module when interrupted while the modules are constructed", async () => {

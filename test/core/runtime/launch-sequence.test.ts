@@ -324,24 +324,21 @@ describe("runtime launch-sequence interrupted by a shutdown", () => {
     expect(verify.called).to.equal(false);
   });
 
-  it("cancels the check of the project and loads no module", async () => {
+  it("loads no module once stopped while it checks the project", async () => {
     const shutdownManager = new ShutdownManager();
     const createEntries = sinon.stub().resolves([]);
-    let checkSignal: AbortSignal | undefined;
 
     const thrown = await launchInterruptedBy(shutdownManager, async () => ({
       fs: new NodeFileSystem(),
       ...DEV_PROJECT,
       loadContext: async () => loaderFixture({}),
-      verify: async (stopping) => {
-        checkSignal = stopping;
+      verify: async () => {
         void shutdownManager.shutdown();
       },
       createEntries,
     }));
 
     expect(thrown).to.be.instanceOf(LaunchInterruptedError);
-    expect(checkSignal?.aborted).to.equal(true);
     expect(createEntries.called).to.equal(false);
   });
 
