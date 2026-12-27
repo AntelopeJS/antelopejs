@@ -7,13 +7,14 @@ import {
 } from "../../../../../src/cli";
 import { getProcessUi } from "../../../../../src/core/output";
 import { stubInterfaceCheck, stubLoadedConfig } from "../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 describe("project modules behavior: update-default-environment", () => {
   beforeEach(() => {
     stubInterfaceCheck();
   });
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("shows up to date when no npm modules are available to update", async () => {

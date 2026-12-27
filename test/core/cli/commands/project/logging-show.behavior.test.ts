@@ -14,6 +14,7 @@ import {
 } from "../../../../helpers/cli-error";
 import { createMemoryUi, type MemoryUi } from "../../../../helpers/memory-ui";
 import { loadedConfig } from "../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 const PROJECT_ARGS = ["node", "test", "--project", "/tmp/project"];
 
@@ -43,7 +44,7 @@ function detailLines(...rows: [string, string][]): string {
 describe("project logging show behavior", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("show fails when config is missing", async () => {

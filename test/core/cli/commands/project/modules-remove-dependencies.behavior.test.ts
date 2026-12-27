@@ -13,6 +13,7 @@ import {
   stripAnsi,
 } from "../../../../../src/core/output";
 import { stubLoadedConfig } from "../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 function messageLines(stub: sinon.SinonStub): string[] {
   return stub
@@ -22,7 +23,7 @@ function messageLines(stub: sinon.SinonStub): string[] {
 describe("project modules behavior: remove-dependencies", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("removes prefixed modules and warns about remaining dependencies", async () => {
@@ -47,7 +48,7 @@ describe("project modules behavior: remove-dependencies", () => {
     });
 
     expect(writeStub.calledOnce).to.equal(true);
-    expect(process.exitCode).to.equal(undefined);
+    expect(process.exitCode).to.equal(UNSET_EXIT_CODE);
     expect(config.modules).to.not.have.property(":foo");
     expect(messageLines(messageStub)).to.deep.equal(["success Removed foo"]);
     expect(summaryStub.firstCall.args[0]).to.deep.include({

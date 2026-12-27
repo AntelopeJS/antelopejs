@@ -21,6 +21,7 @@ import {
 import * as logging from "../../../src/logging";
 import { cleanupTempDir, makeTempDir, readText } from "../../helpers/temp";
 import { buildArtifact } from "./fixtures";
+import { UNSET_EXIT_CODE } from "../../helpers/exit-code";
 
 const UNKNOWN_ENVIRONMENT = "staging";
 const ACCEPTED_ENVIRONMENT = "PRODUCTION";
@@ -104,7 +105,7 @@ describe("unknown --env", () => {
   afterEach(() => {
     sinon.restore();
     process.argv = originalArgv.slice();
-    process.exitCode = undefined;
+    process.exitCode = UNSET_EXIT_CODE;
     cleanupTempDir(projectDir);
   });
 
@@ -184,7 +185,7 @@ describe("--env without declared environments", () => {
   afterEach(() => {
     sinon.restore();
     process.argv = originalArgv.slice();
-    process.exitCode = undefined;
+    process.exitCode = UNSET_EXIT_CODE;
     cleanupTempDir(projectDir);
   });
 
@@ -196,7 +197,7 @@ describe("--env without declared environments", () => {
       ACCEPTED_ENVIRONMENT,
     ]);
 
-    expect(code).to.equal(undefined);
+    expect(code).to.equal(UNSET_EXIT_CODE);
     expect(buildStub.firstCall.args[1]).to.equal(ACCEPTED_ENVIRONMENT);
   });
 
@@ -207,7 +208,7 @@ describe("--env without declared environments", () => {
 
     const code = await runCommand(projectDir, ["project", "build"]);
 
-    expect(code).to.equal(undefined);
+    expect(code).to.equal(UNSET_EXIT_CODE);
     expect(buildStub.firstCall.args[1]).to.equal(ACCEPTED_ENVIRONMENT);
   });
 });

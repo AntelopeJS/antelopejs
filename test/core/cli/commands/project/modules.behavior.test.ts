@@ -13,10 +13,11 @@ import {
   expectProjectNotFound,
   expectUnknownEnvironment,
 } from "../../../../helpers/cli-error";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 describe("project modules behavior: modes-and-config", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("offers every add handler as a --mode choice", () => {

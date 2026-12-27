@@ -15,6 +15,7 @@ import {
 } from "../../../../../src/core/output";
 import { collectStderr } from "../../../../helpers/capture-output";
 import { stubLoadedConfig } from "../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 function messageLines(stub: sinon.SinonStub): string[] {
   return stub
@@ -24,7 +25,7 @@ function messageLines(stub: sinon.SinonStub): string[] {
 describe("project modules behavior: add-cache-and-skips", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("uses absolute cache folder when configured", async () => {

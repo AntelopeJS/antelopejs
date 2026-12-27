@@ -31,6 +31,7 @@ import {
   stubInterfaceCheck,
   stubLoadedConfig,
 } from "../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 function packageModule(version: string) {
   return {
@@ -58,7 +59,7 @@ function useTempProject() {
   });
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = UNSET_EXIT_CODE;
     delete process.env.ANTELOPEJS_FROZEN_MODULES;
     cleanupTempDir(project.folder);
   });

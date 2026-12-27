@@ -16,10 +16,11 @@ import {
 } from "../../../../../src/core/output";
 import { collectStderr } from "../../../../helpers/capture-output";
 import { stubLoadedConfig } from "../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 describe("project modules behavior: add-handler-cache-errors", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("handles handler errors and initializes env modules", async () => {

@@ -15,6 +15,7 @@ import {
   makeTempDir,
   readText,
 } from "../../../../helpers/temp";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 const REPOSITORY_ROOT = path.resolve(__dirname, "../../../../..");
 const FIXTURE = path.join(REPOSITORY_ROOT, "test", "fixtures", "template-dms");
@@ -63,7 +64,7 @@ describe("project init from template-dms", function () {
     sinon.restore();
     process.env.PATH = savedPath;
     restoreEnvironment();
-    process.exitCode = undefined;
+    process.exitCode = UNSET_EXIT_CODE;
     cleanupTempDir(root);
   });
 

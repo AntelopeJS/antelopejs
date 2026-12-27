@@ -3,6 +3,7 @@ covers:
   - src/core/resolution/**
   - src/core/modules/module-manager-packages.ts
   - src/core/modules/interface-registry.ts
+  - src/core/modules/loader-hook.ts
   - src/core/modules/resolver*.ts
   - src/node-module-internals.d.ts
   - src/core/modules/version-checker.ts

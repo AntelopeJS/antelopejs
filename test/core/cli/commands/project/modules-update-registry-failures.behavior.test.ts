@@ -12,13 +12,14 @@ import {
   getProcessUi,
 } from "../../../../../src/core/output";
 import { stubInterfaceCheck, stubLoadedConfig } from "../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 describe("project modules behavior: update-registry-failures", () => {
   beforeEach(() => {
     stubInterfaceCheck();
   });
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   beforeEach(() => {

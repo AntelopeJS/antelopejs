@@ -2,6 +2,7 @@ import { expect } from "chai";
 import sinon from "sinon";
 
 import { forceExitOnFailure } from "../../../src/cli";
+import { UNSET_EXIT_CODE } from "../../helpers/exit-code";
 
 describe("forceExitOnFailure", () => {
   let exitStub: sinon.SinonStub;
@@ -30,7 +31,7 @@ describe("forceExitOnFailure", () => {
   });
 
   it("schedules nothing when no exit code was requested", () => {
-    process.exitCode = undefined;
+    process.exitCode = UNSET_EXIT_CODE;
 
     expect(forceExitOnFailure()).to.equal(undefined);
   });

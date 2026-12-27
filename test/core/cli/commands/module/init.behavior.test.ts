@@ -31,6 +31,7 @@ import {
   stubModuleInit,
 } from "../../../../helpers/module-init-stubs";
 import { expectInstanceOf } from "../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 const { levels } = getProcessUi().symbols;
 
@@ -458,7 +459,7 @@ function expectDependencies(moduleDir: string) {
     afterEach(() => {
       sinon.restore();
       cleanupTempDir(moduleDir);
-      process.exitCode = undefined;
+      process.exitCode = UNSET_EXIT_CODE;
     });
 
     describe("runs through module initialization flow", function () {

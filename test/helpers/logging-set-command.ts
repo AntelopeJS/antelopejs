@@ -9,6 +9,7 @@ import { cliUiModule as cliUi, stripAnsi } from "../../src/core/output";
 import { collectStderr } from "./capture-output";
 import { useColorLevel } from "./color-environment";
 import { fakePrompts, type FakePrompts } from "./fake-prompts";
+import { UNSET_EXIT_CODE } from "./exit-code";
 
 const PROJECT_FOLDER = "/tmp/project";
 
@@ -76,7 +77,7 @@ export function useSetCommandSandbox(
 
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   return () => {
