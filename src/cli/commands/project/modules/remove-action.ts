@@ -76,6 +76,17 @@ function rejectMissingModules(
   return false;
 }
 
+function reportNoOwnModules(environment: string, inherited: string[]): void {
+  if (inherited.length === 0) {
+    error("No modules installed in this environment");
+    return;
+  }
+  error(`Environment ${environment} declares no module of its own`);
+  info(
+    `Its modules come from the base configuration: ${formatNames(inherited)}. Remove them there, without --env`,
+  );
+}
+
 function removeModules(
   modules: string[],
   missingModules: string[],
@@ -104,13 +115,13 @@ export async function projectModulesRemoveCommand(
     environmentConfig: env,
   } = await resolveProjectContext(options.project, options.env);
   const envModules = env.modules ?? {};
+  const loader = new ConfigLoader(new NodeFileSystem());
+  const antelopeConfig = await loader.load(options.project, environment);
   if (Object.keys(envModules).length === 0) {
-    error("No modules installed in this environment");
+    reportNoOwnModules(environment, Object.keys(antelopeConfig.modules));
     process.exitCode = FAILURE_EXIT_CODE;
     return;
   }
-  const loader = new ConfigLoader(new NodeFileSystem());
-  const antelopeConfig = await loader.load(options.project, environment);
   const requested = [...new Set(modules)];
   const missingModules = requested.filter(
     (module) =>

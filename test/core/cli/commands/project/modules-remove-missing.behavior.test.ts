@@ -6,7 +6,11 @@ import {
   commonModule as common,
   projectModulesRemoveCommand,
 } from "../../../../../src/cli";
-import { cliUiModule as cliUi } from "../../../../../src/core/output";
+import {
+  cliUiModule as cliUi,
+  FAILURE_EXIT_CODE,
+} from "../../../../../src/core/output";
+import { collectStderr } from "../../../../helpers/capture-output";
 import { stubLoadedConfig } from "../../fixtures";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 describe("project modules behavior: remove-missing", () => {
@@ -76,5 +80,28 @@ describe("project modules behavior: remove-missing", () => {
     expect(errorStub.called).to.equal(true);
     expect(writeStub.called).to.equal(false);
     expect(process.exitCode).to.equal(1);
+  });
+
+  it("says where to remove the modules an environment only inherits", async () => {
+    sinon.stub(common, "readConfig").resolves({
+      name: "proj",
+      modules: { db: "1.0.0" },
+      environments: { production: {} },
+    });
+    stubLoadedConfig({ modules: { db: {} } });
+    const writeStub = sinon.stub(common, "writeConfig").resolves();
+    const stderr = collectStderr();
+
+    await projectModulesRemoveCommand(["db"], {
+      project: "/tmp/project",
+      env: "production",
+      force: false,
+    });
+
+    expect(stderr())
+      .to.include("Environment production declares no module of its own")
+      .and.include("Its modules come from the base configuration: db");
+    expect(writeStub.called).to.equal(false);
+    expect(process.exitCode).to.equal(FAILURE_EXIT_CODE);
   });
 });

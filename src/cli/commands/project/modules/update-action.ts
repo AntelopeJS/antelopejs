@@ -245,14 +245,13 @@ export async function updateModules(
     environmentConfig: env,
   } = await resolveProjectContext(options.project, options.env);
 
-  if (!env.modules || Object.keys(env.modules).length === 0) {
+  const loader = new ConfigLoader(new NodeFileSystem());
+  const antelopeConfig = await loader.load(options.project, environment);
+  if (Object.keys({ ...env.modules, ...antelopeConfig.modules }).length === 0) {
     errorUI("No modules installed in this environment");
     process.exitCode = FAILURE_EXIT_CODE;
     return;
   }
-
-  const loader = new ConfigLoader(new NodeFileSystem());
-  const antelopeConfig = await loader.load(options.project, environment);
   const selectedModules = selectRequestedModules(
     antelopeConfig.modules,
     modules,
@@ -266,6 +265,7 @@ export async function updateModules(
   let keptLocks = 0;
   if (!options.dryRun) {
     if (outdated.length > 0) {
+      env.modules ??= {};
       applyUpdates(env.modules, outdated, antelopeConfig.modules);
       await assertConfigWritable(options.project, config);
     }

@@ -97,6 +97,7 @@ describe("project modules behavior: remove-config", () => {
 
   it("errors when no modules are installed", async () => {
     sinon.stub(common, "readConfig").resolves({ name: "proj", modules: {} });
+    stubLoadedConfig();
     const errorStub = sinon.stub(cliUi, "error");
     sinon.stub(cliUi, "info");
 
