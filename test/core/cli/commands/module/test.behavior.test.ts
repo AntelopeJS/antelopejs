@@ -1,4 +1,5 @@
 import { expect } from "chai";
+import type { Command } from "commander";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -18,6 +19,13 @@ const MODULE_WITH_TESTS = {
   name: "modA",
   antelopeJs: { test: "antelope.test.ts" },
 };
+
+function helpOf(command: Command): string {
+  let help = "";
+  command.configureOutput({ writeOut: (text) => (help += text) });
+  command.outputHelp();
+  return help;
+}
 
 describe("module test behavior", () => {
   afterEach(() => {
@@ -143,6 +151,21 @@ describe("module test behavior", () => {
     expect(testStub.firstCall.args[1]).to.deep.equal([
       path.resolve("/tmp/a.test.ts"),
       path.resolve("/tmp/b.test.ts"),
+    ]);
+  });
+  it("shows an example whose test file is inside the module it names", async () => {
+    sinon
+      .stub(common, "readModuleManifest")
+      .resolves({ version: "1.0.0", ...MODULE_WITH_TESTS });
+    sinon.stub(getProcessUi(), "message");
+    const testStub = sinon.stub(testModuleModule, "TestModule").resolves(0);
+    const example = /ajs module test (.* -f .*)/.exec(helpOf(cmdTest()))?.[1];
+
+    await cmdTest().parseAsync(["node", "test", ...(example ?? "").split(" ")]);
+
+    expect(testStub.firstCall.args.slice(0, 2)).to.deep.equal([
+      path.resolve("modules/my-module"),
+      [path.resolve("modules/my-module/test/auth.test.ts")],
     ]);
   });
 });
