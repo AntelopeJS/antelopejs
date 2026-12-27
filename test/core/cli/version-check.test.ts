@@ -11,6 +11,7 @@ import {
   reportAvailableUpdate,
   shouldCheckForUpdates,
   startUpdateCheck,
+  type GlobalInstallation,
 } from "../../../src/cli";
 import { cliUiModule as cliUi, stripAnsi } from "../../../src/core/output";
 import { useAsciiSymbols } from "../../helpers/ascii-symbols";
@@ -29,6 +30,11 @@ const INTERACTIVE_CONTEXT: UpdateCheckContext = {
   args: ["project", "modules", "list"],
   env: {},
   isStderrTerminal: true,
+};
+
+const GLOBAL_INSTALLATION: GlobalInstallation = {
+  packageManager: "npm",
+  binaryPath: "/usr/lib/node_modules/@antelopejs/core/dist/core/cli/index.js",
 };
 
 function jsonResponse(body: JsonValue, status = 200): Response {
@@ -352,7 +358,7 @@ describe("reportAvailableUpdate", () => {
     const check = await checkWithLatest("2.0.0");
 
     const output = await captureOutputAsync(() =>
-      reportAvailableUpdate("1.0.0", check),
+      reportAvailableUpdate("1.0.0", check, () => GLOBAL_INSTALLATION),
     );
 
     expect(output.stdout).to.equal("");
@@ -368,11 +374,24 @@ describe("reportAvailableUpdate", () => {
     useAsciiSymbols();
 
     const output = await captureOutputAsync(() =>
-      reportAvailableUpdate("1.0.0", check),
+      reportAvailableUpdate("1.0.0", check, () => GLOBAL_INSTALLATION),
     );
 
     expect(stripAnsi(output.stderr)).to.equal(
       "i Update available 1.0.0 -> 2.0.0  > ajs update\n",
+    );
+  });
+
+  it("does not recommend ajs update to a CLI that is not installed globally", async () => {
+    const check = await checkWithLatest("2.0.0");
+    useAsciiSymbols();
+
+    const output = await captureOutputAsync(() =>
+      reportAvailableUpdate("1.0.0", check, () => undefined),
+    );
+
+    expect(stripAnsi(output.stderr)).to.equal(
+      "i Update available 1.0.0 -> 2.0.0  > update @antelopejs/core with the project's package manager\n",
     );
   });
 
