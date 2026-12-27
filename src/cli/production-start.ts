@@ -28,7 +28,9 @@ function parseVerbose(value?: string): string[] | undefined {
 
 /**
  * The options of `ajs project start`. `-c, --concurrency` is accepted and
- * ignored, so a script that still passes it keeps running.
+ * ignored, so a script that still passes it keeps running. `-q, --quiet` and
+ * `--no-color` are only accepted here: the output layer reads them from the
+ * command line of the process, for every command.
  */
 export function parseProductionStartArgs(
   args: string[],
@@ -40,6 +42,8 @@ export function parseProductionStartArgs(
       env: { type: "string", short: "e" },
       concurrency: { type: "string", short: "c" },
       verbose: { type: "string" },
+      quiet: { type: "boolean", short: "q" },
+      "no-color": { type: "boolean" },
       "refresh-config": { type: "boolean" },
     },
   });
