@@ -122,8 +122,8 @@ export class ConfigParser {
   }
 
   /**
-   * Each string, number and boolean by its full path, and by its bare key too when it
-   * is outside every list.
+   * Each string, number and boolean by its full path, and by its bare key too
+   * when it is outside every list.
    */
   private flattenConfig(
     value: ConfigValue,

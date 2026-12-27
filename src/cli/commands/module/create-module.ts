@@ -226,8 +226,9 @@ async function untilInterrupted(work: () => Promise<void>): Promise<void> {
 
 /**
  * Creates the module. A failure or a Ctrl+C after the directory was created
- * here removes it, so the command can run again; a directory that existed before is left
- * as it was found, because its other files are not ours to delete.
+ * here removes it, so the command can run again; a directory that existed
+ * before is left as it was found, because its other files are not ours to
+ * delete.
  */
 export async function createModule(
   modulePath: string,
