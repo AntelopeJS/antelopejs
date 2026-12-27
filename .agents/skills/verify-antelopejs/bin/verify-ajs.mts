@@ -9,7 +9,7 @@ import { clean, doctor } from "./lib/lifecycle.mts";
 import { checkMap, planFor } from "./lib/map.mts";
 import { buildBaseCli } from "./lib/base.mts";
 import config from "../verify.config.ts";
-import { runFormalCheck, touchedFormalChecks } from "./lib/formal.mts";
+import { formalOutcome, runFormalCheck, touchedFormalChecks } from "./lib/formal.mts";
 import { doorLine, flaggedDoors, patchFiles } from "./lib/doors.mts";
 import { defaultJobs } from "./lib/pool.mts";
 import { allocateRun, loadRun, REPO_DIR, type RunState, saveRun } from "./lib/run.mts";
@@ -137,15 +137,17 @@ function runFormal(dir: string, all: boolean): number {
   const plan = planFor(state.baseRef || "origin/main", false);
   const touched = touchedFormalChecks(plan.changed);
   const checks = all ? config.formal : touched;
+  let worst = 0;
   for (const check of checks) {
     const result = runFormalCheck(state, check);
-    const outcome = result.violated.length > 0 ? "VIOLATED" : result.exitCode === 0 ? "HOLDS" : "ERROR";
+    const outcome = formalOutcome(result);
+    worst = Math.max(worst, outcome === "HOLDS" ? 0 : 1);
     print(`${outcome} ${check.name}: ${result.violated.join(", ") || "no violated rule"}${touched.includes(check) ? "" : " (does not cover the diff)"} (exit ${result.exitCode})`);
   }
   if (checks.length === 0) {
     print("no formal check covers the diff");
   }
-  return 0;
+  return worst;
 }
 
 function printDoors(files: string[]): number {

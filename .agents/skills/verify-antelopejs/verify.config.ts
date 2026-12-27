@@ -10,14 +10,15 @@ export interface DoorRule {
 
 /**
  * A formal check: the source files it covers, the check's own files, the
- * command that runs it, and how its output names a violated rule (without
- * `violation`, a non-zero exit is the one rule `property` broken).
+ * commands that run it, in order until one fails, and how their output names a
+ * violated rule (without `violation`, a non-zero exit is the one rule
+ * `property` broken).
  */
 export interface FormalCheck {
   name: string;
   covers: string[];
   files: string[];
-  command: string[];
+  commands: string[][];
   violation: RegExp | null;
 }
 
@@ -30,6 +31,9 @@ export interface VerifyConfig {
   doors: Record<DoorKind, DoorRule | null>;
   formal: FormalCheck[];
 }
+
+/** A rule that changed, as the runner of @antelopejs/tooling-configs prints it. A `finding` line is a recorded, expected break. */
+const CHANGED_RULE = /^(?:BROKEN|CHANGED|HOLDS) +(\w+)/gm;
 
 const config: VerifyConfig = {
   shared: ["package.json", "pnpm-lock.yaml", "tsconfig.json", ".nvmrc"],
@@ -113,8 +117,8 @@ const config: VerifyConfig = {
         "src/core/runtime/watch/hot-reload.ts",
       ],
       files: [".agents/skills/formal-module-lifecycle/**"],
-      command: ["node", ".agents/skills/formal-module-lifecycle/check.mjs"],
-      violation: /^(?:finding|BROKEN) (\w+)/gm,
+      commands: [["node", ".agents/skills/formal-module-lifecycle/check.mjs"]],
+      violation: CHANGED_RULE,
     },
     {
       name: "formal-interface-ranges",
@@ -124,8 +128,14 @@ const config: VerifyConfig = {
         "src/core/output/interface-resolution-error.ts",
         "src/version-ranges/index.ts",
       ],
-      command: ["pnpm", "exec", "mocha", "--require", "ts-node/register", "--require", "test/setup.ts", "test/core/module-manager.interface-ranges.test.ts", "--exit"],
-      files: ["test/core/module-manager.interface-ranges.test.ts"],
+      commands: [["pnpm", "exec", "mocha", "--require", "ts-node/register", "--require", "test/setup.ts", "test/core/module-manager.interface-ranges.test.ts", "--exit"]],
+      files: [
+        ".agents/skills/formal-interface-ranges/**",
+        "test/core/module-manager.fixtures.ts",
+        "test/core/module-manager.interface-ranges.test.ts",
+        "test/helpers/interface-range-generators.ts",
+        "test/helpers/interface-range-project.ts",
+      ],
       violation: null,
     },
     {
@@ -139,8 +149,8 @@ const config: VerifyConfig = {
         "src/core/modules/module-cache.ts",
       ],
       files: [".agents/skills/formal-module-cache-lock/**"],
-      command: ["node", ".agents/skills/formal-module-cache-lock/check.mjs"],
-      violation: /^(?:finding|BROKEN) (\w+)/gm,
+      commands: [["node", ".agents/skills/formal-module-cache-lock/check.mjs"]],
+      violation: CHANGED_RULE,
     },
     {
       name: "formal-build-start",
@@ -154,8 +164,8 @@ const config: VerifyConfig = {
         "src/core/runtime/launch-sequence.ts",
       ],
       files: [".agents/skills/formal-build-start/**"],
-      command: ["node", ".agents/skills/formal-build-start/check.mjs"],
-      violation: /^(?:finding|BROKEN) (\w+)/gm,
+      commands: [["node", ".agents/skills/formal-build-start/check.mjs"]],
+      violation: CHANGED_RULE,
     },
     {
       name: "formal-project-env",
@@ -164,8 +174,11 @@ const config: VerifyConfig = {
         "src/core/runtime/launch-sequence.ts",
       ],
       files: [".agents/skills/formal-project-env/**"],
-      command: ["node", ".agents/skills/formal-project-env/check.mjs"],
-      violation: /^(?:finding|BROKEN) (\w+)/gm,
+      commands: [
+        ["node", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "--test", ".agents/skills/formal-project-env/EnvLoads.map.test.mjs"],
+        ["node", ".agents/skills/formal-project-env/check.mjs"],
+      ],
+      violation: CHANGED_RULE,
     },
     {
       name: "formal-binding-graph",
@@ -178,8 +191,13 @@ const config: VerifyConfig = {
         "src/core/resolution/binding-graph.ts",
         "src/core/resolution/binding-providers.ts",
       ],
-      command: ["pnpm", "exec", "mocha", "--require", "ts-node/register", "--require", "test/setup.ts", "test/core/resolution/binding-graph.properties.test.ts", "test/integration/interface-binding.properties.test.ts", "--exit"],
-      files: ["test/core/resolution/binding-graph.properties.test.ts", "test/integration/interface-binding.properties.test.ts"],
+      commands: [["pnpm", "exec", "mocha", "--require", "ts-node/register", "--require", "test/setup.ts", "test/core/resolution/binding-graph.properties.test.ts", "test/integration/interface-binding.properties.test.ts", "--exit"]],
+      files: [
+        ".agents/skills/formal-binding-graph/**",
+        "test/core/resolution/binding-graph.properties.test.ts",
+        "test/helpers/interface-project.ts",
+        "test/integration/interface-binding.properties.test.ts",
+      ],
       violation: null,
     },
     {
@@ -189,7 +207,7 @@ const config: VerifyConfig = {
         "src/core/runtime/watch/file-watcher.ts",
         "src/core/runtime/watch/missing-folders.ts",
       ],
-      command: ["pnpm", "exec", "mocha", "--require", "ts-node/register", "--require", "test/setup.ts", "test/core/watch/file-watcher.folders.property.test.ts", "--exit"],
+      commands: [["pnpm", "exec", "mocha", "--require", "ts-node/register", "--require", "test/setup.ts", "test/core/watch/file-watcher.folders.property.test.ts", "--exit"]],
       files: [
         ".agents/skills/formal-watched-folders/**",
         "test/core/watch/file-watcher.folders.property.test.ts",
