@@ -10,18 +10,18 @@ import {
 const START_COMMAND = "start";
 const PROJECT_COMMAND = "project";
 const OPTION_PREFIX = "-";
-const HELP_FLAGS = ["-h", "--help"];
+const FULL_CLI_FLAGS = ["-h", "--help", "-v", "--version"];
 
 /**
  * Whether the arguments run `ajs project start`, which launches the build
- * artifact without loading the development CLI. Its help is left to the
- * development CLI so that every help page reads the same.
+ * artifact without loading the development CLI. Its help and the version are
+ * left to the development CLI so that they read the same for every command.
  */
 export function isProductionStartInvocation(args: string[]): boolean {
   return (
     args[0] === PROJECT_COMMAND &&
     args[1] === START_COMMAND &&
-    !args.some((arg) => HELP_FLAGS.includes(arg))
+    !args.some((arg) => FULL_CLI_FLAGS.includes(arg))
   );
 }
 
