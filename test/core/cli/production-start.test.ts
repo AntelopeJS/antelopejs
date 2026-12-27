@@ -92,6 +92,19 @@ import { UNSET_EXIT_CODE } from "../../helpers/exit-code";
         expect(process.exitCode).to.equal(USAGE_EXIT_CODE);
       });
 
+      for (const option of ["-q", "--quiet", "--no-color"]) {
+        it(`starts with the global option ${option}`, async () => {
+          const launch = sinon
+            .stub(projectLaunch, "launchFromBuild")
+            .resolves();
+
+          await runProductionStart([option, "--project", "fixture"]);
+
+          expect(launch.firstCall?.args[0]).to.equal(path.resolve("fixture"));
+          expect(process.exitCode).to.equal(UNSET_EXIT_CODE);
+        });
+      }
+
       it("supports verbose without an explicit channel list", () => {
         const options = parseProductionStartArgs(["--verbose"]);
 

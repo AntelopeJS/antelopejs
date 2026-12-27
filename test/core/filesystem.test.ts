@@ -175,6 +175,23 @@ import { InMemoryFileSystem } from "../helpers/in-memory-filesystem";
         expect((await fs.stat(target)).mode).to.equal(mode);
       });
 
+      it("writes a file whose folder takes no new file", async () => {
+        const folder = path.join(tempDir, "read-only");
+        const filePath = path.join(folder, "config.ts");
+        await fs.mkdir(folder, { recursive: true });
+        await fs.writeFile(filePath, "old");
+        await chmod(folder, 0o555);
+
+        try {
+          await fs.writeFile(filePath, "new");
+
+          expect(await fs.readFileString(filePath)).to.equal("new");
+          expect(await fs.readdir(folder)).to.deep.equal(["config.ts"]);
+        } finally {
+          await chmod(folder, 0o755);
+        }
+      });
+
       it("removes its temporary file when the rename fails", async () => {
         const folder = path.join(tempDir, "folder");
         await fs.mkdir(folder, { recursive: true });

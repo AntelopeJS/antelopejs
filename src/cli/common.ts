@@ -15,7 +15,7 @@ import {
   decodeModulePackageJson,
   type ModulePackageJson,
 } from "../core/modules";
-import { CliError, getProcessUi } from "../core/output";
+import { CliError, displayPath, getProcessUi } from "../core/output";
 import type { IFileSystem } from "../types";
 import { cloneValue, isObject, isString } from "../utils";
 import { toConfigSource } from "./config-layout";
@@ -25,9 +25,10 @@ const DEFINE_CONFIG_IMPORT_LINE =
   'import { defineConfig } from "@antelopejs/interface-core/config";';
 
 /**
- * Detects the indentation character from a file
+ * Detects one level of indentation of a file, from its first indented line
+ * that is not inside a block comment.
  * @param filePath Path to the file
- * @returns The detected indentation character or default (2 spaces)
+ * @returns A tab, the spaces of that line, or the default (2 spaces)
  */
 export async function detectIndentation(
   filePath: string,
@@ -35,11 +36,10 @@ export async function detectIndentation(
 ): Promise<string> {
   try {
     const content = await fileSystem.readFileString(filePath);
-    const match = content.match(/\n([\t ]+)/);
+    const indentation = content.match(/\n([\t ]+)[^\s*]/)?.[1];
 
-    if (match?.[1]) {
-      const firstChar = match[1][0];
-      return firstChar === "\t" ? "\t" : "  ";
+    if (indentation) {
+      return indentation.startsWith("\t") ? "\t" : indentation;
     }
   } catch {}
   return DEFAULT_INDENTATION;
@@ -166,18 +166,32 @@ export async function readConfig(
   return config;
 }
 
+function invalidJsonError(filePath: string, error: SyntaxError): CliError {
+  return new CliError({
+    title: `${displayPath(filePath)} is not valid JSON`,
+    reason: error.message,
+    fixes: ["Correct the file, then run the command again"],
+  });
+}
+
 export async function readModuleManifest(
   module: string,
   fileSystem: IFileSystem = new NodeFileSystem(),
 ): Promise<ModulePackageJson | undefined> {
-  const text = await readTextFile(
-    path.join(module, "package.json"),
-    fileSystem,
-  );
-  const parsed: unknown = text === undefined ? null : JSON.parse(text);
-  return text === undefined || parsed === null
-    ? undefined
-    : decodeModulePackageJson(text, module);
+  const manifestPath = path.join(module, "package.json");
+  const text = await readTextFile(manifestPath, fileSystem);
+  if (text === undefined) {
+    return undefined;
+  }
+  try {
+    return JSON.parse(text) === null
+      ? undefined
+      : decodeModulePackageJson(text, module);
+  } catch (error) {
+    throw error instanceof SyntaxError
+      ? invalidJsonError(manifestPath, error)
+      : error;
+  }
 }
 
 export interface UserConfig {
@@ -193,18 +207,30 @@ export interface UserConfig {
  * @param where - The file named by a refusal.
  */
 export function decodeUserConfig(text: string, where: string): UserConfig {
-  const content: unknown = JSON.parse(text);
+  let content: unknown;
+  try {
+    content = JSON.parse(text);
+  } catch {
+    throw invalidUserConfig(where, "The file does not hold valid JSON.");
+  }
   if (content === null) {
     return getDefaultUserConfig();
   }
   if (!isObject(content) || !isString(content.git)) {
-    throw new CliError({
-      title: `Invalid CLI configuration in ${where}`,
-      reason: "The file must hold an object whose git value is a string.",
-      fixes: ["Run ajs config reset to write the default configuration"],
-    });
+    throw invalidUserConfig(
+      where,
+      "The file must hold an object whose git value is a string.",
+    );
   }
   return { ...content, git: content.git };
+}
+
+function invalidUserConfig(where: string, reason: string): CliError {
+  return new CliError({
+    title: `Invalid CLI configuration in ${where}`,
+    reason,
+    fixes: ["Run ajs config reset to write the default configuration"],
+  });
 }
 
 export function getDefaultUserConfig(): UserConfig {

@@ -28,10 +28,6 @@ function removeModule(
     ? module
     : `${FOLDER_MODULE_PREFIX}${module}`;
   delete envModules[key];
-  getProcessUi().message(
-    "success",
-    `Removed ${getProcessPalette().bold(module)}`,
-  );
   return key;
 }
 
@@ -76,20 +72,25 @@ function rejectMissingModules(
   return false;
 }
 
-function removeModules(
-  modules: string[],
-  missingModules: string[],
-  envModules: NonNullable<AntelopeConfig["modules"]>,
-): string[] {
-  return modules.flatMap((module) => {
+function reportNoOwnModules(environment: string, inherited: string[]): void {
+  if (inherited.length === 0) {
+    error("No modules installed in this environment");
+    return;
+  }
+  error(`Environment ${environment} declares no module of its own`);
+  info(
+    `Its modules come from the base configuration: ${formatNames(inherited)}. Remove them there, without --env`,
+  );
+}
+
+function reportRemoval(modules: string[], missingModules: string[]): void {
+  modules.forEach((module) => {
+    const name = getProcessPalette().bold(module);
     if (missingModules.includes(module)) {
-      getProcessUi().message(
-        "skip",
-        `Skipped ${getProcessPalette().bold(module)}: not in the project`,
-      );
-      return [];
+      getProcessUi().message("skip", `Skipped ${name}: not in the project`);
+    } else {
+      getProcessUi().message("success", `Removed ${name}`);
     }
-    return [removeModule(envModules, module)];
   });
 }
 
@@ -104,13 +105,13 @@ export async function projectModulesRemoveCommand(
     environmentConfig: env,
   } = await resolveProjectContext(options.project, options.env);
   const envModules = env.modules ?? {};
+  const loader = new ConfigLoader(new NodeFileSystem());
+  const antelopeConfig = await loader.load(options.project, environment);
   if (Object.keys(envModules).length === 0) {
-    error("No modules installed in this environment");
+    reportNoOwnModules(environment, Object.keys(antelopeConfig.modules));
     process.exitCode = FAILURE_EXIT_CODE;
     return;
   }
-  const loader = new ConfigLoader(new NodeFileSystem());
-  const antelopeConfig = await loader.load(options.project, environment);
   const requested = [...new Set(modules)];
   const missingModules = requested.filter(
     (module) =>
@@ -122,8 +123,11 @@ export async function projectModulesRemoveCommand(
     return;
   }
 
-  const removedKeys = removeModules(requested, missingModules, envModules);
+  const removedKeys = requested
+    .filter((module) => !missingModules.includes(module))
+    .map((module) => removeModule(envModules, module));
   await writeConfig(options.project, config);
+  reportRemoval(requested, missingModules);
   await pruneModuleLocks(options.project, config);
   const remainingModules = Object.keys(antelopeConfig.modules).filter(
     (m) => !removedKeys.includes(m),

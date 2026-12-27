@@ -6,8 +6,10 @@ import {
   commonModule as common,
   projectModulesRemoveCommand,
 } from "../../../../../src/cli";
-import { cliUiModule as cliUi } from "../../../../../src/core/output";
+import { CliError, cliUiModule as cliUi } from "../../../../../src/core/output";
+import { collectStderr } from "../../../../helpers/capture-output";
 import {
+  captureCliError,
   expectProjectNotFound,
   expectUnknownEnvironment,
 } from "../../../../helpers/cli-error";
@@ -97,6 +99,7 @@ describe("project modules behavior: remove-config", () => {
 
   it("errors when no modules are installed", async () => {
     sinon.stub(common, "readConfig").resolves({ name: "proj", modules: {} });
+    stubLoadedConfig();
     const errorStub = sinon.stub(cliUi, "error");
     sinon.stub(cliUi, "info");
 
@@ -107,5 +110,25 @@ describe("project modules behavior: remove-config", () => {
 
     expect(errorStub.called).to.equal(true);
     expect(process.exitCode).to.equal(1);
+  });
+
+  it("does not report a module as removed when the configuration refuses the change", async () => {
+    sinon
+      .stub(common, "readConfig")
+      .resolves({ name: "proj", modules: { foo: "1.0.0" } });
+    stubLoadedConfig({ modules: { foo: {} } });
+    const refusal = new CliError({ title: "Cannot update modules.foo" });
+    sinon.stub(common, "writeConfig").rejects(refusal);
+    const stderr = collectStderr();
+
+    const failure = await captureCliError(() =>
+      projectModulesRemoveCommand(["foo"], {
+        project: "/tmp/project",
+        force: false,
+      }),
+    );
+
+    expect(failure).to.equal(refusal);
+    expect(stderr()).to.not.include("Removed");
   });
 });

@@ -13,6 +13,7 @@ import {
 } from "../../../src/core/downloaders";
 import { NodeFileSystem } from "../../../src/core/filesystem";
 import { ModuleCache, ModuleLockStore } from "../../../src/core/modules";
+import { remoteFolderName } from "../../../src/core/output";
 import {
   type IdleProcess,
   manifestKeys,
@@ -28,7 +29,7 @@ import {
 } from "../../helpers/temp";
 
 const REMOTE = "https://github.com/org/repo.git";
-const REPO_ENTRY = REMOTE.replace(/[^a-zA-Z0-9_]/g, "_");
+const REPO_ENTRY = remoteFolderName(REMOTE);
 const SEEDED_INDEX = "module.exports = 'seeded';\n";
 
 interface Recorded {

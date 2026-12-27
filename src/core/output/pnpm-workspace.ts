@@ -7,6 +7,9 @@ const PNPM_WORKSPACE_FILE = "pnpm-workspace.yaml";
 
 const EXCLUDE_PREFIX = "!";
 
+/** An exclusion pattern, unlike the extended glob `!(name)`, which includes. */
+const EXCLUSION = /^!(?!\()/;
+
 const MEMBER_MANIFEST = "package.json";
 
 const IGNORED_FOLDERS = ["**/node_modules/**", "**/bower_components/**"];
@@ -47,10 +50,10 @@ async function isListed(
 ): Promise<boolean> {
   const { default: picomatch } = await import("picomatch");
   const included = patterns
-    .filter((pattern) => !pattern.startsWith(EXCLUDE_PREFIX))
+    .filter((pattern) => !EXCLUSION.test(pattern))
     .map(memberManifestGlob);
   const excluded = patterns
-    .filter((pattern) => pattern.startsWith(EXCLUDE_PREFIX))
+    .filter((pattern) => EXCLUSION.test(pattern))
     .map((pattern) => memberManifestGlob(pattern.slice(EXCLUDE_PREFIX.length)));
   return picomatch(included, {
     ignore: [...excluded, ...IGNORED_FOLDERS],

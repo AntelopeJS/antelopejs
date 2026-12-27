@@ -529,3 +529,54 @@ describe("ConfigParser templates named like Object.prototype members", () => {
     expect(cloned).to.have.nested.property("modules.api.config.name", "shop");
   });
 });
+
+describe("ConfigParser templates that reference a template", () => {
+  const parser = new ConfigParser();
+
+  it("resolves the referenced template, whatever their order", () => {
+    expect(
+      parser.processTemplates({
+        api: "${origin}/v1",
+        copy: "${origin}",
+        origin: "http://${host}:${port}",
+        host: "localhost",
+        port: 80,
+        portCopy: "${portAlias}",
+        portAlias: "${port}",
+      }),
+    ).to.deep.include({
+      api: "http://localhost:80/v1",
+      copy: "http://localhost:80",
+      portCopy: 80,
+    });
+  });
+
+  it("leaves a reference that leads back to itself as written", () => {
+    expect(
+      parser.processTemplates({ a: "${b}", b: "${a}", c: "x${c}" }),
+    ).to.deep.equal({ a: "${b}", b: "${a}", c: "xx${c}" });
+  });
+
+  it("keeps a config variable inside the referenced template", () => {
+    expect(
+      parser.processTemplates({
+        url: "${base}/x",
+        base: "http://${@api.HOST}",
+      }),
+    ).to.have.property("url", "http://${@api.HOST}/x");
+  });
+});
+
+describe("ConfigParser templates that reach into a list", () => {
+  it("reads an entry by its index and leaves bare keys to values outside lists", () => {
+    expect(
+      new ConfigParser().processTemplates({
+        port: 1,
+        issuers: [{ audience: "web", port: 2 }, "plain"],
+        audience: "${issuers.0.audience}",
+        second: "${issuers.1}",
+        barePort: "${port}",
+      }),
+    ).to.deep.include({ audience: "web", second: "plain", barePort: 1 });
+  });
+});

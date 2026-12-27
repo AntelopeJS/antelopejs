@@ -18,6 +18,7 @@ import {
   stripAnsi,
   USAGE_EXIT_CODE,
 } from "../../../src/core/output";
+import { launchModule } from "../../../src/core/repl";
 import * as logging from "../../../src/logging";
 import { cleanupTempDir, makeTempDir, readText } from "../../helpers/temp";
 import { buildArtifact } from "./fixtures";
@@ -33,6 +34,8 @@ interface UnknownEnvironmentCase {
 
 const COMMANDS: UnknownEnvironmentCase[] = [
   { name: "project build", args: ["project", "build"] },
+  { name: "project dev", args: ["project", "dev"] },
+  { name: "project run", args: ["project", "run"] },
   { name: "project modules list", args: ["project", "modules", "list"] },
   {
     name: "project modules add",
@@ -97,6 +100,7 @@ describe("unknown --env", () => {
     stderr = sinon.stub(process.stderr, "write").returns(true);
     workStubs = [
       sinon.stub(indexModule, "build").resolves(),
+      sinon.stub(launchModule, "launch").resolves(),
       sinon.stub(ConfigLoader.prototype, "load").resolves(),
       sinon.stub(gitOps, "loadManifestFromGit").resolves(),
     ];

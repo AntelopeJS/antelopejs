@@ -1,4 +1,5 @@
 import { constants } from "node:os";
+import { isatty } from "node:tty";
 
 import {
   buildProcessInvocation,
@@ -7,6 +8,7 @@ import {
   SIGNAL_EXIT_CODE_OFFSET,
 } from "../core/output";
 
+const STDIN_DESCRIPTOR = 0;
 const FORWARDED_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 const SIGNAL_NUMBERS = new Map(Object.entries(constants.signals));
 
@@ -47,6 +49,11 @@ export interface SignalTarget {
 export interface InheritedProcessOptions {
   processRunner?: ProcessRunner;
   signalTarget?: SignalTarget;
+  /**
+   * Whether standard input is a terminal, which sends the SIGINT of a Ctrl+C
+   * to the child itself. Read from the process when left out.
+   */
+  isTerminalInput?: boolean;
   platform?: NodeJS.Platform;
   env?: NodeJS.ProcessEnv;
 }
@@ -75,13 +82,23 @@ function exitCodeFromClose(code: number | null, signal: string | null): number {
   return signal ? exitCodeFromSignal(signal) : FAILURE_EXIT_CODE;
 }
 
+/**
+ * Passes the signals this process receives on to `child`. A SIGINT that the
+ * terminal also delivers to the child is only listened to, so this process
+ * outlives the child without interrupting it twice.
+ */
 function forwardSignals(
   child: SpawnedProcess,
   signalTarget: SignalTarget,
+  isTerminalInput: boolean,
 ): () => void {
   const forwarders: SignalForwarder[] = FORWARDED_SIGNALS.map((signal) => ({
     signal,
-    handler: () => child.kill(signal),
+    handler: () => {
+      if (signal !== "SIGINT" || !isTerminalInput) {
+        child.kill(signal);
+      }
+    },
   }));
   forwarders.forEach(({ signal, handler }) => signalTarget.on(signal, handler));
   return () =>
@@ -92,10 +109,14 @@ function forwardSignals(
 
 function waitForExit(
   child: SpawnedProcess,
-  signalTarget: SignalTarget,
+  options: InheritedProcessOptions,
 ): Promise<number> {
   return new Promise((resolve, reject) => {
-    const stopForwarding = forwardSignals(child, signalTarget);
+    const stopForwarding = forwardSignals(
+      child,
+      options.signalTarget ?? process,
+      options.isTerminalInput ?? isatty(STDIN_DESCRIPTOR),
+    );
     child.once("error", (error) => {
       stopForwarding();
       reject(error);
@@ -130,5 +151,5 @@ export async function runInheritedProcess(
     invocation.args,
     spawnOptions,
   );
-  return waitForExit(child, options.signalTarget ?? process);
+  return waitForExit(child, options);
 }

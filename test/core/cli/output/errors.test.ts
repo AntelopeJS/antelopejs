@@ -77,7 +77,7 @@ describe("NeedsInputError", () => {
     expect(feedback.text).to.equal(
       [
         "✖ Cannot prompt: this is not an interactive terminal",
-        "  ajs project init demo needs answers it cannot ask for when stdin is not a terminal or CI is set.",
+        "  ajs project init demo needs answers it cannot ask for when stdin or stderr is not a terminal, or CI is set.",
         "  → Pass them as flags: ajs project init demo --name <name> --pm <npm|yarn|pnpm>",
         "  → Or accept the defaults: ajs project init demo --yes",
         "",

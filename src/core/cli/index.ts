@@ -11,6 +11,7 @@ const START_COMMAND = "start";
 const PROJECT_COMMAND = "project";
 const OPTION_PREFIX = "-";
 const FULL_CLI_FLAGS = ["-h", "--help", "-v", "--version"];
+const CLOSED_PIPE_CODE = "EPIPE";
 
 /**
  * Whether the arguments run `ajs project start`, which launches the build
@@ -68,7 +69,19 @@ export async function runCLI(
   await fullCLI.runCLI();
 }
 
+/**
+ * Lets the process go on when the reader of its output closed it, as `head`
+ * does once it has its lines: what is left to print has no reader.
+ */
+function ignoreClosedPipe(error: NodeJS.ErrnoException): void {
+  if (error.code !== CLOSED_PIPE_CODE) {
+    throw error;
+  }
+}
+
 async function runCLIAsMain(): Promise<void> {
+  process.stdout.on("error", ignoreClosedPipe);
+  process.stderr.on("error", ignoreClosedPipe);
   const { runWithErrorBoundary } = await import("../output").then(
     (entry) => entry.boundaryModule,
   );

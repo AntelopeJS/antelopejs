@@ -154,3 +154,41 @@ describe("Command Execution", () => {
     });
   });
 });
+
+describe("A command that fails without an exit code", () => {
+  it("names the signal that killed it", async function () {
+    if (process.platform === "win32") {
+      this.skip();
+    }
+    const failure = await rejectionOf(ExecuteCMD("kill -KILL $$", {}));
+
+    expectInstanceOf(failure, ExecError);
+    expect(failure.output).to.include("SIGKILL");
+  });
+
+  it("names the executable that could not start", async () => {
+    const failure = await rejectionOf(ExecuteFile("no-such-tool", [], {}));
+
+    expectInstanceOf(failure, ExecError);
+    expect(failure.output).to.include("no-such-tool ENOENT");
+  });
+});
+
+describe("A command that prints over 1 MiB", () => {
+  it("resolves with its whole output from a shell", async () => {
+    const result = await ExecuteCMD(
+      `node -e "process.stdout.write('x'.repeat(2e6))"`,
+      {},
+    );
+    expect(result.stdout).to.have.lengthOf(2e6);
+  });
+
+  it("resolves with its whole output from an executable", async () => {
+    const result = await ExecuteFile(
+      process.execPath,
+      ["-e", "process.stdout.write('x'.repeat(2e6))"],
+      {},
+    );
+    expect(result.stdout).to.have.lengthOf(2e6);
+  });
+});

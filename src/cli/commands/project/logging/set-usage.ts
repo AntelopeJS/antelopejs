@@ -32,6 +32,19 @@ const OPTION_PAIRINGS: OptionPairing[] = [
   },
 ];
 
+const OPPOSITE_OPTIONS: [SettingOption, SettingOption][] = [
+  ["enable", "disable"],
+  ["enableModuleTracking", "disableModuleTracking"],
+];
+
+const NON_EMPTY_OPTIONS: SettingOption[] = [
+  "includeModule",
+  "excludeModule",
+  "removeInclude",
+  "removeExclude",
+  "dateFormat",
+];
+
 export const SET_COMMAND = "ajs project logging set";
 
 export const SET_OPTION_FLAGS: Record<SettingOption, string> = {
@@ -75,6 +88,26 @@ function pairingError(pairing: OptionPairing): CliError {
   });
 }
 
+function oppositeError([enable, disable]: [
+  SettingOption,
+  SettingOption,
+]): CliError {
+  return new CliError({
+    title: `${SET_OPTION_FLAGS[enable]} and ${SET_OPTION_FLAGS[disable]} cannot be used together`,
+    fixes: ["Pass only one of them"],
+    exitCode: USAGE_EXIT_CODE,
+  });
+}
+
+function emptyValueError(option: SettingOption): CliError {
+  return new CliError({
+    title: `${SET_OPTION_FLAGS[option]} needs a value`,
+    reason: "The value it was given is empty.",
+    fixes: [`Pass a value, or leave ${SET_OPTION_FLAGS[option]} out`],
+    exitCode: USAGE_EXIT_CODE,
+  });
+}
+
 function missingTerminalError(): NeedsInputError {
   const palette = getProcessPalette();
   return new NeedsInputError({
@@ -89,9 +122,10 @@ function missingTerminalError(): NeedsInputError {
 
 /**
  * Rejects a command line that cannot be carried out, before any work: an
- * option given without the one it goes with, or an interactive run (asked
- * with `--interactive` or implied by giving no setting) when nobody can
- * answer its questions.
+ * option given without the one it goes with or together with its opposite, an
+ * empty module name or date format, or an interactive run (asked with
+ * `--interactive` or implied by giving no setting) when nobody can answer its
+ * questions. An empty `--format` is valid: it restores the built-in format.
  */
 export function assertSetUsage(options: SetOptions, prompter: Prompter): void {
   const brokenPairing = OPTION_PAIRINGS.find(
@@ -101,6 +135,18 @@ export function assertSetUsage(options: SetOptions, prompter: Prompter): void {
   );
   if (brokenPairing) {
     throw pairingError(brokenPairing);
+  }
+  const opposites = OPPOSITE_OPTIONS.find(
+    ([enable, disable]) => options[enable] && options[disable],
+  );
+  if (opposites) {
+    throw oppositeError(opposites);
+  }
+  const emptyOption = NON_EMPTY_OPTIONS.find(
+    (option) => options[option] === "",
+  );
+  if (emptyOption) {
+    throw emptyValueError(emptyOption);
   }
   if (isInteractiveRun(options) && !prompter.isInteractive) {
     throw missingTerminalError();

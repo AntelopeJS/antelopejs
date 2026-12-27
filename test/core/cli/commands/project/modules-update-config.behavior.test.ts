@@ -11,6 +11,7 @@ import {
   expectUnknownEnvironment,
 } from "../../../../helpers/cli-error";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
+import { stubLoadedConfig } from "../../fixtures";
 describe("project modules behavior: update-config", () => {
   afterEach(() => {
     sinon.restore();
@@ -50,6 +51,7 @@ describe("project modules behavior: update-config", () => {
 
   it("errors when no modules are installed for update", async () => {
     sinon.stub(common, "readConfig").resolves({ name: "proj", modules: {} });
+    stubLoadedConfig();
     const errorStub = sinon.stub(cliUi, "error");
     sinon.stub(cliUi, "info");
 

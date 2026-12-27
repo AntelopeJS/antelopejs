@@ -1,8 +1,22 @@
 import { expect } from "chai";
 
-import { redactSecrets } from "../../../src/core/output";
+import { redactSecrets, remoteFolderName } from "../../../src/core/output";
 
 const PASSWORD = "pw";
+
+describe("remoteFolderName", () => {
+  it("gives remotes that differ only in punctuation their own folder", () => {
+    const names = [
+      "https://host/org/my-mod.git",
+      "https://host/org/my_mod.git",
+      "https://host/org/my.mod.git",
+      "https://host/org-my/mod.git",
+    ].map(remoteFolderName);
+
+    expect(new Set(names)).to.have.lengthOf(names.length);
+    names.forEach((name) => expect(name).to.match(/^\w+$/));
+  });
+});
 
 describe("redactSecrets", () => {
   const redacted: [string, string][] = [

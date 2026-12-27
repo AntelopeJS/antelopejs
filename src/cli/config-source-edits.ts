@@ -251,10 +251,27 @@ function emptiedObjectEdit(
     : undefined;
 }
 
+/** The comments above `property` that no blank line separates from it. */
+function attachedComments(
+  layout: SourceLayout,
+  property: TypeScript.ObjectLiteralElementLike,
+): TypeScript.CommentRange[] {
+  const { ts, sourceFile } = layout;
+  const text = sourceFile.text;
+  const leading =
+    ts.getLeadingCommentRanges(text, property.getFullStart()) ?? [];
+  const isBeforeBlankLine = leading.map((comment, index) => {
+    const nextStart =
+      leading.at(index + 1)?.pos ?? property.getStart(sourceFile);
+    return /\n[\t ]*\r?\n/.test(text.slice(comment.end, nextStart));
+  });
+  return leading.slice(isBeforeBlankLine.lastIndexOf(true) + 1);
+}
+
 /**
  * Deletes `property` from `object`. A property alone on its line goes with
- * that line, the comment lines above it and the comments after it; one that
- * shares its line with other code leaves the line break in place.
+ * that line, the comment lines right above it and the comments after it; one
+ * that shares its line with other code leaves the line break in place.
  */
 export function removalEdit(
   layout: SourceLayout,
@@ -265,11 +282,10 @@ export function removalEdit(
   const text = sourceFile.text;
   const start = property.getStart(sourceFile);
   const afterComma = commaEnd(sourceFile, object, property) ?? property.end;
-  const leading =
-    layout.ts.getLeadingCommentRanges(text, property.getFullStart()) ?? [];
   const firstOwn =
-    leading.find((comment) => startsOwnLine(text, comment.pos))?.pos ??
-    (startsOwnLine(text, start) ? start : undefined);
+    attachedComments(layout, property).find((comment) =>
+      startsOwnLine(text, comment.pos),
+    )?.pos ?? (startsOwnLine(text, start) ? start : undefined);
   if (firstOwn !== undefined) {
     const emptied = emptiedObjectEdit(layout, object, firstOwn, afterComma);
     if (emptied) {
@@ -285,9 +301,10 @@ export function removalEdit(
   }
   const properties = object.properties;
   const index = properties.indexOf(property);
-  const next = properties.at(index + 1);
-  if (next) {
-    return { start, end: next.getStart(sourceFile), text: "" };
+  if (index < properties.length - 1) {
+    const ownEnd = clearLineEnd(layout, afterComma) ?? afterComma;
+    const blanks = text.slice(ownEnd).match(/^\s*/)?.[0].length ?? 0;
+    return { start, end: ownEnd + blanks, text: "" };
   }
   if (index > 0) {
     return { start: properties[index - 1].end, end: property.end, text: "" };

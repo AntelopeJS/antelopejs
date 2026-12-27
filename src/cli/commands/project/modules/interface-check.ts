@@ -1,4 +1,3 @@
-import type { AntelopeConfig } from "@antelopejs/interface-core/config";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { eq, valid } from "semver";
@@ -7,6 +6,8 @@ import {
   interfaceRangesModule,
   type ProjectInterfaceCheck,
 } from "../../../../core/build";
+import { ConfigLoader, type LoadedConfig } from "../../../../core/config";
+import { NodeFileSystem } from "../../../../core/filesystem";
 import {
   type DependencyBump,
   type InterfaceBump,
@@ -28,14 +29,13 @@ import {
 } from "../../../../core/output";
 import { resolvePackage } from "../../../../utils";
 import { scopedCommand } from "../../shared/next-steps";
-import { refreshModuleLocks } from "./module-locks";
+import { moduleCachePath, refreshModuleLocks } from "./module-locks";
 
 /** How a modules command checks the interface packages of the project. */
 export interface InterfaceCheckOptions {
   project: string;
   env?: string;
   environments: string[];
-  config: AntelopeConfig;
   /** The command that runs the check, suggested again with `--fix`. */
   command: string;
   /** Applies the bumps, then checks again. */
@@ -232,6 +232,20 @@ function ensureTargetInstalled(bump: RangeBump): void {
   });
 }
 
+/** One loaded configuration for each module cache the environments use. */
+async function configsByCache({
+  project,
+  environments,
+}: InterfaceCheckOptions): Promise<LoadedConfig[]> {
+  const loader = new ConfigLoader(new NodeFileSystem());
+  const configs = new Map<string, LoadedConfig>();
+  for (const env of environments) {
+    const config = await loader.load(project, env);
+    configs.set(moduleCachePath(project, config), config);
+  }
+  return [...configs.values()];
+}
+
 async function applyBumps(
   bumps: Exclude<InterfaceBump, DependencyBump>[],
   options: InterfaceCheckOptions,
@@ -248,14 +262,13 @@ async function applyBumps(
   for (const [folder, folderBumps] of ranges) {
     await applyRangeBumps(folder, folderBumps);
   }
-  await refreshModuleLocks(
-    options.project,
-    options.config,
-    [...relocks.values()].map(({ moduleId, source }) => ({
-      id: moduleId,
-      source,
-    })),
-  );
+  const relocked = [...relocks.values()].map(({ moduleId, source }) => ({
+    id: moduleId,
+    source,
+  }));
+  for (const config of await configsByCache(options)) {
+    await refreshModuleLocks(options.project, config, relocked);
+  }
 }
 
 function warnDrift(bumps: InterfaceBump[], options: InterfaceCheckOptions) {

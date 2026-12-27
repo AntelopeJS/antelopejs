@@ -1,5 +1,6 @@
 import { expect } from "chai";
-import { mkdtemp, rm } from "node:fs/promises";
+import type { Command } from "commander";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import sinon from "sinon";
@@ -18,6 +19,13 @@ const MODULE_WITH_TESTS = {
   name: "modA",
   antelopeJs: { test: "antelope.test.ts" },
 };
+
+function helpOf(command: Command): string {
+  let help = "";
+  command.configureOutput({ writeOut: (text) => (help += text) });
+  command.outputHelp();
+  return help;
+}
 
 describe("module test behavior", () => {
   afterEach(() => {
@@ -144,5 +152,42 @@ describe("module test behavior", () => {
       path.resolve("/tmp/a.test.ts"),
       path.resolve("/tmp/b.test.ts"),
     ]);
+  });
+  it("shows an example whose test file is inside the module it names", async () => {
+    sinon
+      .stub(common, "readModuleManifest")
+      .resolves({ version: "1.0.0", ...MODULE_WITH_TESTS });
+    sinon.stub(getProcessUi(), "message");
+    const testStub = sinon.stub(testModuleModule, "TestModule").resolves(0);
+    const example = /ajs module test (.* -f .*)/.exec(helpOf(cmdTest()))?.[1];
+
+    await cmdTest().parseAsync(["node", "test", ...(example ?? "").split(" ")]);
+
+    expect(testStub.firstCall.args.slice(0, 2)).to.deep.equal([
+      path.resolve("modules/my-module"),
+      [path.resolve("modules/my-module/test/auth.test.ts")],
+    ]);
+  });
+});
+
+describe("module test with a malformed package.json", () => {
+  it("names the package.json that is not valid JSON", async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), "ajs-bad-module-"));
+    const manifestPath = path.join(directory, "package.json");
+    await writeFile(manifestPath, "{ garbage");
+
+    try {
+      const failure = await rejectionOf(
+        moduleTestCommand(directory, { file: [] }),
+      );
+
+      expectInstanceOf(failure, CliError);
+      expect(failure.problem.title).to.equal(
+        `${manifestPath} is not valid JSON`,
+      );
+      expect(failure.problem.reason).to.include("JSON");
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 });

@@ -8,7 +8,9 @@ import { ModuleCache } from "../../../core/modules";
 import {
   getProcessUi,
   info,
+  isQuietRun,
   loadChildProcess,
+  QUIET_ENVIRONMENT_VARIABLE,
   reportFailure,
   warning,
 } from "../../../core/output";
@@ -28,6 +30,7 @@ interface RunnerEnv extends NodeJS.ProcessEnv {
   ANTELOPE_PROJECT_PATH: string;
   ANTELOPE_ENV?: string;
   ANTELOPE_WATCH: string;
+  ANTELOPE_INTERACTIVE: string;
   ANTELOPE_VERBOSE?: string;
 }
 
@@ -87,6 +90,7 @@ function buildRunnerScript(entryPath: string): string {
       process.env.ANTELOPE_ENV,
       {
         watch: process.env.ANTELOPE_WATCH === 'true',
+        interactive: process.env.ANTELOPE_INTERACTIVE === 'true',
         verbose: process.env.ANTELOPE_VERBOSE?.split(',') ?? undefined
       }
     ).catch(err => {
@@ -97,13 +101,18 @@ function buildRunnerScript(entryPath: string): string {
 }
 
 function buildRunnerEnv(options: DevCommandOptions): RunnerEnv {
-  return {
+  const env: RunnerEnv = {
     ...withoutProjectEnv(process.env),
     ANTELOPE_PROJECT_PATH: options.project,
     ANTELOPE_ENV: options.env,
     ANTELOPE_WATCH: options.watch ? "true" : "false",
+    ANTELOPE_INTERACTIVE: options.interactive ? "true" : "false",
     ANTELOPE_VERBOSE: options.verbose?.join(","),
   };
+  if (isQuietRun()) {
+    env[QUIET_ENVIRONMENT_VARIABLE] = "1";
+  }
+  return env;
 }
 
 async function cleanupRunner(
@@ -226,7 +235,10 @@ export async function executeDevCommand(
   options: DevCommandOptions,
 ): Promise<void> {
   const runOptions = withCommandVerbose(this, options);
-  const hasProject = await validateProjectExists(runOptions.project);
+  const hasProject = await validateProjectExists(
+    runOptions.project,
+    runOptions.env,
+  );
   if (!hasProject) {
     return;
   }

@@ -183,7 +183,7 @@ describe("ConfigLoader environment overrides of typed fields", () => {
     });
   }
 
-  it('reads the override text "8080" of a number field as 8080', async () => {
+  it('reads the override text "8080" of an integer field as 8080', async () => {
     const config = await overriding(
       "modules.api.exportPriority.db@beta",
       "8080",
@@ -203,13 +203,13 @@ describe("ConfigLoader environment overrides of typed fields", () => {
     });
   }
 
-  for (const text of ["abc", "", " ", "Infinity"]) {
-    it(`refuses the override text ${JSON.stringify(text)} for a number field`, async () => {
+  for (const text of ["abc", "", " ", "Infinity", "1.5"]) {
+    it(`refuses the override text ${JSON.stringify(text)} for an integer field`, async () => {
       await assert.rejects(
         overriding("modules.api.exportPriority.db@beta", text),
         {
           message:
-            "Configuration field 'modules.api.exportPriority.db@beta' does not hold a number after templates and environment overrides.",
+            "Configuration field 'modules.api.exportPriority.db@beta' does not hold an integer after templates and environment overrides.",
         },
       );
     });

@@ -87,6 +87,7 @@ describe("getInstallCommand in a pnpm workspace", () => {
     "modules/[ab]pp",
     "modules/[!b]pp",
     "modules/ap?",
+    "!(other)/*",
   ]) {
     it(`installs a member the glob ${pattern} lists through its workspace`, async () => {
       const fs = await workspace(`packages:\n  - '${pattern}'\n`);

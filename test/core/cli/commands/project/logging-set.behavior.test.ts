@@ -398,3 +398,58 @@ describe("project logging set without a terminal", () => {
     expect(stubs.readConfig.called).to.equal(false);
   });
 });
+
+describe("project logging set with values it cannot apply", () => {
+  useSetCommandSandbox(false);
+
+  [
+    "--include-module",
+    "--exclude-module",
+    "--remove-include",
+    "--remove-exclude",
+    "--date-format",
+  ].forEach((flag) =>
+    it(`rejects an empty ${flag} before reading the project`, async () => {
+      const stubs = stubSetCommand({ name: "test-project" });
+
+      const cliError = await captureCliError(() =>
+        runSet("--disable", flag, ""),
+      );
+
+      expect(cliError.exitCode).to.equal(USAGE_EXIT_CODE);
+      expect(cliError.problem.title).to.equal(`${flag} needs a value`);
+      expect(stubs.readConfig.called).to.equal(false);
+      expect(stubs.writeConfig.called).to.equal(false);
+    }),
+  );
+
+  [
+    ["--enable", "--disable"],
+    ["--enable-module-tracking", "--disable-module-tracking"],
+  ].forEach(([enable, disable]) =>
+    it(`rejects ${enable} with ${disable} before reading the project`, async () => {
+      const stubs = stubSetCommand({ name: "test-project" });
+
+      const cliError = await captureCliError(() => runSet(disable, enable));
+
+      expect(cliError.exitCode).to.equal(USAGE_EXIT_CODE);
+      expect(cliError.problem.title).to.equal(
+        `${enable} and ${disable} cannot be used together`,
+      );
+      expect(stubs.readConfig.called).to.equal(false);
+      expect(stubs.writeConfig.called).to.equal(false);
+    }),
+  );
+
+  it("saves an empty template, which restores the built-in format of a level", async () => {
+    const config: AntelopeConfig = {
+      name: "test-project",
+      logging: { formatter: { "10": DEBUG_TEMPLATE } },
+    };
+    stubSetCommand(config);
+
+    await runSet("--level", "debug", "--format", "");
+
+    expect(config.logging?.formatter).to.deep.equal({ "10": "" });
+  });
+});

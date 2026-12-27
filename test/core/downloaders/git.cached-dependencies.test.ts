@@ -6,6 +6,7 @@ import {
   registerGitDownloader,
 } from "../../../src/core/downloaders";
 import { ModuleCache } from "../../../src/core/modules";
+import { remoteFolderName } from "../../../src/core/output";
 import {
   leaseNameOf,
   startIdleProcess,
@@ -14,7 +15,7 @@ import {
 import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
 
 const REMOTE = "https://github.com/org/repo.git";
-const NAME = REMOTE.replace(/[^a-zA-Z0-9_]/g, "_");
+const NAME = remoteFolderName(REMOTE);
 const MANIFEST = JSON.stringify({
   name: "repo",
   version: "1.0.0",

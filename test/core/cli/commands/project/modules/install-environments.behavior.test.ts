@@ -12,8 +12,14 @@ import {
   ModuleManifest,
 } from "../../../../../../src/core/modules";
 import { cliUiModule as cliUi } from "../../../../../../src/core/output";
-import { stubLoadedConfig } from "../../../fixtures";
-import { installFixture, stubTaskOutput } from "./install-fixtures";
+import { fakePrompts } from "../../../../../helpers/fake-prompts";
+import { loadedConfig, stubLoadedConfig } from "../../../fixtures";
+import {
+  installFixture,
+  MOD_A,
+  MOD_B,
+  stubTaskOutput,
+} from "./install-fixtures";
 
 describe("project modules install behavior: analyzes all environments when none is specified", () => {
   const fixture = installFixture();
@@ -52,9 +58,11 @@ describe("project modules install behavior: analyzes all environments when none 
     const cmd = cmdInstall();
     await cmd.parseAsync(["node", "test", "--project", "/tmp/project"]);
 
-    expect(loadStub.callCount).to.equal(2);
-    expect(loadStub.getCall(0).args[1]).to.equal("staging");
-    expect(loadStub.getCall(1).args[1]).to.equal("prod");
+    expect(loadStub.args.map(([, environment]) => environment)).to.deep.equal([
+      "default",
+      "staging",
+      "prod",
+    ]);
   });
 
   it("respects the env option when provided", async () => {
@@ -100,5 +108,89 @@ describe("project modules install behavior: analyzes all environments when none 
 
     expect(loadStub.calledOnce).to.equal(true);
     expect(loadStub.firstCall.args[1]).to.equal("staging");
+  });
+});
+
+describe("project modules install behavior: completes the environments that miss an interface", () => {
+  const fixture = installFixture();
+
+  it("adds the module chosen once to every environment that misses the interface", async () => {
+    const { addStub, configLoad } = fixture.stubUnresolvedImport(
+      [MOD_A, MOD_B],
+      fixture.ifaceName,
+      { [fixture.ifaceName]: "test-iface" },
+      [],
+      { staging: {}, prod: {} },
+    );
+    configLoad.withArgs(sinon.match.string, "default").resolves(loadedConfig());
+    const prompts = fakePrompts({ answers: [MOD_B] });
+
+    await cmdInstall().parseAsync([
+      "node",
+      "test",
+      "--project",
+      "/tmp/project",
+    ]);
+
+    expect(prompts.asked).to.have.length(1);
+    expect(
+      addStub.args.map(([modules, { env }]) => ({ env, modules })),
+    ).to.deep.equal([
+      { env: "staging", modules: ["pkg:modB@2.0.0"] },
+      { env: "prod", modules: ["pkg:modB@2.0.0"] },
+    ]);
+  });
+
+  it("adds a module that the base configuration misses to it only, as every environment inherits it", async () => {
+    const { addStub } = fixture.stubUnresolvedImport(
+      [MOD_A],
+      fixture.ifaceName,
+      { [fixture.ifaceName]: "test-iface" },
+      [],
+      { staging: {}, prod: {} },
+    );
+
+    await cmdInstall().parseAsync([
+      "node",
+      "test",
+      "--project",
+      "/tmp/project",
+    ]);
+
+    expect(
+      addStub.args.map(([modules, { env }]) => ({ env, modules })),
+    ).to.deep.equal([{ env: "default", modules: ["pkg:modA@1.0.0"] }]);
+  });
+
+  it("leaves the base configuration alone when an environment has its own module for the interface", async () => {
+    const { addStub, configLoad, output, warningStub } =
+      fixture.stubUnresolvedImport(
+        [MOD_A],
+        fixture.ifaceName,
+        { [fixture.ifaceName]: "test-iface" },
+        [],
+        { staging: {}, prod: {} },
+      );
+    configLoad.withArgs(sinon.match.string, "prod").resolves(loadedConfig());
+
+    await cmdInstall().parseAsync([
+      "node",
+      "test",
+      "--project",
+      "/tmp/project",
+    ]);
+
+    expect(addStub.args.map(([, { env }]) => env)).to.deep.equal(["staging"]);
+    expect(
+      warningStub.calledOnceWithExactly(
+        sinon.match(
+          "missing in default but not in prod, so no module was added to the base configuration. Run 'ajs project modules install --env default' to add one for every environment",
+        ),
+      ),
+    ).to.equal(true);
+    expect(output.summary.firstCall.args[0]).to.deep.include({
+      headline:
+        "1 module added to antelope.config.ts, 1 import still unresolved",
+    });
   });
 });

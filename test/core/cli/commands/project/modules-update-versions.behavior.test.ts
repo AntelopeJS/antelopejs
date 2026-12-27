@@ -145,7 +145,7 @@ describe("project modules behavior: update-versions", () => {
 });
 
 async function updateInProduction(
-  production: NonNullable<AntelopeConfig["modules"]>,
+  production: AntelopeConfig["modules"],
 ): Promise<AntelopeConfig["modules"]> {
   const config: AntelopeConfig = {
     name: "proj",
@@ -210,6 +210,12 @@ describe("project modules behavior: update-versions in an environment", () => {
   it("adds only source for a module the environment does not list", async () => {
     expect(await updateInProduction({ web: "1.0.0" })).to.deep.equal({
       web: "1.0.0",
+      db: { source: { type: "package", package: "db", version: "2.0.0" } },
+    });
+  });
+
+  it("updates the modules an environment only inherits", async () => {
+    expect(await updateInProduction(undefined)).to.deep.equal({
       db: { source: { type: "package", package: "db", version: "2.0.0" } },
     });
   });

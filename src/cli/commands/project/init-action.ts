@@ -13,6 +13,7 @@ import {
   type PackageManagerName,
   type Prompter,
   Spinner,
+  USAGE_EXIT_CODE,
 } from "../../../core/output";
 import { readConfig, writeConfig } from "../../common";
 import { CORE_PACKAGE_NAME } from "../../core-version";
@@ -233,6 +234,19 @@ function projectPrompter(
   });
 }
 
+function assertProjectName(name: string | undefined): void {
+  if (name === "") {
+    throw new CliError({
+      title: "--name needs a value",
+      reason: "The value it was given is empty.",
+      fixes: [
+        `Pass ${NAME_FLAG}, or leave it out to use the name of the directory`,
+      ],
+      exitCode: USAGE_EXIT_CODE,
+    });
+  }
+}
+
 function askProjectName(
   prompter: Prompter,
   options: ProjectInitOptions,
@@ -262,6 +276,7 @@ export async function projectInitCommand(
   project: string,
   options: ProjectInitOptions = {},
 ): Promise<void> {
+  assertProjectName(options.name);
   const projectPath = path.resolve(project);
   const prompter = projectPrompter(project, options);
   await ensureProjectPathAvailable(projectPath);

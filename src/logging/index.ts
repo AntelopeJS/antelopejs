@@ -89,7 +89,7 @@ function resolveLevelValue(level: number | string): number {
       return levelMap[normalized];
     }
     const numeric = Number(level);
-    if (!Number.isNaN(numeric)) {
+    if (level.trim() !== "" && !Number.isNaN(numeric)) {
       return numeric;
     }
     return levelMap.warn;
@@ -264,6 +264,7 @@ function registerLogHandler(): void {
 
 export function setupAntelopeProjectLogging(config?: AntelopeLogging): void {
   loggingConfig = mergeDeep({}, defaultConfigLogging, config);
+  loggingConfig.channelFilter &&= { ...loggingConfig.channelFilter };
   clearChannelCache();
 
   if (eventLogUnregister) {

@@ -1,0 +1,125 @@
+import type {
+  AntelopeConfig,
+  AntelopeModuleConfig,
+} from "@antelopejs/interface-core/config";
+import { expect } from "chai";
+import assert from "node:assert/strict";
+import sinon from "sinon";
+
+import {
+  ConfigLoader,
+  tsConfigFileModule as tsConfigFile,
+} from "../../../src/core/config";
+import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
+
+describe("ConfigLoader on environments, overrides and module files", () => {
+  let fs: InMemoryFileSystem;
+
+  async function load(
+    config: Omit<AntelopeConfig, "cacheFolder">,
+    environment?: string,
+    variables: Record<string, string> = {},
+  ) {
+    sinon.stub(tsConfigFile, "loadTsConfigFile").resolves(config);
+    return new ConfigLoader(fs).load(
+      "/project",
+      environment,
+      undefined,
+      (name) => new Map(Object.entries(variables)).get(name),
+    );
+  }
+
+  beforeEach(async () => {
+    fs = new InMemoryFileSystem();
+    await fs.writeFile("/project/antelope.config.ts", "");
+  });
+  afterEach(() => sinon.restore());
+
+  it("keeps the version of a shorthand module the environment configures", async () => {
+    const { modules } = await load(
+      {
+        name: "app",
+        modules: { api: "^1.0.0" },
+        environments: {
+          production: { modules: { api: { config: { port: 8080 } } } },
+        },
+      },
+      "production",
+    );
+
+    expect(modules.api).to.deep.include({
+      source: { type: "package", package: "api", version: "^1.0.0" },
+      config: { port: 8080 },
+    });
+  });
+
+  it("skips an override into a module that only another environment declares", async () => {
+    const config = {
+      name: "app",
+      environments: { production: { modules: { db: { version: "1.0.0" } } } },
+      envOverrides: { DB_URL: "modules.db.config.url" },
+    };
+
+    expect(
+      (await load(config, undefined, { DB_URL: "x" })).modules,
+    ).to.deep.equal({});
+    sinon.restore();
+    expect(
+      (await load(config, "production", { DB_URL: "x" })).modules.db.config,
+    ).to.deep.equal({ url: "x" });
+  });
+
+  const overridingApi = (
+    field: string,
+    module: string | AntelopeModuleConfig,
+  ) => ({
+    name: "app",
+    modules: { api: module },
+    envOverrides: { API: `modules.api.${field}` },
+  });
+
+  for (const module of ["1.0.0", { version: "1.0.0" }]) {
+    it(`sets the version of a module declared as ${JSON.stringify(module)}`, async () => {
+      const { modules } = await load(
+        overridingApi("version", module),
+        undefined,
+        {
+          API: "2.0.0",
+        },
+      );
+
+      expect(modules.api.source).to.deep.equal({
+        type: "package",
+        package: "api",
+        version: "2.0.0",
+      });
+    });
+  }
+
+  it("refuses to disable a module instead of loading it anyway", async () => {
+    const config = overridingApi("disabled", { version: "1.0.0" });
+    await assert.rejects(
+      load(config, undefined, { API: "true" }),
+      /cannot disable a module/,
+    );
+    sinon.restore();
+    expect(
+      (await load(config, undefined, { API: "false" })).modules,
+    ).to.have.property("api");
+  });
+
+  const plainConfig = { name: "app", modules: { api: "1.0.0" } };
+
+  it("names the file that is not valid JSON", async () => {
+    await fs.writeFile("/project/antelope.api.json", "{port: 1}");
+    await assert.rejects(load(plainConfig), /antelope\.api\.json/);
+  });
+
+  it("reads a file that starts with a byte order mark", async () => {
+    await fs.writeFile("/project/antelope.api.json", '\uFEFF{"port":1}');
+
+    expect((await load(plainConfig)).modules.api.config).to.deep.equal({
+      port: 1,
+    });
+  });
+});

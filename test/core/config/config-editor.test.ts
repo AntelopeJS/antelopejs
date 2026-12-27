@@ -124,3 +124,135 @@ describe("config editor", () => {
     ).to.throw(ConfigEditError);
   });
 });
+
+describe("config editor on declarations it cannot read", () => {
+  const change = { disabled: true };
+
+  for (const [label, source] of [
+    [
+      "a `modules` given by name",
+      'const modules = { api: "1.0.0" };\nexport default {\n  modules,\n};\n',
+    ],
+    [
+      "a `modules` that a spread may give",
+      "export default {\n  ...base,\n};\n",
+    ],
+    [
+      "a module given by name",
+      "export default {\n  modules: {\n    api,\n  },\n};\n",
+    ],
+    [
+      "a module that a spread may give",
+      "export default {\n  modules: {\n    ...shared,\n  },\n};\n",
+    ],
+    [
+      "a module under a computed key",
+      'export default {\n  modules: {\n    [key]: "1.0.0",\n  },\n};\n',
+    ],
+  ]) {
+    it(`refuses to save or remove ${label}`, () => {
+      expect(() => setModuleEntry(ts, FILE, source, "api", change)).to.throw(
+        ConfigEditError,
+      );
+      expect(() => removeModuleEntry(ts, FILE, source, "api")).to.throw(
+        ConfigEditError,
+      );
+    });
+  }
+
+  it("refuses to rewrite a field given by name, or remove one a spread may give", () => {
+    const entry = (fields: string) =>
+      `export default {\n  modules: {\n    api: { ${fields} },\n  },\n};\n`;
+
+    expect(() =>
+      setModuleEntry(ts, FILE, entry("source, config"), "api", { config: 1 }),
+    ).to.throw(ConfigEditError);
+    expect(() =>
+      setModuleEntry(ts, FILE, entry("...shared"), "api", {
+        disabled: undefined,
+      }),
+    ).to.throw(ConfigEditError);
+  });
+
+  it("adds a module beside others given by name", () => {
+    const source = "export default {\n  modules: {\n    api,\n  },\n};\n";
+
+    expect(setModuleEntry(ts, FILE, source, "dms", change)).to.contain(
+      "    api,\n    dms: {\n",
+    );
+  });
+});
+
+describe("config editor on values a literal cannot hold", () => {
+  for (const [label, value] of [
+    ["a RegExp", /dev/],
+    ["a Date", new Date(0)],
+    ["an infinite number", Number.POSITIVE_INFINITY],
+    ["a function", () => 1],
+  ] as const) {
+    it(`refuses to write ${label}`, () => {
+      expect(() =>
+        setModuleEntry(ts, FILE, CONFIG, "api", { config: { list: [value] } }),
+      ).to.throw(ConfigEditError);
+    });
+  }
+});
+
+describe("config editor around comments and line ends", () => {
+  const change = { disabled: true };
+  const modules = (...lines: string[]) =>
+    ["export default {", "  modules: {", ...lines, "  },", "};", ""].join("\n");
+  const added = ["    dms: {", "      disabled: true,", "    },"];
+
+  for (const [label, before, after] of [
+    [
+      "before the comma",
+      '    api: "1" /* pinned */,',
+      '    api: "1" /* pinned */,',
+    ],
+    ["after the comma", '    api: "1", // pinned', '    api: "1", // pinned'],
+    ["with no comma", '    api: "1" // pinned', '    api: "1", // pinned'],
+  ]) {
+    it(`keeps a comment ${label} on its line when it adds a module`, () => {
+      expect(setModuleEntry(ts, FILE, modules(before), "dms", change)).to.equal(
+        modules(after, ...added),
+      );
+    });
+  }
+
+  for (const line of [
+    '    api: "1", // pinned',
+    '    api: "1" /* pinned */,',
+  ]) {
+    it(`removes ${line.trim()} with its comment and its line`, () => {
+      const other = '    other: "2",';
+
+      expect(removeModuleEntry(ts, FILE, modules(line, other), "api")).to.equal(
+        modules(other),
+      );
+    });
+  }
+
+  it("indents like the configuration, not like a comment above it", () => {
+    const header = "/**\n * Demo.\n */\n";
+
+    expect(
+      setModuleEntry(
+        ts,
+        FILE,
+        header + modules('    api: "1",'),
+        "dms",
+        change,
+      ),
+    ).to.equal(header + modules('    api: "1",', ...added));
+  });
+
+  it("keeps the CRLF line ends of the file", () => {
+    const crlf = (text: string) => text.replaceAll("\n", "\r\n");
+    const source = crlf(modules('    api: "1",'));
+    const edited = setModuleEntry(ts, FILE, source, "dms", change);
+
+    expect(edited).to.equal(crlf(modules('    api: "1",', ...added)));
+    expect(removeModuleEntry(ts, FILE, edited, "dms")).to.equal(source);
+  });
+});

@@ -1,9 +1,11 @@
 import type {
   AntelopeConfig,
   AntelopeModuleConfig,
+  ModuleSource,
 } from "@antelopejs/interface-core/config";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import {
   ConfigLoader,
@@ -33,7 +35,10 @@ import {
 } from "../../../../core/output";
 import { writeConfig } from "../../../common";
 import { scopedCommand } from "../../shared/next-steps";
-import { resolveProjectContext } from "../../shared/project-command";
+import {
+  type ProjectContext,
+  resolveProjectContext,
+} from "../../shared/project-command";
 import { isObject, isString } from "../../../../utils";
 import { createModuleRegistry, openModuleCache } from "./module-locks";
 
@@ -47,6 +52,11 @@ interface AddOptions {
   project: string;
   env?: string;
   ignoreCache?: boolean;
+  /**
+   * The source an interface repository declares for a module, by the argument
+   * that names the module. Its fields win over those the argument gives.
+   */
+  declaredSources?: ReadonlyMap<string, ModuleSource>;
 }
 
 /** A module entry a source handler resolves, with the source it resolved. */
@@ -73,15 +83,21 @@ type ModuleAddOutcome =
   | {
       status: "added";
       moduleName: string;
-      moduleConfig: AntelopeModuleConfig | string;
+      moduleConfig: ResolvedModuleConfig | string;
+      /** Still running: the module is added once the configuration is written. */
+      task: TaskHandle;
     }
   | { status: Exclude<AddStatus, "added">; moduleName: string };
+
+type AddedModule = Extract<ModuleAddOutcome, { status: "added" }>;
 
 interface AddContext {
   options: AddOptions;
   registry: DownloaderRegistry;
   cache: ModuleCache;
   existingModules: LoadedConfig["modules"];
+  /** The entries of the configuration file, the disabled ones included. */
+  declaredModules: NonNullable<AntelopeConfig["modules"]>;
 }
 
 interface SourceReference {
@@ -100,8 +116,7 @@ function sourceReference(moduleConfig: ResolvedModuleConfig | string): string {
 
 async function createAddContext(
   options: AddOptions,
-  config: AntelopeConfig,
-  environment: string,
+  { config, environment, environmentConfig }: ProjectContext,
   locks: ModuleLockStore,
 ): Promise<AddContext> {
   const loader = new ConfigLoader(new NodeFileSystem());
@@ -109,17 +124,33 @@ async function createAddContext(
   return {
     options,
     registry: createModuleRegistry(locks, "record"),
-    cache: await openModuleCache(options.project, config),
+    cache: await openModuleCache(options.project, antelopeConfig),
     existingModules: antelopeConfig.modules,
+    declaredModules: { ...config.modules, ...environmentConfig.modules },
   };
 }
 
-function resolveModule(module: string, options: AddOptions) {
+async function resolveModule(
+  module: string,
+  options: AddOptions,
+): Promise<ModuleEntry> {
   const handler = handlers.get(options.mode);
   if (!handler) {
     throw new CliError({ title: `Unknown module source '${options.mode}'` });
   }
-  return handler(module, options);
+  const [name, entry] = await handler(module, options);
+  if (isString(entry)) {
+    return [name, entry];
+  }
+  const declared = Object.fromEntries(
+    Object.entries(options.declaredSources?.get(module) ?? {}).filter(
+      ([, value]) => value !== undefined,
+    ),
+  );
+  return [
+    name,
+    { ...entry, source: Object.assign({}, entry.source, declared) },
+  ];
 }
 
 async function downloadModule(
@@ -145,21 +176,75 @@ async function downloadModule(
   }
 }
 
+/** One module to add, resolved, with the modules the command names before it. */
+interface AddRequest {
+  module: string;
+  resolution: Promise<ModuleEntry>;
+  earlier: Promise<ModuleEntry>[];
+}
+
+function sourceOf(moduleConfig: ResolvedModuleConfig | string) {
+  return isString(moduleConfig) ? moduleConfig : moduleConfig.source;
+}
+
+/**
+ * Whether the command names the same module before `request`. Throws when it
+ * names another module there that takes the same name.
+ */
+async function isRepeated(
+  request: AddRequest,
+  [name, moduleConfig]: ModuleEntry,
+): Promise<boolean> {
+  const settled = await Promise.allSettled(request.earlier);
+  const sameName = settled
+    .flatMap((result) => (result.status === "fulfilled" ? [result.value] : []))
+    .find(([earlierName]) => earlierName === name);
+  if (!sameName) {
+    return false;
+  }
+  if (isDeepStrictEqual(sourceOf(sameName[1]), sourceOf(moduleConfig))) {
+    return true;
+  }
+  throw new CliError({
+    title: `Could not add ${request.module}`,
+    reason: `The command already adds another module named ${name}.`,
+    fixes: [
+      `Declare one of them under another name in the modules of ${TS_CONFIG_FILE}`,
+    ],
+  });
+}
+
 async function addResolvedModule(
   context: AddContext,
-  [moduleName, moduleConfig]: ModuleEntry,
+  request: AddRequest,
+  entry: ModuleEntry,
   task: TaskHandle,
 ): Promise<ModuleAddOutcome> {
-  const palette = getProcessPalette();
-  const name = palette.bold(moduleName);
+  const [moduleName, moduleConfig] = entry;
+  const name = getProcessPalette().bold(moduleName);
   if (Object.hasOwn(context.existingModules, moduleName)) {
     task.skip(`Skipped ${name}: already in the project`);
     return { status: "skipped", moduleName };
   }
+  if (Object.hasOwn(context.declaredModules, moduleName)) {
+    task.skip(`Skipped ${name}: already in the project, but disabled`);
+    return { status: "skipped", moduleName };
+  }
+  if (await isRepeated(request, entry)) {
+    task.skip(`Skipped ${name}: given twice`);
+    return { status: "skipped", moduleName };
+  }
   task.update(`Downloading ${name}`);
   await downloadModule(context, moduleName, moduleConfig);
-  task.succeed(`Added ${name} ${palette.dim(sourceReference(moduleConfig))}`);
-  return { status: "added", moduleName, moduleConfig };
+  task.update(`Downloaded ${name}`);
+  return { status: "added", moduleName, moduleConfig, task };
+}
+
+function reportAdded({ moduleName, moduleConfig, task }: AddedModule): void {
+  const palette = getProcessPalette();
+  task.succeed(
+    `Added ${palette.bold(moduleName)} ${palette.dim(sourceReference(moduleConfig))}`,
+  );
 }
 
 /**
@@ -167,17 +252,17 @@ async function addResolvedModule(
  * download. A failure is reported once, with what / why / fix.
  */
 async function addModule(
-  module: string,
+  request: AddRequest,
   context: AddContext,
 ): Promise<ModuleAddOutcome> {
   const task = getProcessTasks().start(
-    `Adding ${getProcessPalette().bold(module)}`,
+    `Adding ${getProcessPalette().bold(request.module)}`,
   );
-  let moduleName = module;
+  let moduleName = request.module;
   try {
-    const entry = await resolveModule(module, context.options);
+    const entry = await request.resolution;
     moduleName = entry[0];
-    return await addResolvedModule(context, entry, task);
+    return await addResolvedModule(context, request, entry, task);
   } catch (err: unknown) {
     task.dismiss();
     reportFailure(err);
@@ -205,29 +290,41 @@ export async function addModules(
   locks = new ModuleLockStore(path.resolve(options.project)),
 ): Promise<AddCommandResult> {
   const addOptions = { ...options, project: path.resolve(options.project) };
-  const { config, environment, environmentConfig } =
-    await resolveProjectContext(addOptions.project, options.env);
-  const context = await createAddContext(
-    addOptions,
-    config,
-    environment,
-    locks,
+  const project = await resolveProjectContext(addOptions.project, options.env);
+  const { config, environmentConfig } = project;
+  const context = await createAddContext(addOptions, project, locks);
+  const resolutions = modules.map((module) =>
+    resolveModule(module, addOptions),
   );
   const outcomes = await Promise.all(
-    modules.map((module) => addModule(module, context)),
+    modules.map((module, index) =>
+      addModule(
+        {
+          module,
+          resolution: resolutions[index],
+          earlier: resolutions.slice(0, index),
+        },
+        context,
+      ),
+    ),
   );
+  const added = outcomes.filter((outcome) => outcome.status === "added");
   const envModules = (environmentConfig.modules ??= {});
-  for (const outcome of outcomes) {
-    if (outcome.status === "added") {
-      envModules[outcome.moduleName] = outcome.moduleConfig;
-    }
+  for (const { moduleName, moduleConfig } of added) {
+    envModules[moduleName] = moduleConfig;
   }
   const result = groupOutcomes(outcomes);
   if (result.failed.length > 0) {
     process.exitCode = FAILURE_EXIT_CODE;
   }
-  if (result.added.length > 0) {
-    await writeConfig(addOptions.project, config);
+  if (added.length > 0) {
+    try {
+      await writeConfig(addOptions.project, config);
+    } catch (err) {
+      added.forEach(({ task }) => task.dismiss());
+      throw err;
+    }
+    added.forEach(reportAdded);
   }
   return result;
 }

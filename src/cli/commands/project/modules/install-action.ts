@@ -4,8 +4,6 @@ import type {
   ModuleSourceLocal,
   ModuleSourcePackage,
 } from "@antelopejs/interface-core/config";
-import { existsSync, realpathSync } from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 
 import {
@@ -34,11 +32,7 @@ import {
   type NextStep,
   type Prompter,
 } from "../../../../core/output";
-import {
-  findUnresolvedInterfaces,
-  type InterfaceConsumer,
-  type InterfaceProvider,
-} from "../../../../core/resolution";
+import { findUnresolvedInterfaces } from "../../../../core/resolution";
 import { displayNonDefaultGitWarning, resolveGit } from "../../../common";
 import {
   loadInterfaceFromGit,
@@ -48,11 +42,19 @@ import {
 } from "../../../git-operations";
 import { requireCatalogMember } from "../../../catalog-manifest";
 import { scopedCommand } from "../../shared/next-steps";
-import { resolveProjectContext } from "../../shared/project-command";
+import {
+  listKnownEnvironments,
+  resolveProjectContext,
+} from "../../shared/project-command";
 import { addModules, type AddCommandResult } from "./add-action";
 import { ownVersion } from "./own-version";
 import { assertRunningCoreMatchesProject } from "./fix-core-guard";
 import { checkInterfaceVersions } from "./interface-check";
+import {
+  findMissingPackages,
+  type MissingPackage,
+  missingPackagesError,
+} from "./missing-packages";
 import { createModuleRegistry, openModuleCache } from "./module-locks";
 
 interface InstallOptions {
@@ -69,75 +71,9 @@ export interface UnresolvedImport {
   version?: string;
 }
 
-interface MissingPackage {
-  moduleId: string;
-  packageName: string;
-}
-
 interface ConfigAnalyze {
   unresolvedImports: UnresolvedImport[];
   missingPackages: MissingPackage[];
-}
-
-/**
- * Whether a folder Node searches from the real path of `fromFolder` holds the
- * package's `package.json`. A package counts as installed without a JavaScript
- * entry `require` can load, as a types-only or `bin`-only package has none.
- * The search paths are those of `<package>/package.json`, which Node gives
- * for a package named like a builtin too.
- */
-function isPackageInstalled(packageName: string, fromFolder: string): boolean {
-  const searchPaths = createRequire(
-    path.join(realpathSync(fromFolder), "__antelope_resolver__.js"),
-  ).resolve.paths(`${packageName}/package.json`);
-  return (searchPaths ?? []).some((folder) =>
-    existsSync(path.join(folder, packageName, "package.json")),
-  );
-}
-
-/**
- * Lists the required dependencies no provider implements, no module of the
- * project is, and no folder Node searches from the consumer's folder holds.
- * The interface analysis cannot tell whether such a package is an interface.
- */
-function findMissingPackages(
-  providers: InterfaceProvider[],
-  consumers: InterfaceConsumer[],
-): MissingPackage[] {
-  const supplied = new Set(
-    providers.flatMap((provider) => [
-      ...(provider.name ? [provider.name] : []),
-      ...provider.implements,
-    ]),
-  );
-  return consumers.flatMap((consumer) =>
-    Object.keys(consumer.dependencies)
-      .filter(
-        (packageName) =>
-          !supplied.has(packageName) &&
-          !isPackageInstalled(packageName, consumer.folder),
-      )
-      .map((packageName) => ({ moduleId: consumer.id, packageName })),
-  );
-}
-
-function missingPackagesError(
-  env: string,
-  missing: MissingPackage[],
-): CliError {
-  const modules = [...new Set(missing.map((entry) => entry.moduleId))];
-  return new CliError({
-    title: `Could not analyze environment ${env}`,
-    reason: missing
-      .map(
-        ({ moduleId, packageName }) =>
-          `${moduleId} requires ${packageName}, which is not installed`,
-      )
-      .join("; "),
-    fixes: [
-      `Install the dependencies of ${modules.join(", ")}, then run '${INSTALL_COMMAND}' again.`,
-    ],
-  });
 }
 
 export function describeUnresolvedImport(imp: UnresolvedImport): string {
@@ -203,9 +139,8 @@ export function resolveInstallIdentifier(
 
 interface ModuleToInstall {
   loaderIdentifier: string;
-  mode: string;
+  source: ModuleSource;
   moduleName: string;
-  imports: string[];
   env: string;
 }
 
@@ -289,7 +224,6 @@ interface InstallContext {
   fs: NodeFileSystem;
   loader: ConfigLoader;
   registry: DownloaderRegistry;
-  cache: ModuleCache;
   locks: ModuleLockStore;
   modulesToInstall: ModuleToInstall[];
   unresolvedImportCount: number;
@@ -303,13 +237,11 @@ interface InstallOutcome {
 
 async function createInstallContext(
   options: InstallOptions,
-  baseConfig: AntelopeConfig,
 ): Promise<InstallContext> {
   const git = await resolveGit(options);
   displayNonDefaultGitWarning(git);
   const gitManifest = await loadManifestFromGit(git);
   const fs = new NodeFileSystem();
-  const cache = await openModuleCache(options.project, baseConfig);
   const locks = new ModuleLockStore(options.project, fs);
   return {
     options,
@@ -323,7 +255,6 @@ async function createInstallContext(
     fs,
     loader: new ConfigLoader(fs),
     registry: createModuleRegistry(locks, "record", fs),
-    cache,
     locks,
     modulesToInstall: [],
     unresolvedImportCount: 0,
@@ -336,20 +267,18 @@ function environmentsToAnalyze(
   baseConfig: AntelopeConfig,
   environment: string,
 ): string[] {
-  if (options.env) {
-    return [environment];
-  }
-  return baseConfig.environments
-    ? Object.keys(baseConfig.environments)
-    : [DEFAULT_ENVIRONMENT];
+  return options.env
+    ? [environment]
+    : [...new Set(listKnownEnvironments(baseConfig))];
 }
 
 async function analyzeEnvironment(
   context: InstallContext,
   env: string,
 ): Promise<UnresolvedImport[]> {
-  const { options, cache, registry, fs } = context;
+  const { options, registry, fs } = context;
   const config = await context.loader.load(options.project, env);
+  const cache = await openModuleCache(options.project, config);
   let analysis: ConfigAnalyze;
   try {
     analysis = await runTask(
@@ -404,11 +333,18 @@ async function selectImplementation(
   const interfaceName = imp.interfacePackage;
   const candidates = await findImplementations(context, interfaceName);
   const names = candidates.map((candidate) => candidate.name);
-  const selected = context.modulesToInstall.find((module) =>
+  const implementing = context.modulesToInstall.filter((module) =>
     names.includes(module.moduleName),
   );
+  const [selected] = implementing;
   if (selected) {
-    selected.imports.push(interfaceName);
+    if (
+      !implementing.some((module) =>
+        [env, DEFAULT_ENVIRONMENT].includes(module.env),
+      )
+    ) {
+      context.modulesToInstall.push({ ...selected, env });
+    }
     return;
   }
   if (candidates.length === 0) {
@@ -427,18 +363,37 @@ async function selectImplementation(
   }
   context.modulesToInstall.push({
     loaderIdentifier: resolveInstallIdentifier(chosen.source, loaderIdentifier),
-    mode: chosen.source.type,
+    source: chosen.source,
     moduleName: chosen.name,
-    imports: [interfaceName],
     env,
   });
+}
+
+type UnresolvedByEnvironment = Map<string, UnresolvedImport[]>;
+
+/**
+ * The analyzed environments that do not miss an interface the base
+ * configuration misses. They inherit the modules of the base configuration,
+ * so a module added there could compete with the one they already use.
+ */
+function environmentsWithout(
+  { interfacePackage }: UnresolvedImport,
+  unresolved: UnresolvedByEnvironment,
+): string[] {
+  return [...unresolved]
+    .filter(
+      ([, imports]) =>
+        !imports.some((imp) => imp.interfacePackage === interfacePackage),
+    )
+    .map(([env]) => env);
 }
 
 async function resolveEnvironment(
   context: InstallContext,
   env: string,
+  unresolved: UnresolvedByEnvironment,
 ): Promise<void> {
-  const unresolvedImports = await analyzeEnvironment(context, env);
+  const unresolvedImports = unresolved.get(env) ?? [];
   if (unresolvedImports.length === 0) {
     return;
   }
@@ -449,7 +404,16 @@ async function resolveEnvironment(
     { details: unresolvedImports.map(describeUnresolvedImport) },
   );
   for (const imp of unresolvedImports) {
-    await selectImplementation(context, env, imp);
+    const complete =
+      env === DEFAULT_ENVIRONMENT ? environmentsWithout(imp, unresolved) : [];
+    if (complete.length > 0) {
+      warning(
+        `${describeUnresolvedImport(imp)}: missing in ${env} but not in ${complete.join(", ")}, so no module was added to the base configuration. Run '${INSTALL_COMMAND} --env ${env}' to add one for every environment`,
+      );
+      context.unimplementedImportCount += 1;
+    } else {
+      await selectImplementation(context, env, imp);
+    }
   }
 }
 
@@ -458,7 +422,7 @@ function groupByEnvironmentAndMode(
 ): Map<string, ModuleToInstall[]> {
   const groups = new Map<string, ModuleToInstall[]>();
   modules.forEach((module) => {
-    const key = [module.env, module.mode].join(GROUP_KEY_SEPARATOR);
+    const key = [module.env, module.source.type].join(GROUP_KEY_SEPARATOR);
     groups.set(key, [...(groups.get(key) ?? []), module]);
   });
   return groups;
@@ -470,11 +434,18 @@ async function installSelectedModules(
   const results: AddCommandResult[] = [];
   const groups = groupByEnvironmentAndMode(context.modulesToInstall);
   for (const modules of groups.values()) {
-    const [{ env, mode }] = modules;
+    const [{ env, source }] = modules;
     results.push(
       await addModules(
         modules.map((module) => module.loaderIdentifier),
-        { mode, project: context.options.project, env },
+        {
+          mode: source.type,
+          project: context.options.project,
+          env,
+          declaredSources: new Map(
+            modules.map((module) => [module.loaderIdentifier, module.source]),
+          ),
+        },
         context.locks,
       ),
     );
@@ -524,17 +495,20 @@ export async function installModules(options: InstallOptions): Promise<void> {
     options.project,
     options.env,
   );
-  const context = await createInstallContext(options, baseConfig);
+  const context = await createInstallContext(options);
   const environments = environmentsToAnalyze(options, baseConfig, environment);
+  const unresolved: UnresolvedByEnvironment = new Map();
   for (const env of environments) {
-    await resolveEnvironment(context, env);
+    unresolved.set(env, await analyzeEnvironment(context, env));
+  }
+  for (const env of environments) {
+    await resolveEnvironment(context, env, unresolved);
   }
   const outcome = await installSelectedModules(context);
   reportRecordedLocks(context.locks);
   const rangeFailure = await checkInterfaceVersions({
     ...options,
     environments,
-    config: baseConfig,
     command: INSTALL_COMMAND,
     installCommands: environments.length > 1,
   });

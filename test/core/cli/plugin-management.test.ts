@@ -1,5 +1,7 @@
 import { expect } from "chai";
-import path from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path, { delimiter } from "node:path";
+import sinon from "sinon";
 
 import {
   describePluginStatus,
@@ -33,6 +35,7 @@ import {
   localExecutable,
   onlyDmsInstalled,
 } from "../../helpers/official-plugin";
+import { cleanupTempDir, makeTempDir } from "../../helpers/temp";
 
 const NPM_INSTALLATION: GlobalInstallation = {
   packageManager: "npm",
@@ -452,3 +455,41 @@ describe("Official plugin table", () => {
     registerOfficialPluginUpdate.call(this);
   });
 }
+
+describe("Official plugin update inside a project", () => {
+  it("updates a global plugin the project also has a copy of", async () => {
+    const root = makeTempDir();
+    const globalBin = path.join(root, "bin");
+    const projectBin = path.join(root, "app", "node_modules", ".bin");
+    for (const directory of [globalBin, projectBin]) {
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(path.join(directory, "ajs-dms"), "", { mode: 0o755 });
+    }
+    sinon.stub(process, "cwd").returns(path.join(root, "app"));
+    const { runner, calls } = createProcessRunner([0, 0]);
+    const updateWithPath = async (directories: string[]) => {
+      sinon.stub(process.env, "PATH").value(directories.join(delimiter));
+      calls.length = 0;
+      await runUpdate(undefined, {
+        detectInstallation: () => NPM_INSTALLATION,
+        packageLookup: { reader: createInstalledReader() },
+        processOptions: { processRunner: runner, platform: "linux" },
+        output: createOutput(),
+      });
+      return formatSpawnCalls(calls);
+    };
+
+    try {
+      expect(await updateWithPath([projectBin, globalBin])).to.deep.equal([
+        "npm install -g @antelopejs/core@latest",
+        "npm install -g @antelopejs/dms-frontend@latest",
+      ]);
+      expect(await updateWithPath([projectBin])).to.deep.equal([
+        "npm install -g @antelopejs/core@latest",
+      ]);
+    } finally {
+      sinon.restore();
+      cleanupTempDir(root);
+    }
+  });
+});

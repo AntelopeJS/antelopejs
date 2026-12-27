@@ -6,6 +6,10 @@ import semver from "semver";
 import { getProcessUi, info, isQuietRun } from "../core/output";
 import { CORE_PACKAGE_NAME } from "./core-version";
 import {
+  detectGlobalInstallation,
+  type GlobalInstallationDetector,
+} from "./global-package-manager";
+import {
   isFunction,
   isNumber,
   isObject,
@@ -14,6 +18,7 @@ import {
 } from "../utils";
 
 const UPDATE_COMMAND = "ajs update";
+const PROJECT_UPDATE_ADVICE = `update ${CORE_PACKAGE_NAME} with the project's package manager`;
 const REGISTRY_URL = "https://registry.npmjs.org";
 const LATEST_DIST_TAG = "latest";
 const FETCH_TIMEOUT_MS = 1000;
@@ -202,9 +207,14 @@ export function startUpdateCheck(
     : undefined;
 }
 
+/**
+ * Prints the update notice when `check` found a newer version. It recommends
+ * `ajs update` only to a CLI that command accepts, one installed globally.
+ */
 export async function reportAvailableUpdate(
   currentVersion: string,
   check: UpdateCheck | undefined,
+  detectInstallation: GlobalInstallationDetector = detectGlobalInstallation,
 ): Promise<void> {
   await check?.completion;
   const latestVersion = check?.latestVersion;
@@ -214,8 +224,11 @@ export async function reportAvailableUpdate(
   if (semver.gt(latestVersion, currentVersion)) {
     const ui = getProcessUi();
     const palette = ui.palette();
+    const advice = detectInstallation()
+      ? palette.cyan(UPDATE_COMMAND)
+      : PROJECT_UPDATE_ADVICE;
     info(
-      `Update available ${currentVersion} ${ui.symbols.arrow} ${palette.green(latestVersion)}  ${ui.symbols.levels.hint} ${palette.cyan(UPDATE_COMMAND)}`,
+      `Update available ${currentVersion} ${ui.symbols.arrow} ${palette.green(latestVersion)}  ${ui.symbols.levels.hint} ${advice}`,
     );
   }
 }

@@ -67,18 +67,17 @@ export function createModuleRegistry(
   return registry;
 }
 
-/** The folder of the module cache of the project. */
-export function moduleCachePath(
-  project: string,
-  config: AntelopeConfig,
-): string {
+type CacheConfig = Pick<AntelopeConfig, "name" | "cacheFolder">;
+
+/** The module cache folder of the environment that `config` was loaded for. */
+export function moduleCachePath(project: string, config: CacheConfig): string {
   return path.resolve(project, config.cacheFolder ?? DEFAULT_CACHE_FOLDER);
 }
 
-/** The module cache of the project, loaded. */
+/** The module cache of the environment that `config` was loaded for, loaded. */
 export async function openModuleCache(
   project: string,
-  config: AntelopeConfig,
+  config: CacheConfig,
 ): Promise<ModuleCache> {
   const cache = new ModuleCache(moduleCachePath(project, config));
   await cache.load();
@@ -227,7 +226,7 @@ function reportRefreshedLock({ key, change }: RefreshedLock): void {
  */
 export async function refreshModuleLocks(
   project: string,
-  config: AntelopeConfig,
+  config: CacheConfig,
   modules: LockedModule[],
   context?: RefreshContext,
 ): Promise<RefreshedLock[]> {

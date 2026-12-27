@@ -18,6 +18,7 @@ import { DownloaderRegistry } from "../../../../../../src/core/downloaders";
 import {
   ModuleCache,
   ModuleManifest,
+  type RelockBump,
 } from "../../../../../../src/core/modules";
 import {
   cliUiModule as cliUi,
@@ -63,6 +64,21 @@ export const MOD_B = {
     version: "2.0.0",
   } satisfies ModuleSourcePackage,
 };
+export const RELOCK_AUTH_JWT: RelockBump = {
+  kind: "relock",
+  moduleId: "auth-jwt",
+  packageName: "@antelopejs/interface-auth",
+  current: "0.1.0",
+  target: "0.1.1",
+  requiredBy: ["backend"],
+  required: true,
+  source: {
+    type: "package",
+    package: "@antelopejs/auth-jwt",
+    version: "1.0.4",
+  },
+};
+
 export function installFixture() {
   let tempModuleDir: string;
 
@@ -115,6 +131,7 @@ export function installFixture() {
     imported = ifaceName,
     catalog: Record<string, string> = { [ifaceName]: "test-iface" },
     disabledExports: string[] = [],
+    environments?: AntelopeConfig["environments"],
   ) {
     const appModules = {
       app: {
@@ -122,7 +139,11 @@ export function installFixture() {
         disabledExports,
       },
     } satisfies Record<string, AntelopeModuleConfig>;
-    const config: AntelopeConfig = { name: "proj", modules: appModules };
+    const config: AntelopeConfig = {
+      name: "proj",
+      modules: appModules,
+      environments,
+    };
     sinon.stub(common, "readConfig").resolves(config);
     sinon
       .stub(common, "readUserConfig")
@@ -133,7 +154,7 @@ export function installFixture() {
       starredInterfaces: [],
       templates: [],
     });
-    stubLoadedConfig({ modules: appModules });
+    const configLoad = stubLoadedConfig({ modules: appModules });
     sinon.stub(ModuleCache.prototype, "load").resolves();
     sinon.stub(DownloaderRegistry.prototype, "load").resolves([
       moduleManifest({
@@ -155,12 +176,12 @@ export function installFixture() {
     const output = stubTaskOutput();
     const infoStub = sinon.stub(cliUi, "info");
     sinon.stub(cliUi, "success");
-    sinon.stub(cliUi, "warning");
+    const warningStub = sinon.stub(cliUi, "warning");
     sinon.stub(cliUi, "error");
     const addStub = sinon
       .stub(projectModulesAddModule, "addModules")
       .resolves(ADDED_MOD_A);
-    return { addStub, infoStub, output };
+    return { addStub, configLoad, infoStub, output, warningStub };
   }
   return {
     get tempModuleDir() {

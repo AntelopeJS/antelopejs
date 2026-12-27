@@ -17,9 +17,11 @@ import {
 } from "./config-fields";
 import {
   ConfigParser,
+  type DraftModuleConfig,
   type OverrideReader,
   readProcessEnv,
 } from "./config-parser";
+import type { ModuleEntryConfig } from "./module-entry";
 import {
   DEFAULT_CACHE_DIR,
   findConfigPath,
@@ -27,7 +29,98 @@ import {
 } from "./config-paths";
 import * as tsConfigFile from "./ts-config-file";
 
+const BYTE_ORDER_MARK = /^\uFEFF/;
+
 export type { LoadedConfig } from "./config-fields";
+
+/**
+ * `config` with each version-string module that `environment` gives an object
+ * for as an object too, so that merging keeps its version.
+ */
+function withMergeableModules(
+  config: AntelopeConfig,
+  environment: Partial<AntelopeConfig>,
+): AntelopeConfig {
+  const { modules } = config;
+  const changes = new Map(Object.entries(environment.modules ?? {}));
+  if (!modules) {
+    return config;
+  }
+  return {
+    ...config,
+    modules: Object.fromEntries(
+      Object.entries(modules).map(([name, entry]) => [
+        name,
+        isString(entry) && isObject(changes.get(name))
+          ? { version: entry }
+          : entry,
+      ]),
+    ),
+  };
+}
+
+/** The texts of a variable mapped to `disabled` that leave a module enabled. */
+const KEPT_ENABLED = new Set<string | undefined>([undefined, "false"]);
+
+interface OverrideScope {
+  /** The modules of the selected environment, the disabled ones included. */
+  modules: Record<string, string | ModuleEntryConfig>;
+  /** Those of them that load. */
+  loaded: Record<string, DraftModuleConfig>;
+  /** The modules any environment declares. */
+  declaredNames: ReadonlySet<string>;
+  variables: OverrideReader;
+}
+
+/**
+ * The configuration path that variable `name` sets when it is mapped to
+ * `path`: none for a module that the selected environment does not load.
+ */
+function reachedPaths(
+  name: string,
+  path: string,
+  { modules, loaded, declaredNames, variables }: OverrideScope,
+): string[] {
+  const [root, id, field] = path.split(".");
+  if (root === "modules" && Object.hasOwn(loaded, id)) {
+    if (field === "disabled" && !KEPT_ENABLED.has(variables(name, path))) {
+      throw new Error(
+        `Environment variable '${name}' overrides '${path}', but the environment cannot disable a module. Set 'disabled: true' in the configuration file.`,
+      );
+    }
+    const isPackageVersion =
+      path === `modules.${id}.version` && loaded[id].source?.type === "package";
+    return [isPackageVersion ? `modules.${id}.source.version` : path];
+  }
+  if (root !== "modules" || !declaredNames.has(id)) {
+    return [path];
+  }
+  if (
+    field === "disabled" &&
+    Object.hasOwn(modules, id) &&
+    variables(name, path) !== undefined
+  ) {
+    throw new Error(
+      `Environment variable '${name}' overrides '${path}', but the environment cannot enable a disabled module. Remove 'disabled: true' from the configuration file.`,
+    );
+  }
+  return [];
+}
+
+function parseJsonFile(
+  filePath: string,
+  content: string,
+): ParsedJson | undefined {
+  try {
+    const parsed: unknown = JSON.parse(content.replace(BYTE_ORDER_MARK, ""));
+    return isParsedJson(parsed) ? parsed : undefined;
+  } catch (cause) {
+    throw new Error(
+      `${filePath} is not valid JSON: ${cause instanceof Error ? cause.message : String(cause)}`,
+      { cause },
+    );
+  }
+}
 
 export class ConfigLoader {
   private parser = new ConfigParser();
@@ -58,7 +151,10 @@ export class ConfigLoader {
         ? rawConfig.environments[environment]
         : undefined;
     if (environmentConfig) {
-      config = mergeDeep(config, environmentConfig);
+      config = mergeDeep(
+        withMergeableModules(config, environmentConfig),
+        environmentConfig,
+      );
     }
 
     config.cacheFolder = config.cacheFolder ?? DEFAULT_CACHE_DIR;
@@ -82,31 +178,20 @@ export class ConfigLoader {
     }
 
     const envOverrides = config.envOverrides ?? {};
-    const intoDisabledModule = (path: string) => {
-      const [root, id] = path.split(".");
-      return (
-        root === "modules" &&
-        Object.hasOwn(modules, id) &&
-        !Object.hasOwn(expandedModules, id)
-      );
+    const scope: OverrideScope = {
+      modules,
+      loaded: expandedModules,
+      declaredNames: new Set(
+        [rawConfig, ...Object.values(rawConfig.environments ?? {})].flatMap(
+          (declaring) => Object.keys(declaring.modules ?? {}),
+        ),
+      ),
+      variables,
     };
     const appliedOverrides = Object.fromEntries(
       Object.entries(envOverrides).map(([name, paths]) => [
         name,
-        [paths].flat().filter((path) => {
-          if (!intoDisabledModule(path)) {
-            return true;
-          }
-          if (
-            path.split(".")[2] === "disabled" &&
-            variables(name, path) !== undefined
-          ) {
-            throw new Error(
-              `Environment variable '${name}' overrides '${path}', but the environment cannot enable a disabled module. Remove 'disabled: true' from the configuration file.`,
-            );
-          }
-          return false;
-        }),
+        [paths].flat().flatMap((path) => reachedPaths(name, path, scope)),
       ]),
     );
     const loaded = { ...config, modules: expandedModules };
@@ -178,8 +263,8 @@ export class ConfigLoader {
     filePath: string,
   ): Promise<Record<string, ParsedJson>> {
     const content = await this.fs.readFileString(filePath);
-    const parsed: unknown = JSON.parse(content);
-    if (!isParsedJson(parsed)) {
+    const parsed = parseJsonFile(filePath, content);
+    if (parsed === undefined) {
       return {};
     }
     if (isObject(parsed)) {

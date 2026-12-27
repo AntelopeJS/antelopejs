@@ -25,6 +25,7 @@ const INNER_ERROR_MARKER = "  - ";
 const INNER_ERROR_INDENT = "    ";
 const CIRCULAR_ERROR = "[Circular]";
 const CAUSE_MARKER = "  Caused by: ";
+const INSPECTED_DEPTH = 5;
 
 const LOG_COLORS = [
   "red",
@@ -228,6 +229,11 @@ function serializeError(error: Error, ancestors: Set<Error>): string {
   return [summary, ...details].join("\n");
 }
 
+/** Whether JSON leaves out what `value` holds, as it does for an error's message. */
+function isLostInJson(value: LogValue): boolean {
+  return value instanceof Error || value instanceof Map || value instanceof Set;
+}
+
 /** One argument of a log call: a value of any type, as `console.log` takes it. */
 type LogValue = {} | null | undefined;
 
@@ -254,7 +260,16 @@ export function serializeLogValue(
   if (isSymbol(value) || isFunction(value)) return inspect(value);
 
   try {
-    return JSON.stringify(value, null, 2);
+    let isComplete = true;
+    const json = JSON.stringify(
+      value,
+      (_key, nested: LogValue) => {
+        isComplete &&= !isLostInJson(nested);
+        return nested;
+      },
+      2,
+    );
+    return isComplete ? json : inspect(value, { depth: INSPECTED_DEPTH });
   } catch {
     return inspect(value);
   }
@@ -351,7 +366,7 @@ export function formatLogMessageWithRightAlignedDate(
     .map((line, idx) => {
       const plainLine = stripAnsi(line);
       if (idx === lines.length - 1) {
-        const padding = Math.max(0, dateStart - plainLine.length - minGap);
+        const padding = Math.max(1, dateStart - plainLine.length - minGap);
         return line + " ".repeat(padding) + dateText;
       } else {
         return line;

@@ -45,7 +45,8 @@ export default function () {
     },
     {
       description: "Run one test file",
-      command: "ajs module test ./modules/my-module -f test/auth.test.ts",
+      command:
+        "ajs module test ./modules/my-module -f ./modules/my-module/test/auth.test.ts",
     },
     {
       description: "Give each test and hook up to 10 seconds",

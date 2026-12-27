@@ -200,6 +200,18 @@ describe("Project-local executable resolution", () => {
     expect(resolved).to.deep.equal({ path: target, source: "path" });
   });
 
+  it("skips a directory named like the binary", async () => {
+    const shadowing = createDirectory();
+    mkdirSync(path.join(shadowing, BINARY));
+    const target = createExecutable(createDirectory());
+
+    const found = await findExecutable(BINARY, {
+      path: [shadowing, path.dirname(target)].join(delimiter),
+    });
+
+    expect(found).to.equal(target);
+  });
+
   it("returns undefined when neither a local nor a PATH binary exists", async () => {
     const project = createDirectory();
 

@@ -1,5 +1,6 @@
 import path from "node:path";
 
+import { ConfigLoader } from "../../../../core/config";
 import { NodeFileSystem } from "../../../../core/filesystem";
 import {
   type LeaseState,
@@ -87,9 +88,13 @@ async function releaseLeases(
   options: ReleaseLeasesOptions,
   ui: Ui,
 ): Promise<void> {
-  const { config } = await resolveProjectContext(options.project, options.env);
-  const cachePath = moduleCachePath(options.project, config);
+  const { environment } = await resolveProjectContext(
+    options.project,
+    options.env,
+  );
   const fs = new NodeFileSystem();
+  const config = await new ConfigLoader(fs).load(options.project, environment);
+  const cachePath = moduleCachePath(options.project, config);
   const statuses = await readLeaseStatuses(cachePath, fs);
   if (statuses.length === 0) {
     ui.message("info", `No leases in ${cachePath}`);

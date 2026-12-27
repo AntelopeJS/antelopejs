@@ -7,11 +7,15 @@ import {
   registerGitDownloader,
 } from "../../../src/core/downloaders";
 import { ModuleCache } from "../../../src/core/modules";
-import { ExecError, getProcessTasks } from "../../../src/core/output";
+import {
+  ExecError,
+  getProcessTasks,
+  remoteFolderName,
+} from "../../../src/core/output";
 import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
 
 function sanitize(remote: string): string {
-  return remote.replace(/[^a-zA-Z0-9_]/g, "_");
+  return remoteFolderName(remote);
 }
 describe("GitDownloader", () => {
   it("keeps the full branch name when the default branch contains slashes", async () => {
@@ -146,7 +150,7 @@ describe("GitDownloader", () => {
       expect(err).to.be.instanceOf(ExecError);
       assert.ok(err instanceof ExecError);
       expect(err.command).to.equal(
-        "git clone https://github.com/org/missing.git https___github_com_org_missing_git",
+        `git clone ${source.remote} ${remoteFolderName(source.remote)}`,
       );
       assert.ok(err instanceof ExecError);
       expect(err.stderr).to.equal("repository not found");

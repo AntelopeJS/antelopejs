@@ -1,4 +1,7 @@
-import type { AntelopeConfig } from "@antelopejs/interface-core/config";
+import type {
+  AntelopeConfig,
+  AntelopeModuleConfig,
+} from "@antelopejs/interface-core/config";
 import { expect } from "chai";
 import path from "node:path";
 import sinon from "sinon";
@@ -7,6 +10,7 @@ import {
   commonModule as common,
   projectModulesAddCommand,
 } from "../../../../../src/cli";
+import { DownloaderRegistry } from "../../../../../src/core/downloaders";
 import { ModuleCache } from "../../../../../src/core/modules";
 import {
   cliUiModule as cliUi,
@@ -14,7 +18,13 @@ import {
   stripAnsi,
 } from "../../../../../src/core/output";
 import { collectStderr } from "../../../../helpers/capture-output";
-import { stubLoadedConfig } from "../../fixtures";
+import {
+  cleanupTempDir,
+  makeTempDir,
+  readText,
+  writeJson,
+} from "../../../../helpers/temp";
+import { moduleManifest, stubLoadedConfig } from "../../fixtures";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 function messageLines(stub: sinon.SinonStub): string[] {
@@ -28,14 +38,15 @@ describe("project modules behavior: add-cache-and-skips", () => {
     process.exitCode = UNSET_EXIT_CODE;
   });
 
-  it("uses absolute cache folder when configured", async () => {
+  it("uses the absolute cache folder of the selected environment", async () => {
     const config: AntelopeConfig = {
       name: "proj",
       modules: {},
-      cacheFolder: "/tmp/abs-cache",
+      cacheFolder: "/tmp/base-cache",
+      environments: { production: { cacheFolder: "/tmp/abs-cache" } },
     };
     sinon.stub(common, "readConfig").resolves(config);
-    stubLoadedConfig();
+    stubLoadedConfig({ cacheFolder: "/tmp/abs-cache" });
     const loadStub = sinon
       .stub(ModuleCache.prototype, "load")
       .callsFake(function (this: ModuleCache) {
@@ -53,6 +64,7 @@ describe("project modules behavior: add-cache-and-skips", () => {
     await projectModulesAddCommand([], {
       mode: "package",
       project: "/tmp/project",
+      env: "production",
     });
     expect(loadStub.calledOnce).to.equal(true);
   });
@@ -79,5 +91,37 @@ describe("project modules behavior: add-cache-and-skips", () => {
       headline: "1 skipped · antelope.config.ts unchanged",
       nextSteps: [],
     });
+  });
+
+  it("keeps the entry of a disabled module", async () => {
+    const project = makeTempDir("ajs-add-disabled-");
+    const billing = {
+      source: { type: "local", path: "./billing" },
+      disabled: true,
+      config: { currency: "EUR" },
+    } satisfies AntelopeModuleConfig;
+    await common.writeConfig(project, { name: "proj", modules: { billing } });
+    const configFile = path.join(project, "antelope.config.ts");
+    const configSource = readText(configFile);
+    writeJson(path.join(project, "billing", "package.json"), {
+      name: "billing",
+      version: "1.0.0",
+    });
+    sinon
+      .stub(DownloaderRegistry.prototype, "load")
+      .resolves([moduleManifest()]);
+    const messageStub = sinon.stub(getProcessUi(), "message");
+    sinon.stub(getProcessUi(), "summary");
+
+    try {
+      await projectModulesAddCommand(["./billing"], { mode: "local", project });
+
+      expect(readText(configFile)).to.equal(configSource);
+      expect(messageLines(messageStub)).to.deep.equal([
+        "skip Skipped billing: already in the project, but disabled",
+      ]);
+    } finally {
+      cleanupTempDir(project);
+    }
   });
 });
