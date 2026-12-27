@@ -1,8 +1,0 @@
-{
-  "extension": ["ts"],
-  "require": ["ts-node/register"],
-  "timeout": 5000,
-  "parallel": true,
-  "jobs": 4,
-  "exit": true
-}

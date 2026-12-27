@@ -23,7 +23,7 @@ The TLA+ formal checks also need Java 21. Without it, leave them to their CI job
 
 ## What to run for your change
 
-Run every row your diff touches, from the repository root. Each test command runs only the files it names: `.mocharc.json` sets no `spec`, so mocha adds nothing to them, and it caps workers at `jobs: 4`. Never add `--no-config`: it also drops the 5000 ms timeout and the `.ts` extension. Tests do not mirror `src/` paths (`src/core/runtime/watch/file-watcher.ts` is tested in `test/core/watch/`), so find them with `git grep -l <module file name> test`.
+Run every row your diff touches, from the repository root. Each test command runs only the files it names: `.mocharc.cjs` sets no `spec`, so mocha adds nothing to them, and it caps workers at `jobs: 4`, one on Windows. Never add `--no-config`: it also drops the 5000 ms timeout and the `.ts` extension. Tests do not mirror `src/` paths (`src/core/runtime/watch/file-watcher.ts` is tested in `test/core/watch/`), so find them with `git grep -l <module file name> test`.
 
 | Change | Command |
 | --- | --- |

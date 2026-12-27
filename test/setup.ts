@@ -134,9 +134,9 @@ function createProcessTasksOnRealStreams(): void {
  * parallel run.
  *
  * Mocha's pool kills a worker that has not exited one second after it was
- * asked to, and a worker writes its coverage at exit. A slow exit, common on
- * Windows, would lose everything the worker ran, and `c8` skips a missing or
- * truncated file in silence. Bun has no `takeCoverage`, and never sets
+ * asked to, and a worker writes its coverage at exit. A slow exit would lose
+ * everything the worker ran, and `c8` skips a missing or truncated file in
+ * silence. Bun has no `takeCoverage`, and never sets
  * `NODE_V8_COVERAGE`.
  */
 function saveCoverage(): void {
