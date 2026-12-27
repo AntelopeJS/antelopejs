@@ -15,6 +15,7 @@ import { findPnpmWorkspaceRoot } from "./pnpm-workspace";
 import { getProcessPalette } from "./tasks";
 import { isObject, isString } from "../../utils";
 const PACKAGE_MANAGER_PATTERN = /^(npm|yarn|pnpm)@([0-9A-Za-z._+-]+)$/;
+const YARN_BERRY_PATTERN = /^yarn@(?:[2-9]|[1-9]\d|berry|stable)/;
 function lockfilesOf(packageManager: PackageManagerName): readonly string[] {
   switch (packageManager) {
     case "npm":
@@ -57,9 +58,13 @@ interface InstallDependenciesParams {
   useLegacyPeerDeps: boolean;
 }
 
+/** Yarn 2 and later share no install flag with Yarn 1. */
+type CommandSet = PackageManagerName | "yarn-berry";
+
 interface PackageManager {
   executable: string;
   name: PackageManagerName;
+  commands: CommandSet;
 }
 
 type LockfileMode = "frozen" | "update";
@@ -83,10 +88,7 @@ function compactCommand(command: string): string {
   return command.replace(/\s+/g, " ").trim();
 }
 
-const INSTALL_COMMANDS: Record<
-  PackageManagerName,
-  InstallPackagesCommandBuilder
-> = {
+const INSTALL_COMMANDS: Record<CommandSet, InstallPackagesCommandBuilder> = {
   pnpm: ({ executable, packageList, isDev }) =>
     compactCommand(
       `${executable} install ${isDev ? "-D" : ""} ${packageList} -C . --lockfile-dir .`,
@@ -95,14 +97,26 @@ const INSTALL_COMMANDS: Record<
     compactCommand(
       `${executable} add ${isDev ? "-D" : ""} ${packageList} -C . --lockfile-dir .`,
     ),
+  "yarn-berry": ({ executable, packageList, isDev }) =>
+    compactCommand(`${executable} add ${isDev ? "-D" : ""} ${packageList}`),
   npm: ({ executable, packageList, isDev }) =>
     compactCommand(
       `${executable} install ${isDev ? "--save-dev" : "--save"} ${packageList} -C . --lockfile-dir .`,
     ),
 };
 
+function getImmutableFlag({
+  isLockfileFrozen,
+  isLockfileUpdated,
+}: InstallDependenciesParams): string {
+  if (isLockfileFrozen) {
+    return "--immutable";
+  }
+  return isLockfileUpdated ? "--no-immutable" : "";
+}
+
 const UNINSTALL_COMMANDS: Record<
-  PackageManagerName,
+  CommandSet,
   InstallDependenciesCommandBuilder
 > = {
   pnpm: (params) =>
@@ -113,6 +127,8 @@ const UNINSTALL_COMMANDS: Record<
     compactCommand(
       `${params.executable} install ${params.isProduction ? "--production" : ""} ${getLockfileFlag(params)} ${params.hasLockfile ? "--prefer-offline" : ""}`,
     ),
+  "yarn-berry": (params) =>
+    compactCommand(`${params.executable} install ${getImmutableFlag(params)}`),
   npm: ({
     executable,
     hasLockfile,
@@ -167,7 +183,7 @@ function exactVersions(targets: readonly PackageTarget[]): string {
  * yarn.lock entry stays keyed by the exact target, so a later yarn install
  * resolves the range afresh.
  */
-const UPDATE_COMMANDS: Record<PackageManagerName, UpdatePackagesPlanBuilder> = {
+const UPDATE_COMMANDS: Record<CommandSet, UpdatePackagesPlanBuilder> = {
   pnpm: ({ executable, ignoreWorkspace, targets }) => ({
     update: compactCommand(
       `${executable} update ${exactVersions(targets)} --no-save ${ignoreWorkspace ? "--ignore-workspace" : ""}`,
@@ -175,6 +191,9 @@ const UPDATE_COMMANDS: Record<PackageManagerName, UpdatePackagesPlanBuilder> = {
   }),
   yarn: ({ executable, targets }) => ({
     update: compactCommand(`${executable} upgrade ${exactVersions(targets)}`),
+  }),
+  "yarn-berry": ({ executable, targets }) => ({
+    update: `${executable} up ${exactVersions(targets)}`,
   }),
   npm: ({ executable, hasLockfile, targets }) =>
     hasLockfile
@@ -190,6 +209,10 @@ const UPDATE_COMMANDS: Record<PackageManagerName, UpdatePackagesPlanBuilder> = {
           ),
         },
 };
+
+function isYarnBerry(packageManager: string | undefined): boolean {
+  return YARN_BERRY_PATTERN.test(packageManager ?? "");
+}
 
 function normalizePackageManager(packageManager?: string): PackageManagerName {
   if (!packageManager) {
@@ -252,7 +275,11 @@ function resolvePackageManager(
     packageManager === undefined
       ? undefined
       : corepackExecutable(directory, name, packageManager);
-  return { executable: corepack ?? name, name };
+  return {
+    executable: corepack ?? name,
+    name,
+    commands: isYarnBerry(packageManager) ? "yarn-berry" : name,
+  };
 }
 
 async function hasPackageManagerLockfile(
@@ -270,15 +297,31 @@ async function hasPackageManagerLockfile(
 }
 
 /**
- * The lockfile the package manager of the module in `directory` wrote there,
- * or `undefined` when it wrote none.
+ * The package manager that installs the module in `directory` in the module
+ * cache: the one its package.json names, or npm for a module on Yarn 2 or
+ * later, which writes no `node_modules` by default and cannot leave out
+ * development dependencies.
+ */
+async function getModuleCachePackageManager(
+  directory: string,
+  fileSystem: IFileSystem,
+): Promise<string | undefined> {
+  const declared = await getModulePackageManager(directory, fileSystem);
+  return isYarnBerry(declared) ? undefined : declared;
+}
+
+/**
+ * The lockfile that {@link getModuleCacheInstallCommand} wrote for the module
+ * in `directory`, or `undefined` when it wrote none.
  */
 export async function findModuleLockfile(
   directory: string,
   fileSystem: IFileSystem = new NodeFileSystem(),
 ): Promise<string | undefined> {
   const lockfiles = lockfilesOf(
-    packageManagerName(await getModulePackageManager(directory, fileSystem)),
+    packageManagerName(
+      await getModuleCachePackageManager(directory, fileSystem),
+    ),
   );
   const matches = await Promise.all(
     lockfiles.map((lockfile) =>
@@ -387,7 +430,7 @@ export async function getInstallPackagesCommand(
     directory,
     await getModulePackageManager(directory, fileSystem),
   );
-  return INSTALL_COMMANDS[packageManager.name]({
+  return INSTALL_COMMANDS[packageManager.commands]({
     executable: packageManager.executable,
     packageList: packages.join(" "),
     isDev,
@@ -401,8 +444,8 @@ interface InstallCommandOptions {
   useLegacyPeerDeps: boolean;
   /** Whether pnpm installs the folder alone, ignoring a workspace it is part of. */
   ignoreWorkspace: boolean;
-  /** The package manager of a folder whose package.json names none. */
-  fallbackPackageManager?: PackageManagerName;
+  /** The package manager, with its version when package.json gives one. */
+  packageManager: string | undefined;
 }
 
 async function installDependenciesCommand(
@@ -412,15 +455,14 @@ async function installDependenciesCommand(
 ): Promise<string> {
   const packageManager = resolvePackageManager(
     directory,
-    (await getModulePackageManager(directory, fileSystem)) ??
-      options.fallbackPackageManager,
+    options.packageManager,
   );
   const hasLockfile = await hasPackageManagerLockfile(
     directory,
     packageManager.name,
     fileSystem,
   );
-  return UNINSTALL_COMMANDS[packageManager.name]({
+  return UNINSTALL_COMMANDS[packageManager.commands]({
     executable: packageManager.executable,
     hasLockfile,
     ignoreWorkspace: options.ignoreWorkspace,
@@ -447,12 +489,15 @@ export async function getInstallCommand(
   useLegacyPeerDeps = false,
 ): Promise<string> {
   const workspaceRoot = await findPnpmWorkspaceRoot(directory, fileSystem);
-  return installDependenciesCommand(workspaceRoot ?? directory, fileSystem, {
+  const root = workspaceRoot ?? directory;
+  return installDependenciesCommand(root, fileSystem, {
     isProduction,
     lockfileMode,
     useLegacyPeerDeps,
     ignoreWorkspace: workspaceRoot === undefined,
-    fallbackPackageManager: workspaceRoot === undefined ? undefined : "pnpm",
+    packageManager:
+      (await getModulePackageManager(root, fileSystem)) ??
+      (workspaceRoot === undefined ? undefined : "pnpm"),
   });
 }
 
@@ -500,7 +545,7 @@ export async function getUpdatePackagesPlan(
       (await packageManagerOfLockfile(root, fileSystem)) ??
       (workspaceRoot === undefined ? undefined : "pnpm"),
   );
-  return UPDATE_COMMANDS[packageManager.name]({
+  return UPDATE_COMMANDS[packageManager.commands]({
     executable: packageManager.executable,
     ignoreWorkspace: workspaceRoot === undefined,
     hasLockfile: await hasPackageManagerLockfile(
@@ -516,9 +561,9 @@ export async function getUpdatePackagesPlan(
  * The command that installs a module in the module cache: production
  * dependencies, from its lockfile when it has one, with npm peer conflicts
  * relaxed, and always alone, ignoring any workspace that encloses the cache
- * or that the module declares.
+ * or that the module declares. npm installs a module on Yarn 2 or later.
  */
-export function getModuleCacheInstallCommand(
+export async function getModuleCacheInstallCommand(
   directory: string = ".",
   fileSystem: IFileSystem = new NodeFileSystem(),
 ): Promise<string> {
@@ -527,6 +572,7 @@ export function getModuleCacheInstallCommand(
     lockfileMode: "frozen",
     useLegacyPeerDeps: true,
     ignoreWorkspace: true,
+    packageManager: await getModuleCachePackageManager(directory, fileSystem),
   });
 }
 
