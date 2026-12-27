@@ -58,18 +58,30 @@ class ResolverDetourCoordinator {
     this.throwHookReplacement(ownsResolver, ownsLoader);
   }
 
+  /**
+   * Installs the process hooks. Code that wraps a hook while a project runs
+   * keeps calling it after the project released it, so a hook that is no
+   * longer the installed one passes each call on to what it replaced.
+   */
   private ensureInstalled(): void {
     if (this.installedResolver) {
       this.ensureHookOwnership();
       return;
     }
-    this.originalResolver = Module._resolveFilename;
-    this.installedResolver = (request, parent, isMain, options) =>
-      this.resolve(request, parent, isMain, options);
-    Module._resolveFilename = this.installedResolver;
-    this.loaderHook = installLoaderHook((request, parent, isMain) =>
-      this.load(request, parent, isMain),
+    const original = Module._resolveFilename;
+    const installed: ModuleResolver = (request, parent, isMain, options) =>
+      this.installedResolver === installed
+        ? this.resolve(request, parent, isMain, options)
+        : original(request, parent, isMain, options);
+    this.originalResolver = original;
+    this.installedResolver = installed;
+    Module._resolveFilename = installed;
+    const loaderHook = installLoaderHook((request, parent, isMain) =>
+      this.loaderHook === loaderHook
+        ? this.load(request, parent, isMain)
+        : loaderHook.loadOriginal(request, parent, isMain),
     );
+    this.loaderHook = loaderHook;
   }
 
   private ensureHookOwnership(): void {
