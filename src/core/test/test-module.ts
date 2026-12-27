@@ -170,7 +170,7 @@ export async function setupTestEnvironment(
       });
       await constructAndStartModules(manager);
       internal.testStubMode = true;
-      registerTestDir(path.resolve(moduleRoot), manager);
+      registerTestDir(moduleRoot, manager, moduleRoot);
       return manager;
     } catch (error) {
       return destroyModulesAfterFailure(manager, error);
@@ -213,33 +213,71 @@ export async function collectInterfaceTestFiles(
   const files: string[] = [];
 
   for (const ifacePkg of await readImplementedInterfaces(moduleRoot, fs)) {
-    try {
-      const ifaceEntry = require.resolve(ifacePkg, {
-        paths: [moduleRoot],
-      });
-      const ifacePath = path.dirname(ifaceEntry);
-      let pkgRoot = ifacePath;
-      while (pkgRoot !== path.dirname(pkgRoot)) {
-        if (await fs.exists(path.join(pkgRoot, "package.json"))) break;
-        pkgRoot = path.dirname(pkgRoot);
-      }
-      const testDir = path.join(pkgRoot, "dist", "tests");
-      const testFiles = await collectTestFiles(testDir, TEST_FILE_PATTERN, fs);
-      if (testFiles.length > 0 && manager) {
-        registerTestDir(testDir, manager);
-      }
-      files.push(...testFiles);
-    } catch {}
+    const ifaceEntry = resolveInterfaceEntry(ifacePkg, moduleRoot, manager);
+    if (!ifaceEntry) {
+      continue;
+    }
+    let pkgRoot = path.dirname(ifaceEntry);
+    while (pkgRoot !== path.dirname(pkgRoot)) {
+      if (await fs.exists(path.join(pkgRoot, "package.json"))) break;
+      pkgRoot = path.dirname(pkgRoot);
+    }
+    const testDir = path.join(pkgRoot, "dist", "tests");
+    const testFiles = await collectTestFiles(testDir, TEST_FILE_PATTERN, fs);
+    if (testFiles.length > 0 && manager) {
+      registerTestDir(testDir, manager, moduleRoot);
+    }
+    files.push(...testFiles);
   }
 
   return files;
 }
 
-function registerTestDir(testDir: string, manager: ModuleManager): void {
+/**
+ * The entry file of the copy of `packageName` that the module under test is
+ * bound to, or nothing when the package is not installed.
+ */
+function resolveInterfaceEntry(
+  packageName: string,
+  moduleRoot: string,
+  manager: ModuleManager | null,
+): string | undefined {
+  try {
+    return runInTestModuleContext(moduleRoot, manager, () =>
+      require.resolve(packageName, { paths: [moduleRoot] }),
+    );
+  } catch (error) {
+    if (error instanceof Error && hasAnyCode(error, UNRESOLVED_PACKAGE_CODES)) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/** The loaded module whose folder is `moduleRoot`, or the first one loaded. */
+function findTestModule(
+  moduleRoot: string,
+  manager: ModuleManager,
+): Module | undefined {
+  const modules = [...manager.getLoadedModules()].map(({ module }) => module);
+  const resolvedModuleRoot = path.resolve(moduleRoot);
+  return (
+    modules.find(
+      ({ manifest }) => path.resolve(manifest.folder) === resolvedModuleRoot,
+    ) ?? modules.at(0)
+  );
+}
+
+/** Gives the files under `testDir` the bindings of the module under test. */
+function registerTestDir(
+  testDir: string,
+  manager: ModuleManager,
+  moduleRoot: string,
+): void {
   const resolvedDir = path.resolve(testDir);
-  const firstModule = manager.resolver.moduleByFolder.values().next().value;
-  if (firstModule && !manager.resolver.moduleByFolder.has(resolvedDir)) {
-    manager.resolver.moduleByFolder.set(resolvedDir, firstModule);
+  const testModule = findTestModule(moduleRoot, manager);
+  if (testModule && !manager.resolver.moduleByFolder.has(resolvedDir)) {
+    manager.resolver.moduleByFolder.set(resolvedDir, testModule);
   }
   if (!internal.moduleByFolder.some((entry) => entry.dir === resolvedDir)) {
     internal.moduleByFolder.push({ dir: resolvedDir, id: TEST_MODULE_ID });
@@ -251,13 +289,7 @@ export function runInTestModuleContext<T>(
   manager: ModuleManager | null,
   callback: () => T,
 ): T {
-  const loadedModules = [...(manager?.getLoadedModules() ?? [])];
-  const resolvedModuleRoot = path.resolve(moduleRoot);
-  const testModule =
-    loadedModules.find(
-      ({ module }) =>
-        path.resolve(module.manifest.folder) === resolvedModuleRoot,
-    )?.module ?? loadedModules[0]?.module;
+  const testModule = manager && findTestModule(moduleRoot, manager);
   return testModule ? testModule.runInContext(callback) : callback();
 }
 

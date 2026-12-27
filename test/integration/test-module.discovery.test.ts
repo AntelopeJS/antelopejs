@@ -70,6 +70,46 @@ describe("the tests that TestModule runs", () => {
     cleanupTempDir(root);
   });
 
+  it("include an interface suite, against the module under test, though another provider is loaded", async () => {
+    writeFiles(root, {
+      ...interfaceFiles(STORE),
+      [`node_modules/${STORE}/dist/tests/store.test.js`]: `it("suite", async () => { ${LOG}.push(await require("../../index.js").Name()); });`,
+      ...provider("mine", [STORE], { test: "antelope.test.config.ts" }),
+      ...provider("another", [STORE]),
+    });
+
+    const failures = await runTestsOfMine({
+      another: local("../another"),
+      mine: local("./"),
+    });
+
+    expect(failures).to.equal(0);
+    expect(log).to.deep.equal(["mine"]);
+  });
+
+  it("run an interface suite with the bindings of the module under test", async () => {
+    writeFiles(root, {
+      ...interfaceFiles(CLOCK),
+      ...interfaceFiles(STORE, { [CLOCK]: "^1.0.0" }),
+      [`node_modules/${STORE}/dist/tests/store.test.js`]: `it("suite", async () => { ${LOG}.push(await require("${CLOCK}").Name()); });`,
+      ...provider("mine", [STORE], {
+        uses: [CLOCK],
+        test: "antelope.test.config.ts",
+      }),
+      ...provider("first", [CLOCK]),
+      ...provider("pinned", [CLOCK]),
+    });
+
+    const failures = await runTestsOfMine({
+      first: local("../first"),
+      pinned: local("../pinned"),
+      mine: local("./", { importOverrides: { [CLOCK]: "pinned" } }),
+    });
+
+    expect(failures).to.equal(0);
+    expect(log).to.deep.equal(["pinned"]);
+  });
+
   it("include every file of a folder that holds broken links", async () => {
     const record = (name: string) =>
       `it("${name}", () => { ${LOG}.push("${name}"); });`;
