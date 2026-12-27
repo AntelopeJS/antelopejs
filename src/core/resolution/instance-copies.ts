@@ -30,9 +30,15 @@ type SymbolicLinker = (
 ) => void;
 
 /** How an instance copy places files and links; both default to the filesystem. */
-interface InstanceCopyLinkers {
+interface InstanceCopyOptions {
   link?: FileLinker;
   symlink?: SymbolicLinker;
+  /**
+   * A folder left out of the copy: the one that holds the copies, when it
+   * lies inside the copied folder, as the cache of a project whose root is a
+   * module does.
+   */
+  skippedFolder?: string;
 }
 
 /** What an instance copy could not keep inside itself. */
@@ -50,6 +56,7 @@ interface CopyContext {
   ancestors: Set<string>;
   sourceRoot: string;
   destinationRoot: string;
+  skippedFolder?: string;
   followedLinks: string[];
 }
 
@@ -136,7 +143,7 @@ function copyDirectory(
   context: CopyContext,
 ): void {
   const real = realDirectory(source);
-  if (!real || context.ancestors.has(real)) {
+  if (!real || context.ancestors.has(real) || real === context.skippedFolder) {
     return;
   }
   context.ancestors.add(real);
@@ -198,9 +205,14 @@ function copyEntry(
 export function createInstanceCopy(
   source: string,
   destination: string,
-  { link = linkSync, symlink = symlinkSync }: InstanceCopyLinkers = {},
+  {
+    link = linkSync,
+    symlink = symlinkSync,
+    skippedFolder,
+  }: InstanceCopyOptions = {},
 ): InstanceCopyReport {
   rmSync(destination, { recursive: true, force: true });
+  mkdirSync(destination, { recursive: true });
   const followedLinks: string[] = [];
   copyDirectory(source, destination, {
     link,
@@ -208,6 +220,7 @@ export function createInstanceCopy(
     ancestors: new Set(),
     sourceRoot: realDirectory(source) ?? path.resolve(source),
     destinationRoot: destination,
+    skippedFolder: skippedFolder && realDirectory(skippedFolder),
     followedLinks,
   });
   clearPathResolutionCache();

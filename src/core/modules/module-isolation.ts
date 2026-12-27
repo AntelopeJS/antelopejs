@@ -142,7 +142,9 @@ export class ModuleIsolation {
     }
     const base = path.join(this.root, encodeURIComponent(moduleId));
     const copy = nextInstanceCopyPath(base);
-    const { followedLinks } = createInstanceCopy(folder, copy);
+    const { followedLinks } = createInstanceCopy(folder, copy, {
+      skippedFolder: this.root,
+    });
     warnFollowedLinks(moduleId, folder, followedLinks);
     return copy;
   }
