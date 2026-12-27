@@ -431,6 +431,20 @@ function setTTY(stdout: boolean, stderr: boolean, columns?: number) {
         }
       });
 
+      it("keeps a space before the date of a line as wide as the terminal", () => {
+        const restore = setTTY(true, true, 40);
+        try {
+          const output = formatLogMessageWithRightAlignedDate(
+            { moduleTracking: { enabled: false } },
+            { levelId: 20, args: ["x".repeat(30)], time: 0 },
+          );
+
+          expect(stripAnsi(output)).to.match(/x \[\d{4}-/);
+        } finally {
+          restore();
+        }
+      });
+
       it("handles multi-line output when terminal detection is stubbed", () => {
         const stub = sinon.stub(loggingUtils, "isTerminalOutput").returns(true);
         try {

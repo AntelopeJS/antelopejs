@@ -366,7 +366,7 @@ export function formatLogMessageWithRightAlignedDate(
     .map((line, idx) => {
       const plainLine = stripAnsi(line);
       if (idx === lines.length - 1) {
-        const padding = Math.max(0, dateStart - plainLine.length - minGap);
+        const padding = Math.max(1, dateStart - plainLine.length - minGap);
         return line + " ".repeat(padding) + dateText;
       } else {
         return line;
