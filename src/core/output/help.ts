@@ -1,4 +1,4 @@
-import type { AddHelpTextContext, Command, Help } from "commander";
+import type { AddHelpTextContext, Command, Help, HelpContext } from "commander";
 
 import { isFunction, isObject } from "../../utils";
 import { wrapText } from "./format";
@@ -14,9 +14,12 @@ export interface HelpStream {
   columns?: number;
 }
 
+type HelpRewriter = (text: string) => string;
+
 const HELP_FLAGS = "-h, --help";
 const HELP_DESCRIPTION = "Show help for a command";
 const HELP_COMMAND = "help [command]";
+const UNKNOWN_COMMAND_CODE = "commander.unknownCommand";
 const EXAMPLES_TITLE = "Examples:";
 const EXAMPLE_INDENT = "  ";
 const COMMENT_PREFIX = "# ";
@@ -153,11 +156,20 @@ export function withExamples(
  * Makes a command group run without a subcommand print its help on stdout
  * and exit with code 0, like `ajs` run without arguments. Commander only
  * shows the help as an error (on stderr, exit code 1) when the subcommand is
- * missing; an unknown subcommand is still a usage error.
+ * missing; an unknown subcommand, that of `help <subcommand>` included, is
+ * still a usage error.
  */
 function showHelpWithoutSubcommand(command: Command): void {
   const showHelp = command.help.bind(command);
-  command.help = () => showHelp({ error: false });
+  command.help = (context?: HelpContext | HelpRewriter) => {
+    const [, unknownName] = command.args;
+    if (isObject(context) && context.error && unknownName !== undefined) {
+      command.error(`error: unknown command '${unknownName}'`, {
+        code: UNKNOWN_COMMAND_CODE,
+      });
+    }
+    return showHelp({ error: false });
+  };
 }
 
 /**

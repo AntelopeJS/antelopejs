@@ -1,13 +1,18 @@
 import { expect } from "chai";
 import { Command } from "commander";
 
+import { expectInstanceOf, rejectionOf } from "./fixtures";
+
 import {
   applyHelpConventions,
+  CliError,
   formatExamples,
   formatHelpItem,
+  formatUsageErrors,
   helpTextWidth,
   helpWidth,
   unbreakable,
+  USAGE_EXIT_CODE,
   withExamples,
   wrapText,
 } from "../../../src/core/output";
@@ -82,6 +87,26 @@ describe("CLI help conventions", () => {
     );
     expect(leaf.helpInformation()).to.not.include("help [command]");
   });
+
+  for (const args of [
+    ["help", "bogus"],
+    ["project", "help", "bogus"],
+  ]) {
+    it(`refuses ${args.join(" ")} as an unknown command`, async () => {
+      const root = new Command("ajs");
+      root.command("project").command("build");
+      applyHelpConventions(root);
+      formatUsageErrors(root);
+
+      const failure = await rejectionOf(
+        root.parseAsync(args, { from: "user" }),
+      );
+
+      expectInstanceOf(failure, CliError);
+      expect(failure.message).to.equal("Unknown command 'bogus'");
+      expect(failure.exitCode).to.equal(USAGE_EXIT_CODE);
+    });
+  }
 
   it("lists the options of the parent commands on every help page", () => {
     const leaf = new Command("leaf");
