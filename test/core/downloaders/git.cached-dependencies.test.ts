@@ -24,9 +24,9 @@ const MANIFEST = JSON.stringify({
 const INSTALL = "npm install";
 
 /**
- * Loads `REMOTE` from a cache that lists its clone at the commit the remote
- * still has, whose `node_modules` holds `installed`, with `installCommand`,
- * and returns the commands the downloader ran.
+ * Clones `REMOTE` into a cache, then loads it again at the same commit, once
+ * its `node_modules` holds `installed`, with `installCommand`,
+ * and returns the commands the second load ran.
  */
 async function loadListedClone(
   installed: string[],
@@ -36,21 +36,13 @@ async function loadListedClone(
   const fs = new InMemoryFileSystem();
   const cache = new ModuleCache("/cache", fs);
   await cache.load();
-  await fs.writeFile(`/cache/${NAME}/package.json`, MANIFEST);
-  await fs.writeFile(`/cache/${NAME}/.git/HEAD`, "ref: refs/heads/main");
-  for (const file of installed) {
-    await fs.writeFile(`/cache/${NAME}/node_modules/${file}`, "{}");
-  }
-  cache.setVersion(NAME, "git:main:samecommit");
-  if (usedByPid !== undefined) {
-    await fs.writeFile(
-      `/cache/.leases/${leaseNameOf({ pid: usedByPid })}`,
-      JSON.stringify({ ...thisProcess(), pid: usedByPid, entries: [NAME] }),
-    );
-  }
   const commands: string[] = [];
   const exec = async (command: string) => {
     commands.push(command);
+    if (command.startsWith("git clone")) {
+      await fs.writeFile(`/cache/${NAME}/package.json`, MANIFEST);
+      await fs.writeFile(`/cache/${NAME}/.git/HEAD`, "ref: refs/heads/main");
+    }
     const stdout = command.startsWith("git rev-") ? "samecommit" : "";
     return { stdout, stderr: "", code: 0 };
   };
@@ -63,6 +55,17 @@ async function loadListedClone(
     installCommand,
   };
 
+  await registry.load("/project", cache, source);
+  for (const file of installed) {
+    await fs.writeFile(`/cache/${NAME}/node_modules/${file}`, "{}");
+  }
+  if (usedByPid !== undefined) {
+    await fs.writeFile(
+      `/cache/.leases/${leaseNameOf({ pid: usedByPid })}`,
+      JSON.stringify({ ...thisProcess(), pid: usedByPid, entries: [NAME] }),
+    );
+  }
+  commands.length = 0;
   await registry.load("/project", cache, source);
   return commands;
 }

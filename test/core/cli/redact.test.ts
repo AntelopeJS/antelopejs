@@ -11,7 +11,7 @@ describe("remoteFolderName", () => {
       "https://host/org/my_mod.git",
       "https://host/org/my.mod.git",
       "https://host/org-my/mod.git",
-    ].map(remoteFolderName);
+    ].map((url) => remoteFolderName(url));
 
     expect(new Set(names)).to.have.lengthOf(names.length);
     names.forEach((name) => expect(name).to.match(/^\w+$/));

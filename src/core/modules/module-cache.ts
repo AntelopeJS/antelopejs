@@ -360,10 +360,10 @@ export class ModuleCache {
   /**
    * Checks, when this process holds the download lock of `module`, that the
    * lock still holds the token of this hold. `getFolder` calls it before it
-   * cleans the folder of `module`, `commitVersion` before it lists it, the
-   * package downloader before it replays a lockfile into the folder, and
-   * each git or install command of a download before it runs. A command
-   * that has started runs to its end.
+   * cleans the folder of `module`, `commitVersion` before it lists it,
+   * `clearVersion` before it unlists it, the package downloader before it
+   * replays a lockfile into the folder, and each git or install command of a
+   * download before it runs. A command that has started runs to its end.
    *
    * A check that finds another owner, or none it can read, is tried again
    * after a pause, up to three times, since on Windows a read of
@@ -414,6 +414,7 @@ export class ModuleCache {
   }
 
   async clearVersion(module: string): Promise<void> {
+    await this.ensureDownloadLockHeld(module);
     this.manifest.forget(module);
     await this.save();
   }

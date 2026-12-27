@@ -200,13 +200,13 @@ describe("A git download whose lock another process takes over at one of its ste
     const { afterTakeover, failure } = await loadGitTakenOverAt(
       fs,
       cache,
-      "git checkout develop",
+      "git checkout --force develop --",
       { branch: "develop", installCommand: ["npm install"] },
     );
 
     expect(failure).to.be.a("string").that.includes("took over");
     expect(afterTakeover).to.deep.equal([]);
-    expect(cache.getVersion(REPO)).to.equal("git:main:oldcommit");
+    expect(cache.getVersion(REPO)).to.equal(undefined);
   });
 
   it("reports the takeover itself when a clone with no branch reads its commit next", async () => {
