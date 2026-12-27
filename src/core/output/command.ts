@@ -1,6 +1,7 @@
 import type { Logging } from "@antelopejs/interface-core/logging";
 import type {
   ChildProcess,
+  ExecException,
   ExecFileOptions,
   ExecOptions,
 } from "node:child_process";
@@ -99,9 +100,16 @@ export function closeStdin(child: ChildProcess): void {
   child.stdin?.end();
 }
 
-function exitCodeOf(err: Error): number {
-  const code = "code" in err ? err.code : undefined;
-  return isNumber(code) && code !== 0 ? code : FAILURE_EXIT_CODE;
+function exitCodeOf(err: ExecException): number {
+  return isNumber(err.code) && err.code !== 0 ? err.code : FAILURE_EXIT_CODE;
+}
+
+/** Why a command ended without an exit code, which its own output cannot tell. */
+function failureWithoutExitCode(err: ExecException): string {
+  if (isNumber(err.code)) {
+    return "";
+  }
+  return err.signal ? `Killed by ${err.signal}` : err.message;
 }
 
 interface CommandOutput {
@@ -109,7 +117,7 @@ interface CommandOutput {
 }
 
 type CommandCallback = (
-  err: Error | null,
+  err: ExecException | null,
   stdout: CommandOutput,
   stderr: CommandOutput,
 ) => void;
@@ -131,7 +139,10 @@ function settleCommand(
     };
     if (err) {
       logger().Debug(`Command failed with code ${result.code}: ${command}`);
-      return reject(new ExecError({ ...result, command }));
+      const errorOutput = [result.stderr, failureWithoutExitCode(err)]
+        .filter((text) => text !== "")
+        .join("\n");
+      return reject(new ExecError({ ...result, stderr: errorOutput, command }));
     }
     resolve(result);
   };

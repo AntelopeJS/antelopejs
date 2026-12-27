@@ -155,6 +155,22 @@ describe("Command Execution", () => {
   });
 });
 
+describe("A command that fails without an exit code", () => {
+  it("names the signal that killed it", async () => {
+    const failure = await rejectionOf(ExecuteCMD("kill -KILL $$", {}));
+
+    expectInstanceOf(failure, ExecError);
+    expect(failure.output).to.include("SIGKILL");
+  });
+
+  it("names the executable that could not start", async () => {
+    const failure = await rejectionOf(ExecuteFile("no-such-tool", [], {}));
+
+    expectInstanceOf(failure, ExecError);
+    expect(failure.output).to.include("no-such-tool ENOENT");
+  });
+});
+
 describe("A command that prints over 1 MiB", () => {
   it("resolves with its whole output from a shell", async () => {
     const result = await ExecuteCMD(
