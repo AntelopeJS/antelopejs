@@ -8,7 +8,7 @@ import { CliError } from "../../../src/core/output";
 import { cleanupTempDir, makeTempDir, readText } from "../../helpers/temp";
 import { expectInstanceOf, rejectionOf } from "./fixtures";
 
-describe("writeConfig on the shapes an antelope.config.ts takes", () => {
+function useConfigFile() {
   let folder: string;
 
   beforeEach(() => {
@@ -43,6 +43,12 @@ describe("writeConfig on the shapes an antelope.config.ts takes", () => {
     expectInstanceOf(failure, CliError);
     return failure;
   }
+
+  return { writeChange, refusedChange };
+}
+
+describe("writeConfig on the shapes an antelope.config.ts takes", () => {
+  const { writeChange, refusedChange } = useConfigFile();
 
   const renameToMail = (config: AntelopeConfig) => {
     config.name = "mail";
@@ -94,6 +100,10 @@ describe("writeConfig on the shapes an antelope.config.ts takes", () => {
       expect(problem.reason).to.include("computed");
     });
   }
+});
+
+describe("writeConfig on the comments around what it changes", () => {
+  const { writeChange, refusedChange } = useConfigFile();
 
   it("keeps the comment of the module after an inline one it removes", async () => {
     const source =
@@ -104,6 +114,32 @@ describe("writeConfig on the shapes an antelope.config.ts takes", () => {
     });
 
     expect(written).to.equal(source.replace('api: "1.0.0", ', ""));
+  });
+
+  it("keeps a header a blank line separates from the module it removes", async () => {
+    const source = `export default {
+  name: "shop",
+  modules: {
+    // ---- first-party modules, reviewed by team A ----
+
+    // the api
+    // on port 80
+    api: "1.0.0",
+    web: "1.0.0",
+  },
+};
+`;
+
+    const written = await writeChange(source, (config) => {
+      delete config.modules?.api;
+    });
+
+    expect(written).to.equal(
+      source.replace(
+        '    // the api\n    // on port 80\n    api: "1.0.0",\n',
+        "",
+      ),
+    );
   });
 
   it("refuses to rewrite a list that holds comments", async () => {
