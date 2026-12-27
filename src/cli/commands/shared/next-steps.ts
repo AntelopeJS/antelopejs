@@ -26,7 +26,9 @@ export function scopedCommand(command: string, scope: CommandScope): string {
     projectFolder === process.cwd()
       ? ""
       : `${PROJECT_FLAG} ${quoteArgument(displayPath(projectFolder))}`,
-    scope.env && scope.env !== DEFAULT_ENV ? `${ENV_FLAG} ${scope.env}` : "",
+    scope.env && scope.env !== DEFAULT_ENV
+      ? `${ENV_FLAG} ${quoteArgument(scope.env)}`
+      : "",
   ];
   return [command, ...flags].filter((part) => part !== "").join(" ");
 }

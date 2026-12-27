@@ -31,4 +31,13 @@ describe("scopedCommand", () => {
       scopedCommand("ajs project dev", { project: "/tmp/my shop" }),
     ).to.equal(`ajs project dev --project "${path.resolve("/tmp/my shop")}"`);
   });
+
+  it("quotes an environment name that contains spaces", () => {
+    expect(
+      scopedCommand("ajs project start", {
+        project: process.cwd(),
+        env: "my staging",
+      }),
+    ).to.equal('ajs project start --env "my staging"');
+  });
 });
