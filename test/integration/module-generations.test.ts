@@ -94,6 +94,57 @@ describe("a module replaced while the project runs", () => {
 
     expect(log).to.deep.equal(["v1", "v2"]);
   });
+
+  it("shares the files its own interface imports with its new generation", async () => {
+    const sources = {
+      "interface/events.js": `const { EventProxy } = require("@antelopejs/interface-core");
+exports.Created = new EventProxy();`,
+      "interface/index.js": `const { InterfaceFunction } = require("@antelopejs/interface-core");
+exports.Create = InterfaceFunction();
+exports.Created = require("./events").Created;`,
+      "impl.js": `const { Created } = require("./interface/events");
+exports.Create = async () => { Created.emit("created"); };`,
+      "index.js": `const { ImplementInterface } = require("@antelopejs/interface-core");
+const { Create } = require("./interface");
+const implementation = require("./impl");
+exports.construct = () => { ImplementInterface({ Create }, implementation); };`,
+    };
+    const uses = { dependencies: { m: "^1.0.0" } };
+    await project(
+      "app",
+      {
+        "node_modules/m/package.json": {
+          name: "m",
+          version: "1.0.0",
+          main: "index.js",
+          antelopeJs: { implements: ["m"] },
+        },
+        ...Object.fromEntries(
+          Object.entries(sources).map(([file, source]) => [
+            `node_modules/m/${file}`,
+            source,
+          ]),
+        ),
+        ...moduleFiles(
+          "listener",
+          `const { Created } = require("m/interface");
+exports.construct = () => { Created.register((event) => ${LOG}.push(event)); };`,
+          uses,
+        ),
+        ...moduleFiles(
+          "caller",
+          `exports.start = () => require("m/interface").Create();`,
+          uses,
+        ),
+      },
+      { modules: { m: {}, listener: { path: "listener" } } },
+    ).start();
+
+    await ReloadModule("m");
+    await load("caller");
+
+    expect(log).to.deep.equal(["created"]);
+  });
 });
 
 describe("two runtimes in one process", () => {

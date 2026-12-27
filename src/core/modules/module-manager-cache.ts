@@ -50,19 +50,42 @@ export function evictModuleFiles(
     isInModule,
   ).map((folder) => createLoadedFileMatcher(folder));
 
-  evictCachedFiles((filePath) => {
-    if (!isLoadedInModule(filePath)) {
-      return false;
+  const isKept = (filePath: string) =>
+    isLoadedInModule(filePath) && filePath !== moduleEntryFile;
+  const preserved = shouldPreserveInterfaceGraph
+    ? withLoadedImports(
+        Object.keys(require.cache).filter(
+          (filePath) =>
+            isKept(filePath) &&
+            this.belongsToInterfacePackageTree(filePath, isInModule),
+        ),
+        isKept,
+      )
+    : new Set<string>();
+
+  evictCachedFiles(
+    (filePath) =>
+      isLoadedInModule(filePath) &&
+      !preserved.has(filePath) &&
+      !avoidedMatchers.some((isAvoided) => isAvoided(filePath)),
+  );
+}
+
+/**
+ * `files` and every loaded file they import, directly or not, that `isKept`
+ * accepts. A preserved interface file keeps the exports of what it imports, so
+ * evicting one of those would give the next generation a second copy of it.
+ */
+function withLoadedImports(files: string[], isKept: PathMatcher): Set<string> {
+  const reached = new Set(files);
+  for (const filePath of reached) {
+    for (const { filename } of require.cache[filePath]?.children ?? []) {
+      if (isKept(filename)) {
+        reached.add(filename);
+      }
     }
-    if (
-      shouldPreserveInterfaceGraph &&
-      filePath !== moduleEntryFile &&
-      this.belongsToInterfacePackageTree(filePath, isInModule)
-    ) {
-      return false;
-    }
-    return !avoidedMatchers.some((isAvoided) => isAvoided(filePath));
-  });
+  }
+  return reached;
 }
 
 function matchAny(matchers: readonly PathMatcher[]): PathMatcher {
