@@ -17,9 +17,11 @@ import {
 } from "./config-fields";
 import {
   ConfigParser,
+  type DraftModuleConfig,
   type OverrideReader,
   readProcessEnv,
 } from "./config-parser";
+import type { ModuleEntryConfig } from "./module-entry";
 import {
   DEFAULT_CACHE_DIR,
   findConfigPath,
@@ -53,6 +55,45 @@ function withMergeableModules(
       ]),
     ),
   };
+}
+
+interface OverrideScope {
+  /** The modules of the selected environment, the disabled ones included. */
+  modules: Record<string, string | ModuleEntryConfig>;
+  /** Those of them that load. */
+  loaded: Record<string, DraftModuleConfig>;
+  /** The modules any environment declares. */
+  declaredNames: ReadonlySet<string>;
+  variables: OverrideReader;
+}
+
+/**
+ * The configuration path that variable `name` sets when it is mapped to
+ * `path`: none for a module that the selected environment does not load.
+ */
+function reachedPaths(
+  name: string,
+  path: string,
+  { modules, loaded, declaredNames, variables }: OverrideScope,
+): string[] {
+  const [root, id, field] = path.split(".");
+  if (
+    root !== "modules" ||
+    Object.hasOwn(loaded, id) ||
+    !declaredNames.has(id)
+  ) {
+    return [path];
+  }
+  if (
+    field === "disabled" &&
+    Object.hasOwn(modules, id) &&
+    variables(name, path) !== undefined
+  ) {
+    throw new Error(
+      `Environment variable '${name}' overrides '${path}', but the environment cannot enable a disabled module. Remove 'disabled: true' from the configuration file.`,
+    );
+  }
+  return [];
 }
 
 export class ConfigLoader {
@@ -111,31 +152,20 @@ export class ConfigLoader {
     }
 
     const envOverrides = config.envOverrides ?? {};
-    const intoDisabledModule = (path: string) => {
-      const [root, id] = path.split(".");
-      return (
-        root === "modules" &&
-        Object.hasOwn(modules, id) &&
-        !Object.hasOwn(expandedModules, id)
-      );
+    const scope: OverrideScope = {
+      modules,
+      loaded: expandedModules,
+      declaredNames: new Set(
+        [rawConfig, ...Object.values(rawConfig.environments ?? {})].flatMap(
+          (declaring) => Object.keys(declaring.modules ?? {}),
+        ),
+      ),
+      variables,
     };
     const appliedOverrides = Object.fromEntries(
       Object.entries(envOverrides).map(([name, paths]) => [
         name,
-        [paths].flat().filter((path) => {
-          if (!intoDisabledModule(path)) {
-            return true;
-          }
-          if (
-            path.split(".")[2] === "disabled" &&
-            variables(name, path) !== undefined
-          ) {
-            throw new Error(
-              `Environment variable '${name}' overrides '${path}', but the environment cannot enable a disabled module. Remove 'disabled: true' from the configuration file.`,
-            );
-          }
-          return false;
-        }),
+        [paths].flat().flatMap((path) => reachedPaths(name, path, scope)),
       ]),
     );
     const loaded = { ...config, modules: expandedModules };

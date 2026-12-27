@@ -48,4 +48,20 @@ describe("ConfigLoader on environments, overrides and module files", () => {
       config: { port: 8080 },
     });
   });
+
+  it("skips an override into a module that only another environment declares", async () => {
+    const config = {
+      name: "app",
+      environments: { production: { modules: { db: { version: "1.0.0" } } } },
+      envOverrides: { DB_URL: "modules.db.config.url" },
+    };
+
+    expect(
+      (await load(config, undefined, { DB_URL: "x" })).modules,
+    ).to.deep.equal({});
+    sinon.restore();
+    expect(
+      (await load(config, "production", { DB_URL: "x" })).modules.db.config,
+    ).to.deep.equal({ url: "x" });
+  });
 });
