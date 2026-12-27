@@ -240,10 +240,7 @@ export interface ManagerMethods {
     packageName: string,
     plan: InterfacePackagePlan,
   ): InterfaceRangeConflict[];
-  findPreloadedCopies(
-    packageName: string,
-    plan: InterfacePackagePlan,
-  ): PreloadedInterfaceCopy[];
+  findPreloadedCopies(): PreloadedInterfaceCopy[];
   buildModuleAssociations(interfaceSources: Map<string, Module[]>): void;
   addDefaultAssociations(
     module: Module,
