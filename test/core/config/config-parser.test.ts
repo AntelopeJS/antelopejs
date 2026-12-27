@@ -529,3 +529,40 @@ describe("ConfigParser templates named like Object.prototype members", () => {
     expect(cloned).to.have.nested.property("modules.api.config.name", "shop");
   });
 });
+
+describe("ConfigParser templates that reference a template", () => {
+  const parser = new ConfigParser();
+
+  it("resolves the referenced template, whatever their order", () => {
+    expect(
+      parser.processTemplates({
+        api: "${origin}/v1",
+        copy: "${origin}",
+        origin: "http://${host}:${port}",
+        host: "localhost",
+        port: 80,
+        portCopy: "${portAlias}",
+        portAlias: "${port}",
+      }),
+    ).to.deep.include({
+      api: "http://localhost:80/v1",
+      copy: "http://localhost:80",
+      portCopy: 80,
+    });
+  });
+
+  it("leaves a reference that leads back to itself as written", () => {
+    expect(
+      parser.processTemplates({ a: "${b}", b: "${a}", c: "x${c}" }),
+    ).to.deep.equal({ a: "${b}", b: "${a}", c: "xx${c}" });
+  });
+
+  it("keeps a config variable inside the referenced template", () => {
+    expect(
+      parser.processTemplates({
+        url: "${base}/x",
+        base: "http://${@api.HOST}",
+      }),
+    ).to.have.property("url", "http://${@api.HOST}/x");
+  });
+});

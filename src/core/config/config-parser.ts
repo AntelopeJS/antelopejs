@@ -91,6 +91,9 @@ export function expandImportOverrides(
   }));
 }
 
+/** Each `${key}` reference of a string. */
+const TEMPLATE = /\$\{([^}]+)\}/g;
+
 /** A string that is one `${key}` reference and nothing else. */
 const PURE_TEMPLATE = /^\$\{([^}]+)\}$/;
 
@@ -141,23 +144,7 @@ export class ConfigParser {
     values: Map<string, string>,
   ): ConfigValue {
     if (isString(value)) {
-      const pureMatch = value.match(PURE_TEMPLATE);
-      if (!pureMatch) {
-        return value.replace(/\$\{([^}]+)\}/g, (token: string, key: string) =>
-          isConfigVarKey(key) ? token : (values.get(key) ?? ""),
-        );
-      }
-      const key = pureMatch[1];
-      const text = isConfigVarKey(key) ? undefined : values.get(key);
-      if (text === undefined) {
-        return value;
-      }
-      try {
-        const parsed: unknown = JSON.parse(text);
-        return parsed;
-      } catch {
-        return text;
-      }
+      return this.resolveText(value, values, []);
     }
 
     if (Array.isArray(value)) {
@@ -175,6 +162,48 @@ export class ConfigParser {
     }
 
     return value;
+  }
+
+  /**
+   * `text` with its templates replaced, and those of the values they
+   * reference. `resolving` lists the keys whose value is being resolved: a
+   * reference to one of them leads back to itself and stays as written.
+   */
+  private resolveText(
+    text: string,
+    values: Map<string, string>,
+    resolving: readonly string[],
+  ): ConfigValue {
+    const isLiteral = (key: string) =>
+      isConfigVarKey(key) || resolving.includes(key);
+    const pureMatch = text.match(PURE_TEMPLATE);
+    if (!pureMatch) {
+      return text.replace(TEMPLATE, (token: string, key: string) => {
+        if (isLiteral(key)) {
+          return token;
+        }
+        const resolved = this.resolveText(values.get(key) ?? "", values, [
+          ...resolving,
+          key,
+        ]);
+        return isString(resolved) ? resolved : JSON.stringify(resolved);
+      });
+    }
+    const key = pureMatch[1];
+    const referenced = isLiteral(key) ? undefined : values.get(key);
+    if (referenced === undefined) {
+      return text;
+    }
+    const resolved = this.resolveText(referenced, values, [...resolving, key]);
+    if (!isString(resolved)) {
+      return resolved;
+    }
+    try {
+      const parsed: unknown = JSON.parse(resolved);
+      return parsed;
+    } catch {
+      return resolved;
+    }
   }
 
   /**
