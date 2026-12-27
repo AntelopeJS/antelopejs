@@ -124,3 +124,61 @@ describe("config editor", () => {
     ).to.throw(ConfigEditError);
   });
 });
+
+describe("config editor on declarations it cannot read", () => {
+  const change = { disabled: true };
+
+  for (const [label, source] of [
+    [
+      "a `modules` given by name",
+      'const modules = { api: "1.0.0" };\nexport default {\n  modules,\n};\n',
+    ],
+    [
+      "a `modules` that a spread may give",
+      "export default {\n  ...base,\n};\n",
+    ],
+    [
+      "a module given by name",
+      "export default {\n  modules: {\n    api,\n  },\n};\n",
+    ],
+    [
+      "a module that a spread may give",
+      "export default {\n  modules: {\n    ...shared,\n  },\n};\n",
+    ],
+    [
+      "a module under a computed key",
+      'export default {\n  modules: {\n    [key]: "1.0.0",\n  },\n};\n',
+    ],
+  ]) {
+    it(`refuses to save or remove ${label}`, () => {
+      expect(() => setModuleEntry(ts, FILE, source, "api", change)).to.throw(
+        ConfigEditError,
+      );
+      expect(() => removeModuleEntry(ts, FILE, source, "api")).to.throw(
+        ConfigEditError,
+      );
+    });
+  }
+
+  it("refuses to rewrite a field given by name, or remove one a spread may give", () => {
+    const entry = (fields: string) =>
+      `export default {\n  modules: {\n    api: { ${fields} },\n  },\n};\n`;
+
+    expect(() =>
+      setModuleEntry(ts, FILE, entry("source, config"), "api", { config: 1 }),
+    ).to.throw(ConfigEditError);
+    expect(() =>
+      setModuleEntry(ts, FILE, entry("...shared"), "api", {
+        disabled: undefined,
+      }),
+    ).to.throw(ConfigEditError);
+  });
+
+  it("adds a module beside others given by name", () => {
+    const source = "export default {\n  modules: {\n    api,\n  },\n};\n";
+
+    expect(setModuleEntry(ts, FILE, source, "dms", change)).to.contain(
+      "    api,\n    dms: {\n",
+    );
+  });
+});

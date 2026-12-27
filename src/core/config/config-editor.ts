@@ -88,6 +88,55 @@ function findProperty(
   );
 }
 
+/** Whether a shorthand, a method or an accessor of `object` is called `name`. */
+function isGivenByName(
+  context: EditContext,
+  object: TypeScript.ObjectLiteralExpression,
+  name: string,
+): boolean {
+  const { ts } = context;
+  return object.properties.some(
+    (property) =>
+      !ts.isPropertyAssignment(property) &&
+      property.name !== undefined &&
+      !ts.isComputedPropertyName(property.name) &&
+      property.name.text === name,
+  );
+}
+
+/** Whether `object` has a spread or a computed key, which can stand for any name. */
+function hasUnreadableNames(
+  context: EditContext,
+  object: TypeScript.ObjectLiteralExpression,
+): boolean {
+  const { ts } = context;
+  return object.properties.some(
+    (property) =>
+      ts.isSpreadAssignment(property) ||
+      ts.isComputedPropertyName(property.name),
+  );
+}
+
+/**
+ * Refuses an edit that takes `name` as missing from `object` while the object
+ * declares it, or may declare it, in a form {@link findProperty} cannot read:
+ * a second declaration would replace the first one whole.
+ */
+function assertMissing(
+  context: EditContext,
+  object: TypeScript.ObjectLiteralExpression,
+  name: string,
+): void {
+  if (
+    isGivenByName(context, object, name) ||
+    hasUnreadableNames(context, object)
+  ) {
+    throw new ConfigEditError(
+      `The configuration declares '${name}', or may declare it, through a shorthand, a spread or a computed key it cannot edit`,
+    );
+  }
+}
+
 function lineIndent(source: string, position: number): string {
   const lineStart = source.lastIndexOf(NEWLINE, position - 1) + 1;
   return source.slice(lineStart).match(LEADING_SPACE)?.[0] ?? "";
@@ -207,12 +256,12 @@ function modulesObject(
   context: EditContext,
   file: TypeScript.SourceFile,
 ): TypeScript.ObjectLiteralExpression | undefined {
-  const property = findProperty(
-    context,
-    rootObject(context, file),
-    MODULES_KEY,
-  );
-  if (!property) return undefined;
+  const root = rootObject(context, file);
+  const property = findProperty(context, root, MODULES_KEY);
+  if (!property) {
+    assertMissing(context, root, MODULES_KEY);
+    return undefined;
+  }
   if (!context.ts.isObjectLiteralExpression(property.initializer)) {
     throw new ConfigEditError(
       "The configuration's `modules` is not an object literal it can edit",
@@ -265,9 +314,16 @@ function setEntryField(
   const object = entryObject(context, source, key);
   const property = findProperty(context, object, field);
   if (value === undefined || value === null) {
-    return property
-      ? applyEdit(source, removeProperty(source, property))
-      : source;
+    if (property) {
+      return applyEdit(source, removeProperty(source, property));
+    }
+    assertMissing(context, object, field);
+    return source;
+  }
+  if (!property && isGivenByName(context, object, field)) {
+    throw new ConfigEditError(
+      `Module '${key}' gives '${field}' by name, which it cannot edit`,
+    );
   }
   const edit = property
     ? replaceValue(context, source, property, value)
@@ -327,6 +383,7 @@ function ensureEntry(
   const modules = modulesObject(context, parse(context, source));
   const entry = modules && findProperty(context, modules, key);
   if (!entry) {
+    if (modules) assertMissing(context, modules, key);
     return { source: addEntry(context, source, key, changes), isNew: true };
   }
   const { ts } = context;
@@ -382,7 +439,10 @@ export function removeModuleEntry(
   const context = createContext(ts, fileName, source);
   const modules = modulesObject(context, parse(context, source));
   const entry = modules && findProperty(context, modules, key);
-  if (!entry) return source;
+  if (!entry) {
+    if (modules) assertMissing(context, modules, key);
+    return source;
+  }
   const result = applyEdit(source, removeProperty(source, entry));
   assertParses(context, result);
   return result;
