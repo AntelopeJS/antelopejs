@@ -83,9 +83,13 @@ type ModuleAddOutcome =
   | {
       status: "added";
       moduleName: string;
-      moduleConfig: AntelopeModuleConfig | string;
+      moduleConfig: ResolvedModuleConfig | string;
+      /** Still running: the module is added once the configuration is written. */
+      task: TaskHandle;
     }
   | { status: Exclude<AddStatus, "added">; moduleName: string };
+
+type AddedModule = Extract<ModuleAddOutcome, { status: "added" }>;
 
 interface AddContext {
   options: AddOptions;
@@ -217,8 +221,7 @@ async function addResolvedModule(
   task: TaskHandle,
 ): Promise<ModuleAddOutcome> {
   const [moduleName, moduleConfig] = entry;
-  const palette = getProcessPalette();
-  const name = palette.bold(moduleName);
+  const name = getProcessPalette().bold(moduleName);
   if (Object.hasOwn(context.existingModules, moduleName)) {
     task.skip(`Skipped ${name}: already in the project`);
     return { status: "skipped", moduleName };
@@ -233,8 +236,15 @@ async function addResolvedModule(
   }
   task.update(`Downloading ${name}`);
   await downloadModule(context, moduleName, moduleConfig);
-  task.succeed(`Added ${name} ${palette.dim(sourceReference(moduleConfig))}`);
-  return { status: "added", moduleName, moduleConfig };
+  task.update(`Downloaded ${name}`);
+  return { status: "added", moduleName, moduleConfig, task };
+}
+
+function reportAdded({ moduleName, moduleConfig, task }: AddedModule): void {
+  const palette = getProcessPalette();
+  task.succeed(
+    `Added ${palette.bold(moduleName)} ${palette.dim(sourceReference(moduleConfig))}`,
+  );
 }
 
 /**
@@ -298,18 +308,23 @@ export async function addModules(
       ),
     ),
   );
+  const added = outcomes.filter((outcome) => outcome.status === "added");
   const envModules = (environmentConfig.modules ??= {});
-  for (const outcome of outcomes) {
-    if (outcome.status === "added") {
-      envModules[outcome.moduleName] = outcome.moduleConfig;
-    }
+  for (const { moduleName, moduleConfig } of added) {
+    envModules[moduleName] = moduleConfig;
   }
   const result = groupOutcomes(outcomes);
   if (result.failed.length > 0) {
     process.exitCode = FAILURE_EXIT_CODE;
   }
-  if (result.added.length > 0) {
-    await writeConfig(addOptions.project, config);
+  if (added.length > 0) {
+    try {
+      await writeConfig(addOptions.project, config);
+    } catch (err) {
+      added.forEach(({ task }) => task.dismiss());
+      throw err;
+    }
+    added.forEach(reportAdded);
   }
   return result;
 }
