@@ -5,10 +5,11 @@ import {
   registerGitDownloader,
 } from "../../../src/core/downloaders";
 import { ModuleCache } from "../../../src/core/modules";
+import { remoteFolderName } from "../../../src/core/output";
 import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
 
 function sanitize(remote: string): string {
-  return remote.replace(/[^a-zA-Z0-9_]/g, "_");
+  return remoteFolderName(remote);
 }
 describe("GitDownloader", () => {
   it("uses default dependencies when none are provided", () => {

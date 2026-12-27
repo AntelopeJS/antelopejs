@@ -9,6 +9,7 @@ import {
   registerGitDownloader,
 } from "../../../src/core/downloaders";
 import { ModuleCache } from "../../../src/core/modules";
+import { remoteFolderName } from "../../../src/core/output";
 import {
   type IdleProcess,
   startIdleProcess,
@@ -18,7 +19,7 @@ import {
 import { cleanupTempDir, makeTempDir, writeJson } from "../../helpers/temp";
 
 const REMOTE = "https://github.com/org/repo.git";
-const REPO_ENTRY = REMOTE.replace(/[^a-zA-Z0-9_]/g, "_");
+const REPO_ENTRY = remoteFolderName(REMOTE);
 const HEAD_COMMIT = "headcommit";
 const REV_LIST = "git rev-list -n 1 ";
 

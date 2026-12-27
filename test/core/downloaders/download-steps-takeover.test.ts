@@ -16,11 +16,12 @@ import {
   ModuleCache,
   ModuleLockStore,
 } from "../../../src/core/modules";
+import { remoteFolderName } from "../../../src/core/output";
 import { thisProcess } from "../../helpers/cache-leases";
 import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
 
 const REMOTE = "https://github.com/org/repo.git";
-const REPO = REMOTE.replace(/[^a-zA-Z0-9_]/g, "_");
+const REPO = remoteFolderName(REMOTE);
 const PKG = "pkg";
 const ENTRY = `${PKG}@1.0.0`;
 const PACK_FOLDER = "/pack";

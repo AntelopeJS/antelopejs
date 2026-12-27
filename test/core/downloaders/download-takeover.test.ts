@@ -9,6 +9,7 @@ import {
 } from "../../../src/core/downloaders";
 import { NodeFileSystem } from "../../../src/core/filesystem";
 import { downloadLockOf, ModuleCache } from "../../../src/core/modules";
+import { remoteFolderName } from "../../../src/core/output";
 import {
   type ChildRun,
   loadPackageInChild,
@@ -113,7 +114,7 @@ describe("A git update whose download lock another process took over", () => {
     const cache = new ModuleCache("/cache", fs);
     await cache.load();
     const remote = "https://github.com/org/repo.git";
-    const name = remote.replace(/[^a-zA-Z0-9_]/g, "_");
+    const name = remoteFolderName(remote);
     await fs.writeFile(`/cache/${name}/package.json`, "{}");
     await fs.writeFile(`/cache/${name}/.git/HEAD`, "ref: refs/heads/main");
     cache.setVersion(name, "git:main:oldcommit");

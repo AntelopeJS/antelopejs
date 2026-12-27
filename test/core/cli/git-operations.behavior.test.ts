@@ -3,7 +3,10 @@ import * as fsPromises from "node:fs/promises";
 import path from "node:path";
 import sinon from "sinon";
 
-import { commandModule as command } from "../../../src/core/output";
+import {
+  commandModule as command,
+  remoteFolderName,
+} from "../../../src/core/output";
 import { redirectHome } from "../../helpers/home";
 import { cleanupTempDir, makeTempDir, writeJson } from "../../helpers/temp";
 
@@ -28,7 +31,7 @@ import { cleanupTempDir, makeTempDir, writeJson } from "../../helpers/temp";
         try {
           const gitOps = await loadGitOps();
           const gitUrl = "https://example.com/repo.git";
-          const folderName = gitUrl.replace(/[^a-zA-Z0-9_]/g, "_");
+          const folderName = remoteFolderName(gitUrl);
           const repoPath = path.join(
             homeDir,
             ".antelopejs",
@@ -77,7 +80,7 @@ import { cleanupTempDir, makeTempDir, writeJson } from "../../helpers/temp";
         try {
           const gitOps = await loadGitOps();
           const gitUrl = "https://example.com/repo.git";
-          const folderName = gitUrl.replace(/[^a-zA-Z0-9_]/g, "_");
+          const folderName = remoteFolderName(gitUrl);
           const repoPath = path.join(
             homeDir,
             ".antelopejs",

@@ -38,15 +38,12 @@ export function redactSecrets(text: string): string {
 
 /**
  * The cache folder of a git remote: its URL with every character other than
- * letters, digits and `_` turned into `_`. A URL holding a secret is named by
- * its redacted form and a hash, as the folder name is printed in commands.
+ * letters, digits and `_` turned into `_`, then a hash of the URL, which tells
+ * apart two remotes that differ only in those characters. A URL holding a
+ * secret shows its redacted form, as the folder name is printed in commands.
  */
 export function remoteFolderName(url: string): string {
-  const shown = redactSecrets(url);
-  const name = shown.replace(/[^a-zA-Z0-9_]/g, "_");
-  if (shown === url) {
-    return name;
-  }
+  const name = redactSecrets(url).replace(/[^a-zA-Z0-9_]/g, "_");
   const hash = createHash("sha256").update(url).digest("hex");
   return `${name}_${hash.slice(0, FOLDER_HASH_LENGTH)}`;
 }

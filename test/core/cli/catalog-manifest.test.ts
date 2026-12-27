@@ -3,7 +3,10 @@ import * as fsPromises from "node:fs/promises";
 import path from "node:path";
 import sinon from "sinon";
 
-import { commandModule as command } from "../../../src/core/output";
+import {
+  commandModule as command,
+  remoteFolderName,
+} from "../../../src/core/output";
 import { rejectionOf } from "./fixtures";
 import { redirectHome } from "../../helpers/home";
 import { cleanupTempDir, makeTempDir, writeJson } from "../../helpers/temp";
@@ -36,7 +39,7 @@ describe("catalog manifests read from a git catalog", () => {
       homeDir,
       ".antelopejs",
       "cache",
-      GIT_URL.replace(/[^a-zA-Z0-9_]/g, "_"),
+      remoteFolderName(GIT_URL),
     );
     await fsPromises.mkdir(path.join(repoPath, "interfaces", "foo"), {
       recursive: true,
