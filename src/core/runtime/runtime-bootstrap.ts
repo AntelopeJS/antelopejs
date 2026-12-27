@@ -81,6 +81,13 @@ export function tolerateInvalidatedModuleWork(): () => void {
   };
 }
 
+/**
+ * Takes a failed write to the output of the process, such as one to a pipe
+ * whose reader is gone. Uncaught, it would be logged to that same output, and
+ * so fail again without end.
+ */
+function dropFailedOutput(): void {}
+
 export function setupProcessHandlers(shutdownManager?: ShutdownManager): void {
   if (shutdownManager) {
     releaseProcessShutdownManager(shutdownManager);
@@ -92,6 +99,8 @@ export function setupProcessHandlers(shutdownManager?: ShutdownManager): void {
   }
 
   processHandlersReady = true;
+  process.stdout.on("error", dropFailedOutput);
+  process.stderr.on("error", dropFailedOutput);
   process.on("uncaughtException", (error) => {
     if (
       error instanceof Error &&
