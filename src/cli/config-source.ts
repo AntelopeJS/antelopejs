@@ -16,6 +16,8 @@ import { isFunction, isIdentifierKey, isPlainObject, isString } from "../utils";
 
 const FUNCTION_BASED_TS_CONFIG_ERROR =
   "Cannot update antelope.config.ts automatically when default export is function-based.";
+const UNSUPPORTED_EXPORT_REASON =
+  "The command edits an object written after export default, inside defineConfig() or not, or in a constant the file only declares and exports.";
 const NOT_A_LITERAL_REASON =
   "The value there is not a plain literal, so the command cannot change it without replacing source code with evaluated values.";
 const HOLDS_COMMENTS_REASON =
@@ -89,27 +91,90 @@ function unwrapExpression(
   return current;
 }
 
-function findConfigObject(
+/** Whether `callee` is `defineConfig`, under the name the file imports it by. */
+function isDefineConfig(
+  ts: typeof TypeScript,
+  callee: TypeScript.Expression,
+): boolean {
+  if (!ts.isIdentifier(callee)) {
+    return false;
+  }
+  const imported = callee
+    .getSourceFile()
+    .statements.filter((statement) => ts.isImportDeclaration(statement))
+    .map((statement) => statement.importClause?.namedBindings)
+    .flatMap((bindings) =>
+      bindings && ts.isNamedImports(bindings) ? [...bindings.elements] : [],
+    )
+    .find((specifier) => specifier.name.text === callee.text);
+  return (imported?.propertyName ?? callee).text === "defineConfig";
+}
+
+/** The number of times `node` uses the variable `name`, its declaration included. */
+function countUses(
+  ts: typeof TypeScript,
+  node: TypeScript.Node,
+  name: string,
+): number {
+  if (ts.isIdentifier(node)) {
+    const { parent } = node;
+    const isKey =
+      (ts.isPropertyAssignment(parent) ||
+        ts.isPropertyAccessExpression(parent)) &&
+      parent.name === node;
+    return node.text === name && !isKey ? 1 : 0;
+  }
+  let uses = 0;
+  ts.forEachChild(node, (child) => {
+    uses += countUses(ts, child, name);
+  });
+  return uses;
+}
+
+/**
+ * The value of the top-level constant `reference` names, when the file uses
+ * the constant there and nowhere else: another use may change the object after
+ * its declaration, so an edit of the literal could be without effect.
+ */
+function constantValue(
+  ts: typeof TypeScript,
+  reference: TypeScript.Identifier,
+): TypeScript.Expression | undefined {
+  const sourceFile = reference.getSourceFile();
+  const declaration = sourceFile.statements
+    .filter((statement) => ts.isVariableStatement(statement))
+    .map((statement) => statement.declarationList)
+    .filter((list) => (list.flags & ts.NodeFlags.Const) !== 0)
+    .flatMap((list) => [...list.declarations])
+    .find(({ name }) => ts.isIdentifier(name) && name.text === reference.text);
+  const isOnlyUse = countUses(ts, sourceFile, reference.text) === 2;
+  return isOnlyUse ? declaration?.initializer : undefined;
+}
+
+/** The configuration `expression` stands for, through `defineConfig` and constants. */
+function configValue(
+  ts: typeof TypeScript,
+  expression: TypeScript.Expression,
+): TypeScript.Expression {
+  const value = unwrapExpression(ts, expression);
+  let inner: TypeScript.Expression | undefined;
+  if (ts.isCallExpression(value) && isDefineConfig(ts, value.expression)) {
+    inner = value.arguments.at(0);
+  } else if (ts.isIdentifier(value)) {
+    inner = constantValue(ts, value);
+  }
+  return inner ? configValue(ts, inner) : value;
+}
+
+function exportedConfig(
   ts: typeof TypeScript,
   sourceFile: TypeScript.SourceFile,
-): TypeScript.ObjectLiteralExpression | undefined {
+): TypeScript.Expression | undefined {
   const exportAssignment = sourceFile.statements.find(
     (statement): statement is TypeScript.ExportAssignment =>
       ts.isExportAssignment(statement) && !statement.isExportEquals,
   );
-  if (!exportAssignment) {
-    return undefined;
-  }
-  let expression = unwrapExpression(ts, exportAssignment.expression);
-  if (
-    ts.isCallExpression(expression) &&
-    ts.isIdentifier(expression.expression) &&
-    expression.expression.text === "defineConfig" &&
-    expression.arguments.length > 0
-  ) {
-    expression = unwrapExpression(ts, expression.arguments[0]);
-  }
-  return ts.isObjectLiteralExpression(expression) ? expression : undefined;
+  return exportAssignment && configValue(ts, exportAssignment.expression);
 }
 
 function propertyName(
@@ -292,11 +357,18 @@ function configObject(
   ts: typeof TypeScript,
   sourceFile: TypeScript.SourceFile,
 ): TypeScript.ObjectLiteralExpression {
-  const root = findConfigObject(ts, sourceFile);
-  if (!root) {
+  const root = exportedConfig(ts, sourceFile);
+  if (root && ts.isObjectLiteralExpression(root)) {
+    return root;
+  }
+  if (root && (ts.isArrowFunction(root) || ts.isFunctionExpression(root))) {
     throw new CliError({ title: FUNCTION_BASED_TS_CONFIG_ERROR });
   }
-  return root;
+  throw new CliError({
+    title: `Cannot update ${sourceFile.fileName} automatically`,
+    reason: UNSUPPORTED_EXPORT_REASON,
+    fixes: [`Make the change in ${sourceFile.fileName} by hand`],
+  });
 }
 
 /** What {@link rewriteConfigSource} needs to edit a configuration file in place. */

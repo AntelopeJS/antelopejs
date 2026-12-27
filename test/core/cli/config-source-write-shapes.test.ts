@@ -44,6 +44,38 @@ describe("writeConfig on the shapes an antelope.config.ts takes", () => {
     return failure;
   }
 
+  const renameToMail = (config: AntelopeConfig) => {
+    config.name = "mail";
+  };
+
+  const editedSources = {
+    "a constant exported by name":
+      'const config = { name: "shop", config: 1 };\nexport default config;\n',
+    "a constant holding defineConfig under an alias":
+      'import { defineConfig as define } from "@antelopejs/interface-core/config";\nconst config = define({ name: "shop" });\nexport default config;\n',
+  };
+  for (const [name, source] of Object.entries(editedSources)) {
+    it(`edits ${name}`, async () => {
+      expect(await writeChange(source, renameToMail)).to.equal(
+        source.replace('"shop"', '"mail"'),
+      );
+    });
+  }
+
+  const refusedSources = {
+    "a constant the file changes after declaring it":
+      'const config = { name: "shop" };\nconfig.name = "shop";\nexport default config;\n',
+    "a CommonJS export": 'module.exports = { name: "shop" };\n',
+  };
+  for (const [name, source] of Object.entries(refusedSources)) {
+    it(`says which exports it edits when it refuses ${name}`, async () => {
+      const { problem } = await refusedChange(source, renameToMail);
+
+      expect(problem.title).to.not.include("function");
+      expect(problem.reason).to.include("export default");
+    });
+  }
+
   it("refuses to rewrite a list that holds comments", async () => {
     const { problem } = await refusedChange(
       `export default {
