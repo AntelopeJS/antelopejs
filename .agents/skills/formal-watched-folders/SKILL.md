@@ -46,12 +46,12 @@ Each finding is excluded from the property and has its own test, which asserts t
 | --- | --- | --- |
 | F1 | `moveAway` of a folder above a scan root, such as the project folder, with `moveAncestors` | Linux inotify reports the move to the moved folder only. The module folder's watchers follow it to its new path and stay open, and nothing watches the old path once it is recreated. |
 | F2 | `delete` then `recreate` of a watched folder before its delete event is handled, with `overlap` | `forgetVanishedDir` asks whether the path exists, finds the recreated folder, and keeps the watcher of the deleted one. The new folder is never watched. |
-| F3 | `watchFails` on a watched folder, with `failWatched` | `startWatching` logs the failed `fs.watch` and never retries it, so that folder is unwatched for good. Only ancestor watchers retry. |
+| F3 | `watchFails` on a watched folder, with `failWatched` | `startWatching` logs the failed `fs.watch` and never retries it, so that folder is unwatched for good. Only ancestor watchers retry. A folder that a scan reaches while watching gets two tries, one before it is read and one in the `startWatching` that follows. |
 
 ## Bounds and exclusions
 
 The property runs 200 cases with default seed `20261116`.
-A scenario scans `""`, `src`, `src` and `lib`, or `src/deep` of one module, and holds 1 to 12 operations. The first 0 to 4 run before the watcher starts.
+A scenario scans `""`, `src`, `src` and `lib`, or `src/deep` of one module, and holds 1 to 12 operations. The first 0 to 4 run before the watcher starts. With `watchFirst`, which half of the scenarios set, watching starts before the scan and again after it, as a watched launch does. Without it, watching starts once the scan ends.
 The folders are the project folder, `modules`, the module folder `mod`, `src`, `src/deep`, `lib` and `node_modules`. The operations are `delete`, `recreate`, `moveAway`, `moveBack`, `watchFails`, `watchErrors` and `tick`. `recreate` rebuilds the folder and everything canonical under it, and `moveBack` restores the exact folder that `moveAway` parked.
 The check does not cover several modules, `watchFile` watchers, symlinks, Windows semantics (a deleted folder's watcher that keeps reporting), file content beyond whether an edit is seen, or a watched folder's own `error` event.
 
@@ -61,7 +61,7 @@ Last synchronized product commit is `f398d36c21ef919329bb599b13575731c5ede9fc`.
 
 | File | Functions exercised |
 | --- | --- |
-| `src/core/runtime/watch/file-watcher.ts` | `scanModule`, `startWatching`, `stopWatching`, the change queue, `followRoot`, `handleNewPath`, `handleRemovedDir`, `pruneDir`, `forgetVanishedDir`, `exploreDir`, `forgetIfVanished` |
+| `src/core/runtime/watch/file-watcher.ts` | `scanModule`, `startWatching`, `watchDir`, `watchBeforeReading`, `stopWatching`, the change queue, `followRoot`, `handleNewPath`, `handleRemovedDir`, `pruneDir`, `forgetVanishedDir`, `exploreDir`, `forgetIfVanished` |
 | `src/core/runtime/watch/missing-folders.ts` | `MissingFolders.follow`, `forget`, `close`, the retry after a failed ancestor watch |
 | `src/core/runtime/watch/file-hasher.ts` | `isVanishedPathError`, the rule that tells a vanished path from a failure |
 | `test/core/watch/file-watcher.folders.property.test.ts` | The incident examples, the property and the findings |

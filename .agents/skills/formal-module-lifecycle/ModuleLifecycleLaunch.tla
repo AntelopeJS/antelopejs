@@ -100,6 +100,8 @@ LaunchStarted(L) ==
 
 (* startProject's post-launch step setupWatching: registers the watcher's *)
 (* shutdown handler and the tolerance, then scans every loaded module.    *)
+(* The scan opens each folder's watcher before it reads the folder. No    *)
+(* listener is set yet, so an edit it notices starts no reload here.      *)
 LaunchWatch(L) ==
   /\ ~exited /\ lpc[L] = "watch"
   /\ IF Stopping(L)                                       \* launch-steps.ts:60

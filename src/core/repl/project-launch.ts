@@ -139,6 +139,7 @@ async function setupWatching(
   }, SHUTDOWN_PRIORITY_RESOURCES);
   keepRunningThroughFailedReloads(shutdownManager);
 
+  watcher.startWatching();
   const scanned = await scanLocalModules(
     watcher,
     Array.from(manager.getLoadedModules(), ({ module }) => module.manifest),

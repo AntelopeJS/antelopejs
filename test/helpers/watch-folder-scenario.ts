@@ -60,6 +60,8 @@ export interface Scenario {
   watchDirs: readonly string[];
   operations: Operation[];
   startAfter: number;
+  /** Starts watching before the scan too, as a watched launch does. */
+  watchFirst?: boolean;
   /** Lets `moveAway` move a folder above a scanned root, which the watcher cannot see. */
   moveAncestors?: boolean;
   /** Lets `watchFails` hit a watched folder, which `FileWatcher` never retries. */
@@ -101,6 +103,7 @@ export const scenario: fc.Arbitrary<Scenario> = fc
     watchDirs: fc.constantFrom([""], ["src"], ["src", "lib"], ["src/deep"]),
     operations: fc.array(operation, { minLength: 1, maxLength: 12 }),
     startAfter: fc.nat(4),
+    watchFirst: fc.boolean(),
   })
   .filter(
     ({ operations }) => operations.filter(isFailure).length <= FAILURE_BUDGET,
@@ -295,6 +298,9 @@ export async function runScenario(run: Scenario): Promise<void> {
     const startAfter = Math.min(run.startAfter, run.operations.length);
     for (const step of run.operations.slice(0, startAfter)) {
       apply(world, { operation: step, roots, moveAncestors, failWatched });
+    }
+    if (run.watchFirst === true) {
+      watcher.startWatching();
     }
     await watcher.scanModule("mod", folders.mod, [...run.watchDirs]);
     watcher.startWatching();

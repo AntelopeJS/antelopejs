@@ -176,7 +176,7 @@ function stubWatchedModuleDownloads() {
           ...projectState,
           ...projectState,
         ]);
-        expect(startWatchingStub.calledOnce).to.equal(true);
+        expect(startWatchingStub.calledTwice).to.equal(true);
         expect(replStub.calledWith("> ")).to.equal(true);
         expect(localModule.destroy.calledOnce).to.equal(true);
 
@@ -228,7 +228,7 @@ function stubWatchedModuleDownloads() {
 
         expect(manager).to.be.instanceOf(ModuleManager);
         expect(scanStub.called).to.equal(false);
-        expect(startWatchingStub.calledOnce).to.equal(true);
+        expect(startWatchingStub.calledTwice).to.equal(true);
       });
 
       it("cleans up once when post-launch watch setup fails", async () => {

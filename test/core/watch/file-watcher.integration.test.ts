@@ -325,6 +325,68 @@ describe("FileWatcher Integration with a project root module", () => {
   });
 });
 
+describe("FileWatcher Integration with a scan made while watching", () => {
+  let tempDir: string;
+  let file: string;
+  let watcher: FileWatcher;
+
+  beforeEach(async () => {
+    tempDir = await mkdtemp(path.join(tmpdir(), "ajs-test-"));
+    file = path.join(tempDir, "test.js");
+    await writeFile(file, "export const v = 1;");
+    watcher = new FileWatcher(new ScanFileSystem());
+    watcher.startWatching();
+  });
+
+  afterEach(async () => {
+    watcher.stopWatching();
+    await rm(tempDir, { recursive: true, force: true });
+  });
+
+  it("checks a watched file whose folder the scan already watches (fails on a check made only when the folder starts being watched)", async () => {
+    await watcher.scanModule("test", tempDir);
+
+    const seen = new Promise<string>((resolve) => {
+      watcher.watchFile(file, resolve, {
+        readHashes: new Map([[file, "the hash of what the project read"]]),
+      });
+    });
+
+    expect(await seen).to.equal(file);
+  });
+
+  it("leaves out a file it may not read (fails on a scan that keeps the entry of a file it could not hash)", async function () {
+    if (process.platform === "win32" || process.getuid?.() === 0) {
+      this.skip();
+    }
+    const reference = new FileWatcher(new ScanFileSystem());
+    await reference.scanModule("test", tempDir);
+    const locked = path.join(tempDir, "locked.js");
+    await writeFile(locked, "secret", { mode: 0o000 });
+    const warn = sinon.stub(console, "warn");
+
+    try {
+      await watcher.scanModule("test", tempDir);
+      expect(warn.args.flat().join(" ")).to.include(locked);
+    } finally {
+      warn.restore();
+    }
+
+    expect(watcher.getModuleSignature("test")).to.equal(
+      reference.getModuleSignature("test"),
+    );
+  });
+
+  it("opens no watcher once stopped (fails on a scan that goes on watching)", async () => {
+    const baseline = countFsWatchHandles();
+    watcher.stopWatching();
+
+    await watcher.scanModule("test", tempDir);
+
+    expect(countFsWatchHandles()).to.equal(baseline);
+  });
+});
+
 describe("FileWatcher Integration with a module that has no src folder", () => {
   let tempDir: string;
 
