@@ -21,6 +21,10 @@ export interface PackageLockPolicy {
 
 const Logger = new Logging.Channel("loader.package");
 
+const PNPM_LOCKFILE = "pnpm-lock.yaml";
+/** The list of the package's own `devDependencies`: pnpm marks those of other packages with `dev: true`. */
+const PNPM_DEV_DEPENDENCIES = /^ *devDependencies:/m;
+
 /**
  * Applies a {@link PackageLockPolicy} to package modules: which version a
  * range resolves to, which lockfile to install from, whether the cached copy
@@ -91,6 +95,26 @@ export class PackageLocks {
       return false;
     }
     return (await this.fs.readFileString(cached)) === record.content;
+  }
+
+  /**
+   * Whether the install of the package unpacked in `folder` must keep its
+   * `devDependencies`. pnpm refuses a frozen install when its lockfile, that
+   * of `record` or else one the package ships, was written with them and
+   * package.json lists none. npm and yarn accept a lockfile that holds more.
+   */
+  async needsDevDependencies(
+    folder: string,
+    record: ModuleLockRecord | undefined,
+  ): Promise<boolean> {
+    if (record?.lockfile === PNPM_LOCKFILE) {
+      return PNPM_DEV_DEPENDENCIES.test(record.content);
+    }
+    const shipped = path.join(folder, PNPM_LOCKFILE);
+    return (
+      (await this.fs.exists(shipped)) &&
+      PNPM_DEV_DEPENDENCIES.test(await this.fs.readFileString(shipped))
+    );
   }
 
   /** Writes `record` into `folder`, so the install there is frozen to it. */

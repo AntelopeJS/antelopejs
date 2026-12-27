@@ -16,6 +16,7 @@ import {
 } from "../modules";
 import { ExecError, ExecuteCMD, getModuleCacheInstallCommand } from "../output";
 import { type PackageLockPolicy, PackageLocks } from "./package-locks";
+import { manifestToInstall } from "./packed-manifest";
 import type { DownloaderRegistry } from "./registry";
 import type { CommandRunner } from "./types";
 import {
@@ -182,52 +183,12 @@ function decodeViewVersions(output: string): string[] {
   return answers.filter(isExactVersionString);
 }
 
-/** The scripts of the installed folder itself that npm, pnpm or yarn run during an install. */
-const INSTALL_LIFECYCLE_SCRIPTS: readonly string[] = [
-  "pnpm:devPreinstall",
-  "preinstall",
-  "install",
-  "postinstall",
-  "prepublish",
-  "preprepare",
-  "prepare",
-  "postprepare",
-  "predependencies",
-  "dependencies",
-  "postdependencies",
-];
-
-/** What the downloader reads in the package.json of a packed package. */
-interface PackedManifest {
-  /** Its `version`, or `undefined` when it holds no exact version. */
-  version: string | undefined;
-  /**
-   * Its text without the scripts its own install would run, or `undefined`
-   * when it declares none. Those scripts serve the development of the
-   * module, such as installing git hooks, and may be POSIX shell that
-   * cmd.exe cannot run.
-   */
-  withoutInstallScripts: string | undefined;
-}
-
-function parsePackedManifest(packageJsonText: string): PackedManifest {
+/** The `version` of a packed package.json, or `undefined` when it holds no exact version. */
+function packedVersionOf(packageJsonText: string): string | undefined {
   const parsed: unknown = JSON.parse(packageJsonText);
-  if (!isObject(parsed)) {
-    return { version: undefined, withoutInstallScripts: undefined };
-  }
-  const declared = Object.entries(
-    isObject(parsed.scripts) ? parsed.scripts : {},
-  );
-  const kept = declared.filter(
-    ([name]) => !INSTALL_LIFECYCLE_SCRIPTS.includes(name),
-  );
-  return {
-    version: isExactVersionString(parsed.version) ? parsed.version : undefined,
-    withoutInstallScripts:
-      kept.length === declared.length
-        ? undefined
-        : `${JSON.stringify({ ...parsed, scripts: Object.fromEntries(kept) }, null, 2)}\n`,
-  };
+  return isObject(parsed) && isExactVersionString(parsed.version)
+    ? parsed.version
+    : undefined;
 }
 
 function pickBestVersion(versions: string[], spec: string): string | undefined {
@@ -401,10 +362,8 @@ async function downloadPackage(
 
   const tmpPackage = path.join(tmp, "package");
   const packageJsonPath = path.join(tmpPackage, PACKAGE_JSON);
-  const manifest = parsePackedManifest(
-    await ctx.fs.readFileString(packageJsonPath),
-  );
-  const packedVersion = manifest.version;
+  const packedManifest = await ctx.fs.readFileString(packageJsonPath);
+  const packedVersion = packedVersionOf(packedManifest);
   const key = { package: source.package, version: packedVersion ?? version };
   const entry = cacheEntry(key.package, key.version);
   const requested = cacheEntry(source.package, version);
@@ -414,10 +373,14 @@ async function downloadPackage(
       `${packCommand} returned version ${key.version}, not the ${requested} this run downloads; check the registry`,
     );
   }
-  if (manifest.withoutInstallScripts !== undefined) {
-    await ctx.fs.writeFile(packageJsonPath, manifest.withoutInstallScripts);
-  }
   const record = await ctx.locks.find(key);
+  const installed = manifestToInstall(
+    packedManifest,
+    await ctx.locks.needsDevDependencies(tmpPackage, record),
+  );
+  if (installed !== undefined) {
+    await ctx.fs.writeFile(packageJsonPath, installed);
+  }
   Logger.Trace(`Transferring ${source.package}@${version} to cache`);
   const folder = await cache.transfer(tmpPackage, entry);
   await cache.ensureDownloadLockHeld(entry);
