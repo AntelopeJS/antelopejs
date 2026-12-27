@@ -1,7 +1,10 @@
+import { once } from "node:events";
 import { lstatSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 import {
+  CancelledError,
   CliError,
   displayPath,
   ExecuteCMD,
@@ -34,6 +37,7 @@ export interface ModuleInitAnswers {
 const LATEST_VERSION = "latest";
 const SYNC_SCRIPT = "sync";
 const GUARDRAIL_SYNC = "antelopejs-sync";
+const INTERRUPT_GRACE_MS = 5000;
 
 function unusableManifest(pkgJsonPath: string, reason: string): CliError {
   return new CliError({
@@ -196,8 +200,33 @@ async function populateModule(
 }
 
 /**
- * Creates the module. A failure after the directory was created here removes
- * it, so the command can run again; a directory that existed before is left
+ * Runs `work`, and throws a {@link CancelledError} on Ctrl+C. The terminal
+ * interrupts the command `work` runs too, so the error waits for that command
+ * to stop writing files. A second Ctrl+C ends the process at once.
+ */
+async function untilInterrupted(work: () => Promise<void>): Promise<void> {
+  const controller = new AbortController();
+  const interrupt = () => controller.abort();
+  const interrupted = once(controller.signal, "abort");
+  process.once("SIGINT", interrupt);
+  try {
+    const running = work();
+    await Promise.race([running, interrupted]);
+    if (controller.signal.aborted) {
+      await Promise.race([
+        Promise.allSettled([running]),
+        delay(INTERRUPT_GRACE_MS, undefined, { ref: false }),
+      ]);
+      throw new CancelledError();
+    }
+  } finally {
+    process.removeListener("SIGINT", interrupt);
+  }
+}
+
+/**
+ * Creates the module. A failure or a Ctrl+C after the directory was created
+ * here removes it, so the command can run again; a directory that existed before is left
  * as it was found, because its other files are not ours to delete.
  */
 export async function createModule(
@@ -208,10 +237,10 @@ export async function createModule(
   const isNewDirectory =
     lstatSync(target, { throwIfNoEntry: false }) === undefined;
   try {
-    await populateModule(modulePath, answers);
+    await untilInterrupted(() => populateModule(modulePath, answers));
   } catch (error) {
     if (isNewDirectory) {
-      rmSync(target, { recursive: true, force: true });
+      rmSync(target, { recursive: true, force: true, maxRetries: 5 });
       info(`Removed the incomplete directory ${displayPath(target)}`);
     }
     throw error;
