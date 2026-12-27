@@ -182,3 +182,18 @@ describe("config editor on declarations it cannot read", () => {
     );
   });
 });
+
+describe("config editor on values a literal cannot hold", () => {
+  for (const [label, value] of [
+    ["a RegExp", /dev/],
+    ["a Date", new Date(0)],
+    ["an infinite number", Number.POSITIVE_INFINITY],
+    ["a function", () => 1],
+  ] as const) {
+    it(`refuses to write ${label}`, () => {
+      expect(() =>
+        setModuleEntry(ts, FILE, CONFIG, "api", { config: { list: [value] } }),
+      ).to.throw(ConfigEditError);
+    });
+  }
+});

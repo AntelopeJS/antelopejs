@@ -1,6 +1,13 @@
 import type * as TypeScript from "typescript";
 import type { ConfigValue } from "../../types";
-import { isIdentifierKey, isObjectOrNull } from "../../utils";
+import {
+  isBoolean,
+  isIdentifierKey,
+  isNumber,
+  isObjectOrNull,
+  isPlainObject,
+  isString,
+} from "../../utils";
 import type { ModuleDeclarationChanges } from "./module-entry";
 
 type TS = typeof TypeScript;
@@ -151,9 +158,24 @@ function serializeValue(
   return serializeAt(value, unit, 0).split(NEWLINE).join(`${NEWLINE}${indent}`);
 }
 
+function serializeScalar(value: ConfigValue): string {
+  if (value === undefined) return "undefined";
+  const isWritable =
+    value === null ||
+    isString(value) ||
+    isBoolean(value) ||
+    (isNumber(value) && Number.isFinite(value));
+  if (!isWritable) {
+    throw new ConfigEditError(
+      `It cannot write ${String(value)} to the configuration`,
+    );
+  }
+  return JSON.stringify(value);
+}
+
 function serializeAt(value: ConfigValue, unit: string, depth: number): string {
   if (value === null || !isObjectOrNull(value)) {
-    return JSON.stringify(value) ?? "undefined";
+    return serializeScalar(value);
   }
   const inner = unit.repeat(depth + 1);
   const outer = unit.repeat(depth);
@@ -163,6 +185,11 @@ function serializeAt(value: ConfigValue, unit: string, depth: number): string {
       serializeAt(item, unit, depth + 1),
     );
     return `[\n${items.map((item) => `${inner}${item}`).join(",\n")},\n${outer}]`;
+  }
+  if (!isPlainObject(value)) {
+    throw new ConfigEditError(
+      `It cannot write a ${value.constructor.name} to the configuration`,
+    );
   }
   const entries = Object.entries(value).filter(([, v]) => v !== undefined);
   if (entries.length === 0) return "{}";
