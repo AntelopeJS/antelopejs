@@ -13,6 +13,7 @@ import {
 } from "../../../../../../src/cli";
 import { CliError } from "../../../../../../src/core/output";
 import { rejectionOf } from "../../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../../helpers/exit-code";
 
 function emptyProject(): string {
   return mkdtempSync(path.join(tmpdir(), "ajs-fix-guard-"));
@@ -67,7 +68,7 @@ function projectWithPnpmCore(version: string): string {
 describe("project modules: running core guard", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   for (const [name, run] of [

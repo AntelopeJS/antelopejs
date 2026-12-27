@@ -28,6 +28,7 @@ import {
   moduleManifest,
   stubLoadedConfig,
 } from "../../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../../helpers/exit-code";
 
 export const ADDED_MOD_A = { added: ["modA"], skipped: [], failed: [] };
 
@@ -106,7 +107,7 @@ export function installFixture() {
 
   afterEach(() => {
     sinon.restore();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   function stubUnresolvedImport(

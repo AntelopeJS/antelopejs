@@ -15,10 +15,11 @@ import {
 } from "../../../../../src/core/output";
 import { collectStderr } from "../../../../helpers/capture-output";
 import { stubLoadedConfig } from "../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 describe("project modules behavior: add-rejections", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("reports handler rejection with non-error", async () => {

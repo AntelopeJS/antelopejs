@@ -32,6 +32,7 @@ import {
   makeTempDir,
   writeJson,
 } from "../../../../helpers/temp";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 {
   let registerProjectBuildStartBehavior: (this: Mocha.Suite) => void;
@@ -100,7 +101,7 @@ import {
   registerProjectBuildStartBehavior = () => {
     afterEach(() => {
       sinon.restore();
-      process.exitCode = 0;
+      process.exitCode = UNSET_EXIT_CODE;
     });
 
     describe("fails build when project config is missing", function () {

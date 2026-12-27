@@ -25,6 +25,7 @@ import * as logging from "../../../src/logging";
 import { captureOutputAsync } from "../../helpers/capture-output";
 import { CANCEL, fakePrompts } from "../../helpers/fake-prompts";
 import { cleanupTempDir, makeTempDir } from "../../helpers/temp";
+import { UNSET_EXIT_CODE } from "../../helpers/exit-code";
 
 const INSTALLED_MODULE = "billing";
 
@@ -244,7 +245,7 @@ const INSTALLED_MODULE = "billing";
     afterEach(() => {
       sinon.restore();
       process.argv = originalArgv.slice();
-      process.exitCode = 0;
+      process.exitCode = UNSET_EXIT_CODE;
       cleanupTempDir(projectDir);
     });
 
@@ -268,7 +269,7 @@ describe("CLI exit code without arguments", () => {
   afterEach(() => {
     sinon.restore();
     process.argv = originalArgv.slice();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("exits 0 and prints the help on stdout", async () => {

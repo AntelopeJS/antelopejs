@@ -21,6 +21,7 @@ import {
 } from "../../../../helpers/cli-error";
 import { cleanupTempDir, makeTempDir } from "../../../../helpers/temp";
 import { expectInstanceOf } from "../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 const CONFIG_FILE = "antelope.config.ts";
 
@@ -227,7 +228,7 @@ function writeProjectConfig(projectFolder: string, source: string): void {
 
     afterEach(() => {
       sinon.restore();
-      process.exitCode = 0;
+      process.exitCode = UNSET_EXIT_CODE;
       cleanupTempDir(projectFolder);
     });
 

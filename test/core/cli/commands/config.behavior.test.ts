@@ -19,6 +19,7 @@ import { captureCliError } from "../../../helpers/cli-error";
 import { CANCEL, fakePrompts } from "../../../helpers/fake-prompts";
 import { createMemoryUi, type MemoryUi } from "../../../helpers/memory-ui";
 import { expectInstanceOf } from "../fixtures";
+import { UNSET_EXIT_CODE } from "../../../helpers/exit-code";
 
 const CUSTOM_REPOSITORY = "https://example.com/interfaces.git";
 const { levels } = getProcessUi().symbols;
@@ -159,7 +160,7 @@ describe("config get behavior", () => {
 describe("config set behavior", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("sets configuration value and warns on non-default git", async () => {
@@ -260,7 +261,7 @@ describe("config set behavior", () => {
 describe("config reset behavior", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("does nothing when reset has no changes", async () => {

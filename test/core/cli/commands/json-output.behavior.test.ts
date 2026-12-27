@@ -10,6 +10,7 @@ import {
   type CapturedOutput,
 } from "../../../helpers/capture-output";
 import { cleanupTempDir, makeTempDir, writeJson } from "../../../helpers/temp";
+import { UNSET_EXIT_CODE } from "../../../helpers/exit-code";
 
 interface DataCommandCase {
   name: string;
@@ -90,7 +91,7 @@ describe("data commands with --json", () => {
     restoreVariables(variables);
     process.stderr.isTTY = originalStderrTerminal;
     process.argv = originalArgv.slice();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
     cleanupTempDir(home);
     cleanupTempDir(projectDir);
   });

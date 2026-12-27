@@ -32,6 +32,7 @@ import {
   messageLines,
   useUpdateProject,
 } from "./modules-interface-bumps.fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 describe("project modules update behavior: interface bumps", () => {
   const env = useUpdateProject();
@@ -290,7 +291,7 @@ describe("project modules update behavior: --fix in a pnpm workspace", () => {
       `pnpm update ${DATA_API}@0.1.9 --no-save`,
     );
     expect(execute.lastCall.args[1]).to.deep.equal({ cwd: member });
-    expect(process.exitCode).to.equal(0);
+    expect(process.exitCode).to.equal(UNSET_EXIT_CODE);
   });
 });
 
@@ -382,7 +383,7 @@ describe("project modules update behavior: --fix with a real package manager", (
           TARGET,
         );
       }
-      expect(process.exitCode).to.equal(0);
+      expect(process.exitCode).to.equal(UNSET_EXIT_CODE);
     }).timeout(120_000);
   }
 });

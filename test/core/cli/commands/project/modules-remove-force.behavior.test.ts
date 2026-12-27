@@ -12,6 +12,7 @@ import {
   stripAnsi,
 } from "../../../../../src/core/output";
 import { stubLoadedConfig } from "../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 function messageLines(stub: sinon.SinonStub): string[] {
   return stub
@@ -21,7 +22,7 @@ function messageLines(stub: sinon.SinonStub): string[] {
 describe("project modules behavior: remove-force", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("removes modules with force and writes config", async () => {
@@ -43,7 +44,7 @@ describe("project modules behavior: remove-force", () => {
     });
 
     expect(writeStub.calledOnce).to.equal(true);
-    expect(process.exitCode).to.equal(0);
+    expect(process.exitCode).to.equal(UNSET_EXIT_CODE);
     expect(messageLines(messageStub)).to.deep.equal([
       "success Removed foo",
       "skip Skipped missing: not in the project",

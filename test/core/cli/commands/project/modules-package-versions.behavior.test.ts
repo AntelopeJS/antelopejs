@@ -4,10 +4,11 @@ import sinon from "sinon";
 import { handlers } from "../../../../../src/cli";
 import { commandModule as command } from "../../../../../src/core/output";
 import { defined } from "../../../../helpers/defined";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 describe("project modules behavior: package-versions", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("package handler resolves latest version as a floating caret range", async () => {

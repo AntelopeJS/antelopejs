@@ -12,6 +12,7 @@ import {
   type MemoryUi,
 } from "../../../../../helpers/memory-ui";
 import { loadedConfig } from "../../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../../helpers/exit-code";
 
 const PROJECT_ARGS = ["node", "test", "--project", "/tmp/project"];
 
@@ -81,7 +82,7 @@ async function runList(
 describe("project modules list behavior", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("fails when project config is missing", async () => {

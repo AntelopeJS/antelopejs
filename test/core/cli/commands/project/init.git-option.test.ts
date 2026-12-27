@@ -13,6 +13,7 @@ import {
   UNREACHABLE_REGISTRY,
 } from "../../../../helpers/template-registry";
 import { cleanupTempDir, makeTempDir } from "../../../../helpers/temp";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 describe("project init interface repository", function () {
   this.timeout(60_000);
@@ -58,7 +59,7 @@ describe("project init interface repository", function () {
   afterEach(() => {
     sinon.restore();
     restoreEnvironment();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
     cleanupTempDir(root);
   });
 

@@ -21,6 +21,7 @@ import {
   startPackageRegistry,
 } from "../../../../helpers/package-registry";
 import { cleanupTempDir, makeTempDir } from "../../../../helpers/temp";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 const INTERFACE = "@test-scope/interface-greeter";
 const REQUIRES_INTERFACE = { dependencies: { [INTERFACE]: "^1.0.0" } };
@@ -69,7 +70,7 @@ describe("project modules update behavior: a module version that requires anothe
   afterEach(() => {
     sinon.restore();
     process.argv = originalArgv.slice();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   async function update(name: string, modules: Record<string, string>) {

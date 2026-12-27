@@ -16,6 +16,7 @@ import {
 } from "../../../../../src/core/output";
 import { launchModule as indexModule } from "../../../../../src/core/repl";
 import { collectStderr } from "../../../../helpers/capture-output";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 const fsPromises = nodeFs.promises;
 
@@ -315,14 +316,14 @@ async function waitForAsyncWork(): Promise<void> {
 
         expect(rmStub.called).to.equal(true);
         expect(exitStub.calledWith(0)).to.equal(true);
-        expect(process.exitCode).to.equal(0);
+        expect(process.exitCode).to.equal(UNSET_EXIT_CODE);
       });
     };
 
   registerProjectRunBehavior = () => {
     afterEach(() => {
       sinon.restore();
-      process.exitCode = 0;
+      process.exitCode = UNSET_EXIT_CODE;
     });
 
     describe("fails when project config is missing", function () {

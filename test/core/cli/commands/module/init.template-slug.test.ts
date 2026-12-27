@@ -20,6 +20,7 @@ import { collectStderr } from "../../../../helpers/capture-output";
 import { fakePrompts } from "../../../../helpers/fake-prompts";
 import { cleanupTempDir, makeTempDir } from "../../../../helpers/temp";
 import { expectInstanceOf } from "../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 const TEMPLATES: gitOps.Template[] = [
   { name: "DMS Demo", repository: "", branch: "", description: "Full demo" },
@@ -91,7 +92,7 @@ describe("module init template slugs", () => {
   afterEach(() => {
     sinon.restore();
     cleanupTempDir(moduleDir);
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("resolves --template by slug", async () => {

@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import os from "node:os";
 import { REGISTER_INSTANCE, type Service } from "ts-node";
 
+import { UNSET_EXIT_CODE } from "./exit-code";
+
 const SOURCE_FILE = /^(?!.*[\\/]node_modules[\\/]).*\.ts$/;
 
 const HOME_VARIABLE = process.platform === "win32" ? "USERPROFILE" : "HOME";
@@ -42,3 +44,4 @@ if (!service) {
 }
 compileWithTsNode(service);
 followHomeVariable();
+process.exitCode = UNSET_EXIT_CODE;

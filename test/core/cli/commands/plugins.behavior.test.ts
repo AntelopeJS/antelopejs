@@ -8,6 +8,7 @@ import {
 } from "../../../../src/cli";
 import { applyHelpConventions } from "../../../../src/core/output";
 import { createMemoryUi } from "../../../helpers/memory-ui";
+import { UNSET_EXIT_CODE } from "../../../helpers/exit-code";
 
 const INCOMPATIBLE_DMS: pluginManagement.PluginStatus = {
   plugin: {
@@ -29,7 +30,7 @@ const INCOMPATIBLE_DMS: pluginManagement.PluginStatus = {
 describe("plugin commands behavior", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("updates everything when no plugin is given", async () => {

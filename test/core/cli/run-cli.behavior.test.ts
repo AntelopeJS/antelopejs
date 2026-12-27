@@ -27,6 +27,7 @@ import {
 } from "../../../src/core/output";
 import * as logging from "../../../src/logging";
 import { expectInstanceOf } from "./fixtures";
+import { UNSET_EXIT_CODE } from "../../helpers/exit-code";
 
 {
   let registerRunCLIBehavior: (this: Mocha.Suite) => void;
@@ -172,7 +173,7 @@ import { expectInstanceOf } from "./fixtures";
 
     afterEach(() => {
       process.argv = originalArgv.slice();
-      process.exitCode = 0;
+      process.exitCode = UNSET_EXIT_CODE;
       sinon.restore();
     });
 
@@ -195,7 +196,7 @@ describe("runCLI usage errors", () => {
 
   afterEach(() => {
     process.argv = originalArgv.slice();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
     sinon.restore();
   });
 
@@ -259,7 +260,7 @@ describe("runCLI usage errors", () => {
     ]).finally(() => stdoutWrite.restore());
 
     expect(feedback.text).to.equal("");
-    expect(process.exitCode).to.equal(0);
+    expect(process.exitCode).to.equal(UNSET_EXIT_CODE);
   });
 
   it("formats an unknown option of a nested command", async () => {

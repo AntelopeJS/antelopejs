@@ -13,10 +13,11 @@ import {
 } from "../../../../../src/core/output";
 import { useAsciiSymbols } from "../../../../helpers/ascii-symbols";
 import { stubLoadedConfig } from "../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 describe("project modules behavior: add-source-errors", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("reports a module of an unknown source as failed", async () => {

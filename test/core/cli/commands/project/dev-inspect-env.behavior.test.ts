@@ -8,6 +8,7 @@ import { commandsProjectRunCommand as cmdRun } from "../../../../../src/cli";
 import { ModuleCache } from "../../../../../src/core/modules";
 import { collectStderr } from "../../../../helpers/capture-output";
 import { cleanupTempDir, makeTempDir } from "../../../../helpers/temp";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 const FROM_ENV_FILE = "AJS_INSPECT_ENV_FROM_FILE";
 const FROM_SHELL = "AJS_INSPECT_ENV_FROM_SHELL";
@@ -32,7 +33,7 @@ describe("project dev --inspect child environment", () => {
 
   afterEach(() => {
     sinon.restore();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
     delete process.env[FROM_ENV_FILE];
     delete process.env[FROM_SHELL];
     cleanupTempDir(project);

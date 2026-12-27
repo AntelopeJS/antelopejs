@@ -15,6 +15,7 @@ import {
 import { projectLaunchModule as projectLaunch } from "../../../src/core/repl";
 import { BuildModuleSetChangedError } from "../../../src/core/runtime";
 import { expectInstanceOf } from "./fixtures";
+import { UNSET_EXIT_CODE } from "../../helpers/exit-code";
 
 {
   let registerProductionStart: (this: Mocha.Suite) => void;
@@ -186,7 +187,7 @@ import { expectInstanceOf } from "./fixtures";
 
       expectInstanceOf(thrown, Error);
       expect(thrown.message).to.equal("boom");
-      expect(process.exitCode).to.equal(0);
+      expect(process.exitCode).to.equal(UNSET_EXIT_CODE);
     });
 
     it("reports a distinct exit code for a module set change", () => {
@@ -206,7 +207,7 @@ import { expectInstanceOf } from "./fixtures";
 
     afterEach(() => {
       sinon.restore();
-      process.exitCode = 0;
+      process.exitCode = UNSET_EXIT_CODE;
       setEnvironment("ANTELOPEJS_PROJECT", originalProject);
       setEnvironment("ANTELOPEJS_LAUNCH_ENV", originalEnv);
       setEnvironment("ANTELOPEJS_VERBOSE", originalVerbose);

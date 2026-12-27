@@ -9,10 +9,11 @@ import {
   makeTempDir,
   writeJson,
 } from "../../../../helpers/temp";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 describe("project modules behavior: local-paths", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("local and dir handlers resolve paths", async () => {

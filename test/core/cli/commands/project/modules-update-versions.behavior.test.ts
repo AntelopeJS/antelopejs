@@ -18,6 +18,7 @@ import {
   stripAnsi,
 } from "../../../../../src/core/output";
 import { stubInterfaceCheck, stubLoadedConfig } from "../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 function messageLines(stub: sinon.SinonStub): string[] {
   return stub
@@ -30,7 +31,7 @@ describe("project modules behavior: update-versions", () => {
   });
   afterEach(() => {
     sinon.restore();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   let refresh: sinon.SinonStub;
@@ -96,7 +97,7 @@ describe("project modules behavior: update-versions", () => {
     expect(writeStub.firstCall.args[1].modules).to.deep.equal({
       pkg: { source: { type: "package", package: "pkg", version: "2.0.0" } },
     });
-    expect(process.exitCode).to.equal(0);
+    expect(process.exitCode).to.equal(UNSET_EXIT_CODE);
     expect(messageLines(messageStub)).to.deep.equal([
       "success Checked interface versions in default",
       "success Updated pkg 1.0.0 → 2.0.0",
@@ -187,7 +188,7 @@ describe("project modules behavior: update-versions in an environment", () => {
   });
   afterEach(() => {
     sinon.restore();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   beforeEach(() => {

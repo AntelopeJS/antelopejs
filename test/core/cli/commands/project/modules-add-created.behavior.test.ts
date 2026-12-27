@@ -18,6 +18,7 @@ import {
 } from "../../../../../src/core/output";
 import { collectStderr } from "../../../../helpers/capture-output";
 import { moduleManifest, stubLoadedConfig } from "../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 function messageLines(stub: sinon.SinonStub): string[] {
   return stub
@@ -27,7 +28,7 @@ function messageLines(stub: sinon.SinonStub): string[] {
 describe("project modules behavior: add-created", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("adds modules and skips existing ones", async () => {

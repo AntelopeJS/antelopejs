@@ -10,10 +10,11 @@ import {
   USAGE_EXIT_CODE,
 } from "../../../../src/core/output";
 import { createMemoryUi } from "../../../helpers/memory-ui";
+import { UNSET_EXIT_CODE } from "../../../helpers/exit-code";
 
 describe("CliError", () => {
   afterEach(() => {
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("fails with the generic failure exit code by default", () => {

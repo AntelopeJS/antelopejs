@@ -25,6 +25,7 @@ import {
   makeTempDir,
   readText,
 } from "../../../../helpers/temp";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 const INSTALL_COMMAND = /\b(?:npm|pnpm|yarn)\S* (?:install|ci)\b/;
 
@@ -88,7 +89,7 @@ describe("project init for a template that installs itself", function () {
   afterEach(() => {
     sinon.restore();
     restoreEnvironment();
-    process.exitCode = 0;
+    process.exitCode = UNSET_EXIT_CODE;
     cleanupTempDir(root);
   });
 
