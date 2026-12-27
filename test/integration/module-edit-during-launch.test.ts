@@ -8,6 +8,7 @@ import { getActiveShutdownManager } from "../../src/core/runtime";
 
 const RELOAD_TIMEOUT_MS = 8000;
 const POLL_MS = 50;
+const ASSET_TIME = new Date("2026-01-01T00:00:00Z");
 
 const EDITING_MODULE_SOURCE = `const fs = require("node:fs");
 const path = require("node:path");
@@ -19,6 +20,21 @@ exports.start = () => {
   if (!fs.existsSync(edited)) {
     fs.writeFileSync(edited, "module.exports = 1;\\n");
   }
+};
+exports.stop = () => {};
+exports.destroy = () => {};
+`;
+
+const REWRITING_MODULE_SOURCE = `const fs = require("node:fs");
+const path = require("node:path");
+let cfg;
+exports.construct = (c) => { cfg = c; };
+exports.start = () => {
+  fs.appendFileSync(cfg.startsPath, "started\\n");
+  const asset = path.join(__dirname, "asset.txt");
+  const { atime, mtime } = fs.statSync(asset);
+  fs.writeFileSync(asset, "new");
+  fs.utimesSync(asset, atime, mtime);
 };
 exports.stop = () => {};
 exports.destroy = () => {};
@@ -109,6 +125,31 @@ describe("module edit during a watch-mode launch", () => {
     this.timeout(30000);
     const startsPath = path.join(projectFolder, "a-starts.txt");
     await writeModule(projectFolder, "a", EDITING_MODULE_SOURCE);
+    const modules = {
+      a: {
+        source: { type: "local", path: "./a", main: "index.js" },
+        config: { startsPath },
+      },
+    };
+    await fs.writeFile(
+      path.join(projectFolder, "antelope.config.ts"),
+      `export default ${JSON.stringify({ name: "mod-race", modules })};\n`,
+    );
+
+    await launch(projectFolder, "default", { watch: true });
+
+    expect(await waitForStarts(startsPath, 2)).to.equal(2);
+  });
+
+  it("reloads a local module whose file was rewritten with the same size and modification time (fails on a second scan that trusts them)", async function () {
+    this.timeout(30000);
+    const startsPath = path.join(projectFolder, "a-starts.txt");
+    const assetPath = path.join(
+      await writeModule(projectFolder, "a", REWRITING_MODULE_SOURCE),
+      "asset.txt",
+    );
+    await fs.writeFile(assetPath, "old");
+    await fs.utimes(assetPath, ASSET_TIME, ASSET_TIME);
     const modules = {
       a: {
         source: { type: "local", path: "./a", main: "index.js" },
