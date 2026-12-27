@@ -18,6 +18,8 @@ const FUNCTION_BASED_TS_CONFIG_ERROR =
   "Cannot update antelope.config.ts automatically when default export is function-based.";
 const NOT_A_LITERAL_REASON =
   "The value there is not a plain literal, so the command cannot change it without replacing source code with evaluated values.";
+const HOLDS_COMMENTS_REASON =
+  "The value there holds comments, which the command would delete by writing the value again.";
 
 type ConfigPath = readonly string[];
 
@@ -196,7 +198,33 @@ function isPlainLiteral(
   );
 }
 
-function refusal(context: SourceContext, change: ConfigChange): CliError {
+/** Whether the source of a plain literal holds comments, which text inside its strings is not. */
+function holdsComments(context: SourceContext, node: TypeScript.Node): boolean {
+  const { ts, sourceFile } = context;
+  const scanner = ts.createScanner(
+    ts.ScriptTarget.Latest,
+    false,
+    ts.LanguageVariant.Standard,
+    node.getText(sourceFile),
+  );
+  let token = scanner.scan();
+  while (token !== ts.SyntaxKind.EndOfFileToken) {
+    if (
+      token === ts.SyntaxKind.SingleLineCommentTrivia ||
+      token === ts.SyntaxKind.MultiLineCommentTrivia
+    ) {
+      return true;
+    }
+    token = scanner.scan();
+  }
+  return false;
+}
+
+function refusal(
+  context: SourceContext,
+  change: ConfigChange,
+  reason: string = NOT_A_LITERAL_REASON,
+): CliError {
   const where = formatPath(change.path);
   const value = change.kind === "remove" ? undefined : change.value;
   let fix = `Edit ${where} in ${context.fileName} by hand`;
@@ -207,7 +235,7 @@ function refusal(context: SourceContext, change: ConfigChange): CliError {
   }
   return new CliError({
     title: `Cannot update ${where} in ${context.fileName}`,
-    reason: NOT_A_LITERAL_REASON,
+    reason,
     fixes: [fix],
   });
 }
@@ -235,6 +263,9 @@ function editFor(
   if (property && ts.isPropertyAssignment(property)) {
     const node = unwrapExpression(ts, property.initializer);
     if (!isPlainLiteral(ts, node)) throw refusal(context, change);
+    if (holdsComments(context, node)) {
+      throw refusal(context, change, HOLDS_COMMENTS_REASON);
+    }
     return replacementEdit(context, node, value);
   }
   if (change.kind === "add" && parent && !property) {
