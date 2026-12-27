@@ -1,6 +1,7 @@
 import type {
   AntelopeConfig,
   AntelopeModuleConfig,
+  ModuleSource,
 } from "@antelopejs/interface-core/config";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
@@ -50,6 +51,11 @@ interface AddOptions {
   project: string;
   env?: string;
   ignoreCache?: boolean;
+  /**
+   * The source an interface repository declares for a module, by the argument
+   * that names the module. Its fields win over those the argument gives.
+   */
+  declaredSources?: ReadonlyMap<string, ModuleSource>;
 }
 
 /** A module entry a source handler resolves, with the source it resolved. */
@@ -119,12 +125,27 @@ async function createAddContext(
   };
 }
 
-function resolveModule(module: string, options: AddOptions) {
+async function resolveModule(
+  module: string,
+  options: AddOptions,
+): Promise<ModuleEntry> {
   const handler = handlers.get(options.mode);
   if (!handler) {
     throw new CliError({ title: `Unknown module source '${options.mode}'` });
   }
-  return handler(module, options);
+  const [name, entry] = await handler(module, options);
+  if (isString(entry)) {
+    return [name, entry];
+  }
+  const declared = Object.fromEntries(
+    Object.entries(options.declaredSources?.get(module) ?? {}).filter(
+      ([, value]) => value !== undefined,
+    ),
+  );
+  return [
+    name,
+    { ...entry, source: Object.assign({}, entry.source, declared) },
+  ];
 }
 
 async function downloadModule(

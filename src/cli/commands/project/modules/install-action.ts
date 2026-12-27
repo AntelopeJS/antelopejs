@@ -139,7 +139,7 @@ export function resolveInstallIdentifier(
 
 interface ModuleToInstall {
   loaderIdentifier: string;
-  mode: string;
+  source: ModuleSource;
   moduleName: string;
   env: string;
 }
@@ -361,7 +361,7 @@ async function selectImplementation(
   }
   context.modulesToInstall.push({
     loaderIdentifier: resolveInstallIdentifier(chosen.source, loaderIdentifier),
-    mode: chosen.source.type,
+    source: chosen.source,
     moduleName: chosen.name,
     env,
   });
@@ -420,7 +420,7 @@ function groupByEnvironmentAndMode(
 ): Map<string, ModuleToInstall[]> {
   const groups = new Map<string, ModuleToInstall[]>();
   modules.forEach((module) => {
-    const key = [module.env, module.mode].join(GROUP_KEY_SEPARATOR);
+    const key = [module.env, module.source.type].join(GROUP_KEY_SEPARATOR);
     groups.set(key, [...(groups.get(key) ?? []), module]);
   });
   return groups;
@@ -432,11 +432,18 @@ async function installSelectedModules(
   const results: AddCommandResult[] = [];
   const groups = groupByEnvironmentAndMode(context.modulesToInstall);
   for (const modules of groups.values()) {
-    const [{ env, mode }] = modules;
+    const [{ env, source }] = modules;
     results.push(
       await addModules(
         modules.map((module) => module.loaderIdentifier),
-        { mode, project: context.options.project, env },
+        {
+          mode: source.type,
+          project: context.options.project,
+          env,
+          declaredSources: new Map(
+            modules.map((module) => [module.loaderIdentifier, module.source]),
+          ),
+        },
         context.locks,
       ),
     );
