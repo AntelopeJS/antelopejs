@@ -125,4 +125,8 @@ export class NodeFileSystem implements IFileSystem {
   async rename(oldPath: string, newPath: string): Promise<void> {
     await fs.rename(oldPath, newPath);
   }
+
+  async realpath(filePath: string): Promise<string> {
+    return fs.realpath(filePath);
+  }
 }

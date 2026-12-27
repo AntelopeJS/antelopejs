@@ -185,6 +185,10 @@ export class InMemoryFileSystem implements IFileSystem {
     info.parent.children?.delete(info.name);
   }
 
+  async realpath(filePath: string): Promise<string> {
+    return filePath;
+  }
+
   async exists(filePath: string): Promise<boolean> {
     return this.getNode(filePath) !== undefined;
   }

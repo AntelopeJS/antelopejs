@@ -4,7 +4,11 @@ import * as path from "node:path";
 
 import type { IFileSystem } from "../../../types";
 import { WRITE_TEMP_SUFFIX } from "../../filesystem";
-import { FileHasher, isVanishedPathError } from "./file-hasher";
+import {
+  FileHasher,
+  isUnreadablePathError,
+  isVanishedPathError,
+} from "./file-hasher";
 import { MissingFolders } from "./missing-folders";
 
 export type ModuleChangeListener = (moduleId: string) => void;
@@ -280,8 +284,7 @@ export class FileWatcher {
       return;
     }
 
-    const stat = await this.fs.stat(filePath);
-    if (stat.isDirectory()) {
+    if (!(await this.fs.stat(filePath)).isFile()) {
       return;
     }
 
@@ -328,12 +331,15 @@ export class FileWatcher {
     }
     const stat = await this.fs.stat(filePath);
     if (stat.isDirectory()) {
-      if (this.watchedDirs.has(filePath)) {
+      if (this.watchedDirs.has(filePath) || (await this.isLoop(filePath))) {
         return;
       }
       await this.exploreDir(moduleId, filePath);
       this.startWatching();
       this.notifyModuleChange(moduleId);
+      return;
+    }
+    if (!stat.isFile()) {
       return;
     }
 
@@ -419,9 +425,17 @@ export class FileWatcher {
     moduleId: string,
     fullPath: string,
   ): Promise<void> {
-    await this.forgetIfVanished(fullPath, () =>
-      this.addEntry(moduleId, fullPath),
-    );
+    try {
+      await this.forgetIfVanished(fullPath, () =>
+        this.addEntry(moduleId, fullPath),
+      );
+    } catch (error) {
+      if (!(error instanceof Error && isUnreadablePathError(error))) {
+        throw error;
+      }
+      console.warn(`FileWatcher does not watch ${fullPath}: ${error.message}`);
+      this.pruneDir(fullPath);
+    }
   }
 
   private async forgetIfVanished(
@@ -444,14 +458,33 @@ export class FileWatcher {
       return;
     }
     const stat = await this.fs.stat(fullPath);
-    if (!stat.isDirectory()) {
+    if (stat.isFile()) {
       const hash = await this.hasher.hashFile(fullPath);
       this.setFileEntry(fullPath, moduleId, hash);
       return;
     }
-    if (!this.excludedDirs.has(path.basename(fullPath))) {
+    if (
+      stat.isDirectory() &&
+      !this.excludedDirs.has(path.basename(fullPath)) &&
+      !(await this.isLoop(fullPath))
+    ) {
       await this.exploreDir(moduleId, fullPath);
     }
+  }
+
+  /** Whether the folder is a link to one of the explored folders that hold it. */
+  private async isLoop(dirPath: string): Promise<boolean> {
+    const target = (await this.fs.realpath?.(dirPath)) ?? dirPath;
+    for (
+      let holder = path.dirname(dirPath);
+      target !== dirPath && this.dirModules.has(holder);
+      holder = path.dirname(holder)
+    ) {
+      if ((await this.fs.realpath?.(holder)) === target) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private notifyModuleChange(moduleId: string): void {

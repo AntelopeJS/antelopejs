@@ -3,11 +3,21 @@ import { createHash } from "node:crypto";
 import type { IFileSystem } from "../../../types";
 
 const VANISHED_PATH_ERROR_CODES = new Set(["ENOENT", "ENOTDIR"]);
+const UNREADABLE_PATH_ERROR_CODES = new Set(["EACCES", "EPERM", "ELOOP"]);
 
-export function isVanishedPathError(error: Error): boolean {
+function hasCodeOf(error: Error, codes: ReadonlySet<string>): boolean {
   const systemError: NodeJS.ErrnoException = error;
   const { code } = systemError;
-  return code !== undefined && VANISHED_PATH_ERROR_CODES.has(code);
+  return code !== undefined && codes.has(code);
+}
+
+export function isVanishedPathError(error: Error): boolean {
+  return hasCodeOf(error, VANISHED_PATH_ERROR_CODES);
+}
+
+/** Whether the path is there but may not be read, or is a link to itself. */
+export function isUnreadablePathError(error: Error): boolean {
+  return hasCodeOf(error, UNREADABLE_PATH_ERROR_CODES);
 }
 
 export class FileHasher {
