@@ -115,7 +115,7 @@ function toStableHashValue(value: ConfigValue): ConfigValue {
   if (!isRawProjectConfig(value)) {
     return value;
   }
-  const keys = Object.keys(value).sort((a, b) => a.localeCompare(b));
+  const keys = Object.keys(value).sort();
   return Object.fromEntries(
     keys.map((key) => [key, toStableHashValue(value[key])]),
   );
