@@ -11,9 +11,10 @@ export function flaggedDoors(files: string[]): { kind: string; files: string[] }
   });
 }
 
-/** The files a unified diff changes, read from its `+++ b/` headers. */
+/** The files a git patch changes, both names of a renamed one, read from its `diff --git` headers. */
 export function patchFiles(patch: string): string[] {
-  return [...readFileSync(patch, "utf8").matchAll(/^\+\+\+ b\/(.+)$/gm)].map((match) => match[1]);
+  const headers = readFileSync(patch, "utf8").matchAll(/^diff --git a\/(.+) b\/(.+)$/gm);
+  return [...new Set([...headers].flatMap((header) => [header[1], header[2]]))];
 }
 
 /** The `One-way-door:` line for a set of flagged kinds, or nothing when none is flagged. */

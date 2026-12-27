@@ -47,9 +47,11 @@ describe("CLI dispatcher", () => {
     expect(
       isProductionStartInvocation(["project", "start", "--help"]),
     ).to.equal(false);
-    expect(isProductionStartInvocation(["project", "start", "-h"])).to.equal(
-      false,
-    );
+    for (const flag of ["-h", "-v", "--version"]) {
+      expect(isProductionStartInvocation(["project", "start", flag])).to.equal(
+        false,
+      );
+    }
   });
 
   it("routes project start directly to the build artifact runtime", async () => {

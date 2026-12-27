@@ -117,7 +117,11 @@ function git(cwd: string, ...args: string[]): void {
   execFileSync("git", [...identity, ...args], { cwd, stdio: "ignore" });
 }
 
-/** A repository whose `v2` branch only holds a module that implements `ifaceName`. */
+/**
+ * The URL of a repository whose `v2` branch only holds a module that
+ * implements `ifaceName`. A `~`, as in the short name of a Windows temporary
+ * folder, stays as it is, since a git source refuses its encoded form.
+ */
 function writeProviderRepository(folder: string, ifaceName: string): string {
   mkdirSync(folder);
   git(folder, "init", "--initial-branch=main");
@@ -131,7 +135,7 @@ function writeProviderRepository(folder: string, ifaceName: string): string {
   git(folder, "add", "--all");
   git(folder, "commit", "--no-gpg-sign", "--message", "v2");
   git(folder, "checkout", "main");
-  return pathToFileURL(folder).href;
+  return decodeURI(pathToFileURL(folder).href);
 }
 
 describe("project modules install behavior: writes the source of the interface repository", () => {
