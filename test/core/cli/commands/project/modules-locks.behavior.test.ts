@@ -3,6 +3,8 @@ import type {
   ModuleSourcePackage,
 } from "@antelopejs/interface-core/config";
 import { expect } from "chai";
+import { writeFileSync } from "node:fs";
+import path from "node:path";
 import sinon from "sinon";
 
 import {
@@ -194,6 +196,9 @@ describe("project modules behavior: update locks", () => {
 });
 
 describe("project modules behavior: prune locks", () => {
+  beforeEach(() => {
+    stubInterfaceCheck();
+  });
   const temp = useTempProject();
 
   it("prunes the locks that no environment uses, and keeps those any environment uses", async () => {
@@ -233,6 +238,39 @@ describe("project modules behavior: prune locks", () => {
       { package: "pkg", version: "1.0.0" },
       { package: "pkg", version: "2.0.0" },
     ]);
+  });
+
+  it("keeps the locks of the environments a configuration function does not declare", async () => {
+    const store = new ModuleLockStore(temp.folder);
+    await store.write(lockRecord("pkg", "1.0.0"));
+    await store.write(lockRecord("pkg", "2.0.0"));
+    writeFileSync(
+      path.join(temp.folder, "antelope.config.ts"),
+      `export default ({ env }: { env: string }) => ({
+  name: "proj",
+  modules: { pkg: env === "production" ? "1.0.0" : "2.0.0" },
+});
+`,
+    );
+    sinon
+      .stub(command, "ExecuteFile")
+      .resolves({ code: 0, stdout: "2.0.0", stderr: "" });
+    sinon.stub(moduleLocks, "refreshModuleLocks").resolves([]);
+    sinon.stub(getProcessUi(), "summary");
+    const message = sinon.stub(getProcessUi(), "message");
+
+    await cmdUpdate().parseAsync(["node", "test", "--project", temp.folder]);
+
+    expect(await store.list()).to.have.deep.members([
+      { package: "pkg", version: "1.0.0" },
+      { package: "pkg", version: "2.0.0" },
+    ]);
+    expect(
+      message.calledWith(
+        "info",
+        "Kept every module lock: antelope.config.ts is not a plain object and declares no environments, so an environment it does not name may use them",
+      ),
+    ).to.equal(true);
   });
 
   it("remove drops the lock of the module it removes", async () => {

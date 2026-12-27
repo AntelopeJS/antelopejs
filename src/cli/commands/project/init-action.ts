@@ -1,14 +1,17 @@
 import type { AntelopeConfig } from "@antelopejs/interface-core/config";
-import { mkdir, stat } from "node:fs/promises";
+import { lstatSync } from "node:fs";
+import { mkdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { TS_CONFIG_FILE } from "../../../core/config";
+import { PROJECT_STATE_DIR, TS_CONFIG_FILE } from "../../../core/config";
+import { MODULE_LOCK_FOLDER } from "../../../core/modules";
 import {
   CliError,
   createPrompter,
   displayPath,
   getProcessPalette,
   getProcessUi,
+  info,
   type NextStep,
   type PackageManagerName,
   type Prompter,
@@ -49,6 +52,7 @@ const NAME_FLAG = "--name <name>";
 const CURRENT_DIRECTORY = ".";
 const RUN_CLI = `npx ${CORE_PACKAGE_NAME}`;
 const INSTALL_COMMAND = `${RUN_CLI} project modules install`;
+const ADD_ROOT_COMMAND = `${RUN_CLI} project modules add . --mode local`;
 const INSTALL_DESCRIPTION =
   "add modules for the interfaces no module implements";
 const DEV_COMMAND = `${RUN_CLI} project dev --watch`;
@@ -118,16 +122,17 @@ async function askAppModuleImport(
   return { source, module };
 }
 
+/** Writes the configuration, and returns whether it created the project directory. */
 async function createProjectConfig(
   projectPath: string,
   name: string,
-): Promise<void> {
+): Promise<boolean> {
   const configSpinner = new Spinner("Creating project configuration");
   await configSpinner.start();
 
-  const projectDirExists = await stat(projectPath).catch(() => false);
-  if (!projectDirExists) {
-    await mkdir(projectPath, { recursive: true });
+  const isNewDirectory =
+    (await mkdir(projectPath, { recursive: true })) !== undefined;
+  if (isNewDirectory) {
     configSpinner.update(
       `Created project directory at ${getProcessPalette().bold(projectPath)}`,
     );
@@ -136,18 +141,58 @@ async function createProjectConfig(
   const projectConfig: Partial<AntelopeConfig> = { name, modules: {} };
   await writeConfig(projectPath, projectConfig);
   await configSpinner.succeed("Project configuration created successfully");
+  return isNewDirectory;
 }
 
+/** The entries of the project directory that importing a module can create. */
+const IMPORT_ENTRIES = [TS_CONFIG_FILE, PROJECT_STATE_DIR, MODULE_LOCK_FOLDER];
+
+async function addFirstModule(
+  projectPath: string,
+  module: string,
+  mode: string,
+): Promise<boolean> {
+  const { failed } = await addModules([module], { mode, project: projectPath });
+  return failed.length === 0;
+}
+
+/**
+ * Creates the project around an existing module. When the module cannot be
+ * added, removes what the import created, so the command can run again: the
+ * directory when it is new, otherwise only its entries that were not there.
+ *
+ * @returns whether the module was added.
+ */
 async function importAppModule(
   projectPath: string,
   name: string,
   appModule: AppModuleImport,
-): Promise<void> {
-  await createProjectConfig(projectPath, name);
-  await addModules([appModule.module], {
-    mode: appModule.source,
-    project: projectPath,
-  });
+): Promise<boolean> {
+  const createdEntries = IMPORT_ENTRIES.map((entry) =>
+    path.join(projectPath, entry),
+  ).filter(
+    (entry) => lstatSync(entry, { throwIfNoEntry: false }) === undefined,
+  );
+  const isNewDirectory = await createProjectConfig(projectPath, name);
+  let isAdded = false;
+  try {
+    isAdded = await addFirstModule(
+      projectPath,
+      appModule.module,
+      appModule.source,
+    );
+  } finally {
+    if (!isAdded) {
+      const incomplete = isNewDirectory ? [projectPath] : createdEntries;
+      for (const entry of incomplete) {
+        await rm(entry, { recursive: true, force: true });
+      }
+      info(
+        `Removed the incomplete ${isNewDirectory ? `directory ${displayPath(projectPath)}` : TS_CONFIG_FILE}`,
+      );
+    }
+  }
+  return isAdded;
 }
 
 function moduleOptions(options: ProjectInitOptions): ModuleInitOptions {
@@ -160,12 +205,18 @@ function moduleOptions(options: ProjectInitOptions): ModuleInitOptions {
   };
 }
 
+interface CreatedProject {
+  template?: Template;
+  /** Whether the configuration of the project loads its first module. */
+  isComplete: boolean;
+}
+
 async function createAppModule(
   projectPath: string,
   name: string,
   options: ProjectInitOptions,
   prompter: Prompter,
-): Promise<Template> {
+): Promise<CreatedProject> {
   const template = await moduleInitCommand(
     projectPath,
     moduleOptions(options),
@@ -182,14 +233,24 @@ async function createAppModule(
         detail: `Its name, modules and environment settings are preserved in ${TS_CONFIG_FILE}.`,
       },
     );
-    return template;
+    return { template, isComplete: true };
   }
   await createProjectConfig(projectPath, name);
-  await addModules([PROJECT_ROOT_MODULE], {
-    mode: LOCAL_MODULE_SOURCE,
-    project: projectPath,
-  });
-  return template;
+  const isComplete = await addFirstModule(
+    projectPath,
+    PROJECT_ROOT_MODULE,
+    LOCAL_MODULE_SOURCE,
+  );
+  if (!isComplete) {
+    getProcessUi().message(
+      "warn",
+      `Kept the project at ${displayPath(projectPath)}, which does not load its module yet`,
+      {
+        detail: `Fix the problem above, then run '${ADD_ROOT_COMMAND}' in the project.`,
+      },
+    );
+  }
+  return { template, isComplete };
 }
 
 function projectNextSteps(
@@ -284,11 +345,10 @@ export async function projectInitCommand(
   displayWelcome(prompter);
   const name = await askProjectName(prompter, options, projectPath);
   const appModule = await askAppModuleImport(prompter, options);
-  let template: Template | undefined;
-  if (appModule) {
-    await importAppModule(projectPath, name, appModule);
-  } else {
-    template = await createAppModule(projectPath, name, options, prompter);
+  const created: CreatedProject = appModule
+    ? { isComplete: await importAppModule(projectPath, name, appModule) }
+    : await createAppModule(projectPath, name, options, prompter);
+  if (created.isComplete) {
+    displayProjectCreated(project, projectPath, name, created.template);
   }
-  displayProjectCreated(project, projectPath, name, template);
 }

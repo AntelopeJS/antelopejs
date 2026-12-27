@@ -91,6 +91,9 @@ export function expandImportOverrides(
   }));
 }
 
+/** A configuration value that a template can reference. */
+type ConfigLeaf = string | number | boolean;
+
 /** Each `${key}` reference of a string. */
 const TEMPLATE = /\$\{([^}]+)\}/g;
 
@@ -109,8 +112,9 @@ export const readProcessEnv: OverrideReader = (name) => process.env[name];
 export class ConfigParser {
   /**
    * Replaces `${key}` templates in every string of `config`. A pure template
-   * whose value parses as JSON takes the parsed value, so a leaf can change
-   * type: a caller checks the fields it reads.
+   * takes the value it references with its type, or the object or list that a
+   * string holds as JSON, so a leaf can change type: a caller checks the
+   * fields it reads.
    */
   processTemplates(config: ConfigValue): ConfigValue {
     const flatValues = this.flattenConfig(config);
@@ -118,15 +122,15 @@ export class ConfigParser {
   }
 
   /**
-   * The text of each value by its full path, and by its bare key too when it
-   * is outside every list.
+   * Each string, number and boolean by its full path, and by its bare key too
+   * when it is outside every list.
    */
   private flattenConfig(
     value: ConfigValue,
     prefix = "",
-    result = new Map<string, string>(),
+    result = new Map<string, ConfigLeaf>(),
     isInList = false,
-  ): Map<string, string> {
+  ): Map<string, ConfigLeaf> {
     if (!isObject(value) && !Array.isArray(value)) {
       return result;
     }
@@ -137,9 +141,9 @@ export class ConfigParser {
 
       if (isString(item) || isNumber(item) || isBoolean(item)) {
         if (!isListed) {
-          result.set(key, String(item));
+          result.set(key, item);
         }
-        result.set(fullKey, String(item));
+        result.set(fullKey, item);
       } else {
         this.flattenConfig(item, fullKey, result, isListed);
       }
@@ -150,7 +154,7 @@ export class ConfigParser {
 
   private processObject(
     value: ConfigValue,
-    values: Map<string, string>,
+    values: Map<string, ConfigLeaf>,
   ): ConfigValue {
     if (isString(value)) {
       return this.resolveText(value, values, []);
@@ -180,7 +184,7 @@ export class ConfigParser {
    */
   private resolveText(
     text: string,
-    values: Map<string, string>,
+    values: Map<string, ConfigLeaf>,
     resolving: readonly string[],
   ): ConfigValue {
     const isLiteral = (key: string) =>
@@ -191,10 +195,11 @@ export class ConfigParser {
         if (isLiteral(key)) {
           return token;
         }
-        const resolved = this.resolveText(values.get(key) ?? "", values, [
-          ...resolving,
-          key,
-        ]);
+        const resolved = this.resolveText(
+          String(values.get(key) ?? ""),
+          values,
+          [...resolving, key],
+        );
         return isString(resolved) ? resolved : JSON.stringify(resolved);
       });
     }
@@ -203,13 +208,16 @@ export class ConfigParser {
     if (referenced === undefined) {
       return text;
     }
+    if (!isString(referenced)) {
+      return referenced;
+    }
     const resolved = this.resolveText(referenced, values, [...resolving, key]);
     if (!isString(resolved)) {
       return resolved;
     }
     try {
       const parsed: unknown = JSON.parse(resolved);
-      return parsed;
+      return isObjectOrNull(parsed) && parsed !== null ? parsed : resolved;
     } catch {
       return resolved;
     }

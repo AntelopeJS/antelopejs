@@ -6,7 +6,7 @@ import type {
 import path from "node:path";
 import { valid } from "semver";
 
-import { ConfigLoader } from "../../../../core/config";
+import { ConfigLoader, TS_CONFIG_FILE } from "../../../../core/config";
 import {
   DownloaderRegistry,
   registerGitDownloader,
@@ -29,10 +29,12 @@ import {
   getProcessUi,
   runTask,
 } from "../../../../core/output";
+import { assertConfigWritable } from "../../../common";
 import { listKnownEnvironments } from "../../shared/project-command";
 
 const PACKAGE_SOURCE_TYPE = "package";
 const DEFAULT_CACHE_FOLDER = ".antelope/cache";
+const KEPT_LOCKS_MESSAGE = `Kept every module lock: ${TS_CONFIG_FILE} is not a plain object and declares no environments, so an environment it does not name may use them`;
 
 /** A package module whose lock `modules update` resolves again. */
 export interface LockedModule {
@@ -98,13 +100,36 @@ async function environmentRequirements(
 }
 
 /**
+ * Whether `config` names every environment that may load other modules. A
+ * file that exports a function takes any environment name when it declares no
+ * `environments`; it is also a file the commands cannot write.
+ */
+async function namesEveryEnvironment(
+  project: string,
+  config: AntelopeConfig,
+): Promise<boolean> {
+  if (config.environments) {
+    return true;
+  }
+  return assertConfigWritable(project, config).then(
+    () => true,
+    () => false,
+  );
+}
+
+/**
  * Removes the module locks that no environment of the project uses any
- * more, and prints one line per removed lock.
+ * more, and prints one line per removed lock. Keeps them all when the
+ * configuration does not name its environments.
  */
 export async function pruneModuleLocks(
   project: string,
   config: AntelopeConfig,
 ): Promise<ModuleLockKey[]> {
+  if (!(await namesEveryEnvironment(project, config))) {
+    getProcessUi().message("info", KEPT_LOCKS_MESSAGE);
+    return [];
+  }
   const loader = new ConfigLoader(new NodeFileSystem());
   const requirements = await Promise.all(
     listKnownEnvironments(config).map((env) =>
