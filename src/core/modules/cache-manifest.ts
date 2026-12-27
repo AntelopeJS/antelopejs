@@ -109,10 +109,13 @@ export class CacheManifest {
    * dropped. It writes a temporary file renamed over `manifest.json`, so that
    * a run reading without the lock never reads it halfway. When another
    * process took the lock over meanwhile, it renames nothing and saves again.
+   * A save that fails rejects for its own caller only: the next save writes
+   * its changes too.
    */
   save(): Promise<void> {
-    this.pendingSave = this.pendingSave.then(() => this.writeChanges());
-    return this.pendingSave;
+    const saved = this.pendingSave.then(() => this.writeChanges());
+    this.pendingSave = saved.catch(() => undefined);
+    return saved;
   }
 
   private async writeChanges(): Promise<void> {

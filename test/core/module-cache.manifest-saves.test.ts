@@ -93,7 +93,7 @@ class TakenOverFileSystem extends NodeFileSystem {
 class PendingRemovalFileSystem extends NodeFileSystem {
   constructor(
     private readonly lockFolder: string,
-    private failures: number,
+    public failures: number,
   ) {
     super();
   }
@@ -174,6 +174,25 @@ describe("ModuleCache manifest saved by several runs", () => {
       .catch((error: unknown) => error);
 
     expect(failure).to.have.property("code", "EPERM");
+  });
+
+  it("commits a version after the save of another one failed, and lists both", async () => {
+    const lockFolder = path.join(cachePath, ".manifest.lock");
+    const files = new PendingRemovalFileSystem(
+      lockFolder,
+      Number.POSITIVE_INFINITY,
+    );
+    const cache = new ModuleCache(cachePath, files);
+    await cache.load();
+    await cache.commitVersion("first@1.0.0", "1.0.0").catch(() => undefined);
+    files.failures = 0;
+
+    await cache.commitVersion("second@1.0.0", "1.0.0");
+
+    expect(manifestKeys(cachePath)).to.deep.equal([
+      "first@1.0.0",
+      "second@1.0.0",
+    ]);
   });
 
   it("saves again, renaming nothing, when another process took the manifest lock over during the save", async () => {
