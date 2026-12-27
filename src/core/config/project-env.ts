@@ -8,6 +8,8 @@ const PROJECT_ENV_FILE = ".env";
 
 const ENV_ENCODING = "utf-8";
 
+const BYTE_ORDER_MARK = /^\uFEFF/;
+
 const MISSING_FILE_ERROR_CODE = "ENOENT";
 
 const Logger = new Logging.Channel("loader.env");
@@ -40,12 +42,17 @@ const recordedLoads = new AsyncLocalStorage<ProjectEnvLoad[]>();
 
 function readEnvFile(filePath: string): string | undefined {
   try {
-    return readFileSync(filePath, ENV_ENCODING);
+    return readFileSync(filePath, ENV_ENCODING).replace(BYTE_ORDER_MARK, "");
   } catch (error) {
     if (error instanceof Error) {
       const systemError: NodeJS.ErrnoException = error;
       if (systemError.code === MISSING_FILE_ERROR_CODE) {
         return undefined;
+      }
+      if (systemError.path === undefined) {
+        throw new Error(`Cannot read ${filePath}: ${error.message}`, {
+          cause: error,
+        });
       }
     }
     throw error;

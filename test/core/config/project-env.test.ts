@@ -2,7 +2,7 @@ import eventLog, {
   type Log,
 } from "@antelopejs/interface-core/logging/listener";
 import { expect } from "chai";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import {
@@ -83,5 +83,31 @@ describe("project .env logging", () => {
 
     expect(childEnv).not.to.have.property(SET_NAME);
     expect(childEnv).to.have.property(KEPT_NAME, "from the shell");
+  });
+});
+
+describe("project .env files that are not plain UTF-8 text", () => {
+  let project: string;
+
+  beforeEach(() => {
+    project = makeTempDir("ajs-project-env-");
+  });
+  afterEach(() => {
+    delete process.env[SET_NAME];
+    cleanupTempDir(project);
+  });
+
+  it("loads the first variable of a file that starts with a byte order mark", () => {
+    writeFileSync(path.join(project, ".env"), `\uFEFF${SET_NAME}=1\n`);
+
+    loadProjectEnv(project);
+
+    expect(process.env[SET_NAME]).to.equal("1");
+  });
+
+  it("names the path when it is a folder", () => {
+    mkdirSync(path.join(project, ".env"));
+
+    expect(() => loadProjectEnv(project)).to.throw(path.join(project, ".env"));
   });
 });
