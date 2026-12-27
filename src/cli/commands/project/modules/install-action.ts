@@ -216,14 +216,18 @@ async function analyzeConfig(
   registry: DownloaderRegistry,
   fs: NodeFileSystem,
 ): Promise<ConfigAnalyze> {
+  const disabledExports = new Map<ModuleManifest, Set<string>>();
   const manifests = (
     await Promise.all(
-      Object.entries(config.modules).map(([name, module]) =>
-        registry.load(projectFolder, cache, {
+      Object.entries(config.modules).map(async ([name, module]) => {
+        const loaded = await registry.load(projectFolder, cache, {
           ...module.source,
           id: name,
-        }),
-      ),
+        });
+        const disabled = new Set(module.disabledExports);
+        loaded.forEach((manifest) => disabledExports.set(manifest, disabled));
+        return loaded;
+      }),
     )
   ).flat();
 
@@ -246,6 +250,7 @@ async function analyzeConfig(
   const providers = manifests.map((m) => ({
     name: m.manifest.name,
     implements: m.implements ?? [],
+    disabledExports: disabledExports.get(m),
   }));
 
   const consumers = manifests.map((m) => ({
