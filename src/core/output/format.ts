@@ -6,7 +6,6 @@ import type { Palette } from "./types";
 
 const MILLISECONDS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
-const MILLISECONDS_PER_MINUTE = MILLISECONDS_PER_SECOND * SECONDS_PER_MINUTE;
 const SECOND_FRACTION_DIGITS = 1;
 const PADDED_SECONDS_WIDTH = 2;
 const PLURAL_SUFFIX = "s";
@@ -55,9 +54,11 @@ export function formatDuration(durationMs: number): string {
   if (durationMs < MILLISECONDS_PER_SECOND) {
     return `${Math.round(durationMs)}ms`;
   }
-  if (durationMs < MILLISECONDS_PER_MINUTE) {
-    const seconds = durationMs / MILLISECONDS_PER_SECOND;
-    return `${seconds.toFixed(SECOND_FRACTION_DIGITS)}s`;
+  const seconds = (durationMs / MILLISECONDS_PER_SECOND).toFixed(
+    SECOND_FRACTION_DIGITS,
+  );
+  if (Number(seconds) < SECONDS_PER_MINUTE) {
+    return `${seconds}s`;
   }
   return formatMinutes(durationMs);
 }

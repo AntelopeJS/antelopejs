@@ -25,6 +25,8 @@ describe("output format", () => {
   it("humanizes durations", () => {
     expect(formatDuration(850)).to.equal("850ms");
     expect(formatDuration(2100)).to.equal("2.1s");
+    expect(formatDuration(59_949)).to.equal("59.9s");
+    expect(formatDuration(59_950)).to.equal("1m 00s");
     expect(formatDuration(65_000)).to.equal("1m 05s");
     expect(formatDuration(754_400)).to.equal("12m 34s");
   });
