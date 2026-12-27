@@ -20,8 +20,10 @@ import type {
   ModuleBindings,
 } from "./binding-graph-types";
 import {
-  collectBindingWarnings,
+  type BindingWarningView,
+  collectAmbiguityWarnings,
   collectStartupDivergence,
+  collectUnusedPins,
 } from "./binding-graph-warnings";
 import { compareModuleIds, ProviderTable } from "./binding-providers";
 
@@ -89,13 +91,7 @@ class BindingGraphBuilder {
     this.moduleErrors.forEach((problems) =>
       problems.forEach((problem) => this.errors.add(problem)),
     );
-    const warnings = collectBindingWarnings({
-      moduleIds: this.moduleIds,
-      scopes: this.scopes,
-      edges: this.edges,
-      pins: this.pins,
-      providers: this.providers,
-    });
+    const warnings = collectAmbiguityWarnings(this.warningView());
     const modules = this.collectModuleBindings();
     const bound = [...modules.values()].flatMap((bindings) => [
       ...bindings.keys.values(),
@@ -107,6 +103,21 @@ class BindingGraphBuilder {
       edges: this.edges,
       errors: [...this.errors],
       warnings: [...new Set(warnings)],
+    };
+  }
+
+  /** Pins that decide no binding of the graph built. */
+  unusedPins(): string[] {
+    return collectUnusedPins(this.warningView());
+  }
+
+  private warningView(): BindingWarningView {
+    return {
+      moduleIds: this.moduleIds,
+      scopes: this.scopes,
+      edges: this.edges,
+      pins: this.pins,
+      providers: this.providers,
     };
   }
 
@@ -507,18 +518,27 @@ class BindingGraphBuilder {
  * provide what they use; an unpinned path carries the default. A module
  * reached through two paths carrying different bindings is an error.
  * Instances with equal keys are one instance.
+ *
+ * A running module keeps its bindings whatever decided them, so with running
+ * modules, the pins that decide nothing are those of a fresh startup.
  */
 export function buildBindingGraph(input: BindingGraphInput): BindingGraph {
-  const graph = new BindingGraphBuilder(input).build();
+  const builder = new BindingGraphBuilder(input);
+  const graph = builder.build();
   if (!input.running || input.running.size === 0) {
-    return graph;
+    return {
+      ...graph,
+      warnings: [...graph.warnings, ...builder.unusedPins()],
+    };
   }
-  const fresh = buildBindingGraph({ ...input, running: undefined });
+  const fresh = new BindingGraphBuilder({ ...input, running: undefined });
+  const startup = fresh.build();
   return {
     ...graph,
     warnings: [
       ...graph.warnings,
-      ...collectStartupDivergence(input.running, fresh),
+      ...fresh.unusedPins(),
+      ...collectStartupDivergence(input.running, startup),
     ],
   };
 }

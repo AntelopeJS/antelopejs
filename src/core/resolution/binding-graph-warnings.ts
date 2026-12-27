@@ -69,7 +69,8 @@ function ambiguityWarning(
   });
 }
 
-function ambiguityWarnings(view: BindingWarningView): string[] {
+/** Modules bound to a default that ties with another provider. */
+export function collectAmbiguityWarnings(view: BindingWarningView): string[] {
   return [...view.scopes].flatMap(([moduleId, scope]) =>
     [...scope].flatMap(([interfaceName, binding]) => {
       const chosen = ambiguousDefault(view, interfaceName, binding);
@@ -93,17 +94,13 @@ function hasEffect(
   });
 }
 
-function unusedPinWarnings(view: BindingWarningView): string[] {
+/** Pins that decide no binding. */
+export function collectUnusedPins(view: BindingWarningView): string[] {
   return view.moduleIds.flatMap((id) =>
     [...(view.pins.get(id)?.keys() ?? [])]
       .filter((interfaceName) => !hasEffect(view, id, interfaceName))
       .map((interfaceName) => describeUnusedPin(id, interfaceName)),
   );
-}
-
-/** Ambiguous defaults, and pins that decide no binding. */
-export function collectBindingWarnings(view: BindingWarningView): string[] {
-  return [...ambiguityWarnings(view), ...unusedPinWarnings(view)];
 }
 
 /** Running bindings a fresh startup would bind differently. */
