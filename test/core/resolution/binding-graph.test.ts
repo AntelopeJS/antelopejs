@@ -270,6 +270,30 @@ describe("buildBindingGraph: pin propagation", () => {
     }
   });
 
+  it("settles a cycle by the modules that set a binding, not by every path that carries it", () => {
+    const ring = Array.from({ length: 11 }, (_, index) => `ring-${10 + index}`);
+    const graph = resolve({
+      mongo: { implements: [DB] },
+      pg: { implements: [DB] },
+      hub: {
+        implements: ["iface-hub"],
+        uses: [DB, ...ring.map((id) => `iface-${id}`)],
+      },
+      ...Object.fromEntries(
+        ring.map((id, index) => [
+          id,
+          {
+            implements: [`iface-${id}`],
+            uses: [`iface-${ring.at(index - 1)}`, "iface-hub"],
+          },
+        ]),
+      ),
+    });
+
+    expect(graph.errors).to.deep.equal([]);
+    expect(providerOf(graph, "hub", DB)).to.equal("mongo");
+  });
+
   it("never carries a pin back up a cycle", () => {
     const graph = resolve({
       mongo: { implements: [DB] },
