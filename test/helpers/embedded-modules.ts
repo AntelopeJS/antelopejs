@@ -49,8 +49,8 @@ export function moduleFiles(
   };
 }
 
-/** The files of a module that answers `Ping` with `answer`. */
-export function pingProvider(name: string, answer: string) {
+/** The files of a module that answers `Ping` with `answer`, `source` added to its main file. */
+export function pingProvider(name: string, answer: string, source = "") {
   return moduleFiles(
     name,
     `const { ImplementInterface } = require("@antelopejs/interface-core");
@@ -58,7 +58,8 @@ const ping = require("${PING_INTERFACE}");
 exports.construct = (config) => {
   if (config && config.fails) throw new Error("bad provider config");
   ImplementInterface(ping, { Ping: async () => ${JSON.stringify(answer)} });
-};`,
+};
+${source}`,
     {
       dependencies: { [PING_INTERFACE]: "^1.0.0" },
       antelopeJs: { implements: [PING_INTERFACE] },
