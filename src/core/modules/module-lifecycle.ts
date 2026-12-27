@@ -83,8 +83,8 @@ export class ModuleLifecycle {
 
   private async applyStart(): Promise<void> {
     await this.callbacks?.start?.();
-    Events.ModuleStarted.emit(this.moduleId);
     this._state = ModuleState.Active;
+    Events.ModuleStarted.emit(this.moduleId);
   }
 
   /**
@@ -121,8 +121,8 @@ export class ModuleLifecycle {
     if (this.callbacks?.stop) {
       await this.callbacks.stop();
     }
-    Events.ModuleStopped.emit(this.moduleId);
     this._state = ModuleState.Constructed;
+    Events.ModuleStopped.emit(this.moduleId);
   }
 
   destroy(): Promise<void> {
@@ -159,8 +159,8 @@ export class ModuleLifecycle {
     }
 
     if (!destroyFailed) {
-      Events.ModuleDestroyed.emit(this.moduleId);
       this._state = ModuleState.Loaded;
+      Events.ModuleDestroyed.emit(this.moduleId);
     }
     if (errors.length === 1) {
       throw errors[0];
