@@ -51,6 +51,10 @@ Declare event streams for logs and tracking events, and store them in the main d
 Switch a project with stored events to ClickHouse, and copy the events without losing one.
 ::
 
+::card{icon="i-ph-path" title="Tracing" to="/docs/guides/tracing"}
+Send one trace per HTTP request, with its route and its database queries, to an OpenTelemetry collector.
+::
+
 ::card{icon="i-ph-wrench" title="Troubleshooting" to="/docs/guides/troubleshooting"}
 Common errors and their fixes when you work with AntelopeJS modules and interfaces.
 ::
