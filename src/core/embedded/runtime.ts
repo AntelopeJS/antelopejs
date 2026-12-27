@@ -56,14 +56,10 @@ export class AntelopeRuntime {
   constructor(private readonly options: EmbeddedRuntimeOptions = {}) {
     this.projectFolder = options.projectFolder ?? process.cwd();
     this.env = options.env ?? DEFAULT_ENV;
-    const policy: Partial<RuntimePolicy> = {};
-    if (options.logging) {
-      policy.logging = true;
-    }
-    this.policy = resolveRuntimePolicy(
-      { ...policy, ...options.policy },
-      EMBEDDED_RUNTIME_POLICY,
-    );
+    this.policy = resolveRuntimePolicy(options.policy, {
+      ...EMBEDDED_RUNTIME_POLICY,
+      logging: Boolean(options.logging),
+    });
   }
 
   get manager(): ModuleManager {

@@ -176,3 +176,11 @@ describe("runtime process claim", () => {
     expect(modules.destroyAll.calledAfter(modules.stopAll)).to.equal(true);
   });
 });
+
+describe("resolveRuntimePolicy", () => {
+  it("keeps the default of a policy field set to undefined", () => {
+    expect(resolveRuntimePolicy({ logging: undefined })).to.deep.equal(
+      DEFAULT_RUNTIME_POLICY,
+    );
+  });
+});
