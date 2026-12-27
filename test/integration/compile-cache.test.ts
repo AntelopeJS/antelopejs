@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 import { cleanupTempDir, makeTempDir } from "../helpers/temp";
+import { COMPILE_ONCE } from "../helpers/typescript-child";
 
 const CLI_ENTRY = path.resolve(__dirname, "../../src/core/cli/index.ts");
 
@@ -24,7 +25,7 @@ describe("ajs compile cache", function () {
 
     const result = spawnSync(
       process.execPath,
-      ["-r", "ts-node/register", CLI_ENTRY, "--version"],
+      ["-r", COMPILE_ONCE, CLI_ENTRY, "--version"],
       {
         cwd: path.resolve(__dirname, "../.."),
         env: { ...env, TMPDIR: tempFolder, TMP: tempFolder, TEMP: tempFolder },

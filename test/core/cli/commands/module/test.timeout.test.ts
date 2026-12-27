@@ -20,6 +20,7 @@ import {
   writeJson,
 } from "../../../../helpers/temp";
 import { expectInstanceOf, rejectionOf } from "../../fixtures";
+import { COMPILE_ONCE } from "../../../../helpers/typescript-child";
 
 const CHILD_TIMEOUT_MS = 60000;
 const CHILD_KILL_MS = 50000;
@@ -61,7 +62,7 @@ function runModuleTest(args: string[]): Promise<ChildRun> {
   return new Promise((resolve, reject) => {
     const child = spawn(
       process.execPath,
-      ["-r", "ts-node/register", "-e", CHILD_SCRIPT, ...args],
+      ["-r", COMPILE_ONCE, "-e", CHILD_SCRIPT, ...args],
       {
         cwd: REPO_ROOT,
         env: { ...process.env, TS_NODE_TRANSPILE_ONLY: "true" },

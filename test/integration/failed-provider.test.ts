@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 
 import launch from "../../src";
+import { COMPILE_ONCE } from "../helpers/typescript-child";
 
 const CLI_ENTRY = path.resolve(__dirname, "../../src/core/cli/index.ts");
 const SPAWN_TIMEOUT_MS = 90000;
@@ -173,15 +174,7 @@ function runCli(projectFolder: string): Promise<ProcessResult> {
   return new Promise((resolve, reject) => {
     const child = spawn(
       process.execPath,
-      [
-        "-r",
-        "ts-node/register",
-        CLI_ENTRY,
-        "project",
-        "dev",
-        "-p",
-        projectFolder,
-      ],
+      ["-r", COMPILE_ONCE, CLI_ENTRY, "project", "dev", "-p", projectFolder],
       {
         cwd: path.resolve(__dirname, "../.."),
         env: { ...process.env, TS_NODE_TRANSPILE_ONLY: "true" },

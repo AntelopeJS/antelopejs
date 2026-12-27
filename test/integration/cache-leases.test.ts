@@ -11,6 +11,7 @@ import {
 } from "../../src";
 import { hasEntryFolder, leaseNames, seedCache } from "../helpers/cache-leases";
 import { cleanupTempDir, makeTempDir, writeJson } from "../helpers/temp";
+import { COMPILE_ONCE } from "../helpers/typescript-child";
 
 const REPO_ROOT = path.resolve(__dirname, "../..");
 const PACKAGE_ENTRY = path.join(REPO_ROOT, "src/index.ts");
@@ -66,15 +67,11 @@ async function runB(cache: string, project: string, env?: string) {
 function buildInChild(project: string, env: string): Promise<void> {
   const script = `require(${quoted(PACKAGE_ENTRY)}).build(${quoted(project)}, ${quoted(env)}).then(() => process.exit(0), (error) => { console.error(error); process.exit(1); });`;
   return new Promise((resolve, reject) => {
-    const child = spawn(
-      process.execPath,
-      ["-r", "ts-node/register", "-e", script],
-      {
-        cwd: REPO_ROOT,
-        env: { ...process.env, ...OFFLINE_NPM, TS_NODE_TRANSPILE_ONLY: "true" },
-        timeout: CHILD_TIMEOUT_MS,
-      },
-    );
+    const child = spawn(process.execPath, ["-r", COMPILE_ONCE, "-e", script], {
+      cwd: REPO_ROOT,
+      env: { ...process.env, ...OFFLINE_NPM, TS_NODE_TRANSPILE_ONLY: "true" },
+      timeout: CHILD_TIMEOUT_MS,
+    });
     let output = "";
     child.stdout.on("data", (chunk) => (output += String(chunk)));
     child.stderr.on("data", (chunk) => (output += String(chunk)));

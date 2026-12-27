@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 
 import { buildRegistry, isolateHome } from "../../helpers/template-registry";
 import { makeTempDir } from "../../helpers/temp";
+import { COMPILE_ONCE } from "../../helpers/typescript-child";
 
 const CLI = path.resolve(__dirname, "../../../src/core/cli/index.ts");
 const SECRET = "s3cretvalue";
@@ -38,7 +39,7 @@ describe("ajs --verbose", function () {
       process.execPath,
       [
         "-r",
-        require.resolve("ts-node/register"),
+        COMPILE_ONCE,
         CLI,
         ...flags,
         "project",

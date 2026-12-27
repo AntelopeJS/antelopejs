@@ -12,6 +12,7 @@ import sinon from "sinon";
 import { tsConfigFileModule as tsConfigFile } from "../../../src/core/config";
 import { ShutdownManager } from "../../../src/core/runtime";
 import * as logging from "../../../src/logging";
+import { COMPILE_ONCE } from "../../helpers/typescript-child";
 
 type ProcessEventName = "uncaughtException" | "unhandledRejection" | "warning";
 
@@ -113,7 +114,7 @@ function installedBy(register: () => void): BootstrapHandlers {
           process.execPath,
           [
             "-r",
-            "ts-node/register",
+            COMPILE_ONCE,
             "-e",
             `
           const { setupProcessHandlers } = require(process.argv[1]);
