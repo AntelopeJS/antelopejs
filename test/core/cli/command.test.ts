@@ -154,3 +154,22 @@ describe("Command Execution", () => {
     });
   });
 });
+
+describe("A command that prints over 1 MiB", () => {
+  it("resolves with its whole output from a shell", async () => {
+    const result = await ExecuteCMD(
+      `node -e "process.stdout.write('x'.repeat(2e6))"`,
+      {},
+    );
+    expect(result.stdout).to.have.lengthOf(2e6);
+  });
+
+  it("resolves with its whole output from an executable", async () => {
+    const result = await ExecuteFile(
+      process.execPath,
+      ["-e", "process.stdout.write('x'.repeat(2e6))"],
+      {},
+    );
+    expect(result.stdout).to.have.lengthOf(2e6);
+  });
+});

@@ -154,7 +154,7 @@ export function ExecuteCMD(
     logger().Trace(`Executing command: ${command}`);
     const child = loadChildProcess().exec(
       command,
-      nonInteractiveOptions(options),
+      { ...nonInteractiveOptions(options), maxBuffer: Infinity },
       settleCommand(command, resolve, reject),
     );
     closeStdin(child);
@@ -183,6 +183,7 @@ export function ExecuteFile(
       {
         ...options,
         env: nonInteractiveEnv(options.env),
+        maxBuffer: Infinity,
         windowsVerbatimArguments: invocation.windowsVerbatimArguments,
       },
       settleCommand(command, resolve, reject),
