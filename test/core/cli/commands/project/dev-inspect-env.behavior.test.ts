@@ -6,6 +6,8 @@ import sinon from "sinon";
 
 import { commandsProjectRunCommand as cmdRun } from "../../../../../src/cli";
 import { ModuleCache } from "../../../../../src/core/modules";
+import { isQuietRun } from "../../../../../src/core/output";
+import { launchModule } from "../../../../../src/core/repl";
 import { collectStderr } from "../../../../helpers/capture-output";
 import { cleanupTempDir, makeTempDir } from "../../../../helpers/temp";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
@@ -59,6 +61,31 @@ describe("project dev --inspect child environment", () => {
     expect(process.env[FROM_ENV_FILE]).to.equal("file");
     expect(childEnv).not.to.have.property(FROM_ENV_FILE);
     expect(childEnv).to.have.property(FROM_SHELL, "shell");
+  });
+
+  it("hands --interactive and --quiet to the project it forks", async () => {
+    sinon.stub(ModuleCache, "getTemp").resolves(runnerFolder);
+    sinon.stub(process, "argv").value(["node", "ajs", "--quiet"]);
+    const fork = sinon
+      .stub(childProcess, "fork")
+      .returns(sinon.createStubInstance(childProcess.ChildProcess));
+
+    await cmdRun().parseAsync([
+      "node",
+      "test",
+      "--project",
+      project,
+      "--inspect",
+      "--interactive",
+    ]);
+
+    const [runnerPath, , options] = fork.firstCall.args;
+    const launch = sinon.stub(launchModule, "launch").resolves();
+    sinon.stub(process, "argv").value(["node", String(runnerPath)]);
+    sinon.stub(process, "env").value(options?.env);
+    require(String(runnerPath));
+    expect(launch.firstCall.args[2]).to.include({ interactive: true });
+    expect(isQuietRun()).to.equal(true);
   });
 
   it("forks the project runner on the terminal of the caller, with no console window of its own", async () => {
