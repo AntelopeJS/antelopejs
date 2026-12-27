@@ -4,6 +4,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -11,10 +12,11 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { gitOperationsModule } from "../../../src/cli";
+import { serveFiles } from "../../helpers/file-server";
 import { cleanupTempDir, makeTempDir, readText } from "../../helpers/temp";
 
-function git(cwd: string, ...args: string[]): void {
-  execFileSync(
+function git(cwd: string, ...args: string[]): string {
+  return execFileSync(
     "git",
     [
       "-c",
@@ -25,8 +27,8 @@ function git(cwd: string, ...args: string[]): void {
       "commit.gpgsign=false",
       ...args,
     ],
-    { cwd, stdio: "ignore" },
-  );
+    { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+  ).trim();
 }
 
 function buildTemplateRepository(root: string): string {
@@ -55,6 +57,17 @@ function buildTemplateRepository(root: string): string {
   git(repo, "add", "--all");
   git(repo, "commit", "--message", "fixture");
   return repo;
+}
+
+function commitPackageName(repo: string, name: string): void {
+  writeFileSync(path.join(repo, "package.json"), `{"name":"${name}"}\n`);
+  git(repo, "commit", "--all", "--message", name);
+}
+
+/** Makes every fetch that asks for the content of `revision` fail. */
+function removePackageJsonObject(repo: string, revision: string): void {
+  const id = git(repo, "rev-parse", `${revision}:package.json`);
+  rmSync(path.join(repo, ".git", "objects", id.slice(0, 2), id.slice(2)));
 }
 
 describe("copyTemplate scaffold", function () {
@@ -165,6 +178,60 @@ describe("copyTemplate scaffold", function () {
     );
     expect(readText(path.join(dist, ".claude", "settings.json"))).to.equal(
       '{"a":1}\n',
+    );
+  });
+});
+
+describe("copyTemplate fetch", function () {
+  let root: string;
+
+  beforeEach(() => {
+    root = makeTempDir("antelopejs-template-fetch-");
+  });
+
+  afterEach(() => {
+    cleanupTempDir(root);
+  });
+
+  it("fetches neither a tag that shares the branch's name nor the branch's history", async function () {
+    this.timeout(30_000);
+    const repo = buildTemplateRepository(root);
+    const branch = "feature/template";
+    git(repo, "switch", "--create", branch);
+    commitPackageName(repo, "tagged");
+    git(repo, "tag", branch);
+    commitPackageName(repo, "branch");
+    removePackageJsonObject(repo, "main");
+    const dist = path.join(root, "project");
+
+    await gitOperationsModule.copyTemplate(
+      { name: "fixture", repository: pathToFileURL(repo).href, branch },
+      dist,
+    );
+
+    expect(readText(path.join(dist, "package.json"))).to.equal(
+      '{"name":"branch"}\n',
+    );
+  });
+
+  it("does not give up on a server that refuses a shallow fetch", async function () {
+    this.timeout(30_000);
+    const repo = buildTemplateRepository(root);
+    git(repo, "update-server-info");
+    const server = await serveFiles(path.join(repo, ".git"));
+    const dist = path.join(root, "project");
+
+    try {
+      await gitOperationsModule.copyTemplate(
+        { name: "fixture", repository: server.url, branch: "main" },
+        dist,
+      );
+    } finally {
+      await server.close();
+    }
+
+    expect(readText(path.join(dist, "package.json"))).to.equal(
+      '{"name":"tpl"}\n',
     );
   });
 });
