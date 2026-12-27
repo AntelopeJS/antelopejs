@@ -197,3 +197,62 @@ describe("config editor on values a literal cannot hold", () => {
     });
   }
 });
+
+describe("config editor around comments and line ends", () => {
+  const change = { disabled: true };
+  const modules = (...lines: string[]) =>
+    ["export default {", "  modules: {", ...lines, "  },", "};", ""].join("\n");
+  const added = ["    dms: {", "      disabled: true,", "    },"];
+
+  for (const [label, before, after] of [
+    [
+      "before the comma",
+      '    api: "1" /* pinned */,',
+      '    api: "1" /* pinned */,',
+    ],
+    ["after the comma", '    api: "1", // pinned', '    api: "1", // pinned'],
+    ["with no comma", '    api: "1" // pinned', '    api: "1", // pinned'],
+  ]) {
+    it(`keeps a comment ${label} on its line when it adds a module`, () => {
+      expect(setModuleEntry(ts, FILE, modules(before), "dms", change)).to.equal(
+        modules(after, ...added),
+      );
+    });
+  }
+
+  for (const line of [
+    '    api: "1", // pinned',
+    '    api: "1" /* pinned */,',
+  ]) {
+    it(`removes ${line.trim()} with its comment and its line`, () => {
+      const other = '    other: "2",';
+
+      expect(removeModuleEntry(ts, FILE, modules(line, other), "api")).to.equal(
+        modules(other),
+      );
+    });
+  }
+
+  it("indents like the configuration, not like a comment above it", () => {
+    const header = "/**\n * Demo.\n */\n";
+
+    expect(
+      setModuleEntry(
+        ts,
+        FILE,
+        header + modules('    api: "1",'),
+        "dms",
+        change,
+      ),
+    ).to.equal(header + modules('    api: "1",', ...added));
+  });
+
+  it("keeps the CRLF line ends of the file", () => {
+    const crlf = (text: string) => text.replaceAll("\n", "\r\n");
+    const source = crlf(modules('    api: "1",'));
+    const edited = setModuleEntry(ts, FILE, source, "dms", change);
+
+    expect(edited).to.equal(crlf(modules('    api: "1",', ...added)));
+    expect(removeModuleEntry(ts, FILE, edited, "dms")).to.equal(source);
+  });
+});

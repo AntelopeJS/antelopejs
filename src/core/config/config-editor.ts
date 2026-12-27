@@ -29,8 +29,7 @@ const MODULES_KEY = "modules";
 const DEFINE_CONFIG = "defineConfig";
 const PACKAGE_SOURCE = "package";
 const NEWLINE = "\n";
-const FIRST_INDENT = /\n([\t ]+)\S/;
-const TAB = "\t";
+const CRLF = "\r\n";
 const LEADING_SPACE = /^[ \t]*/;
 const DEFAULT_UNIT = "  ";
 
@@ -204,6 +203,34 @@ function formatKey(key: string): string {
   return isIdentifierKey(key) ? key : JSON.stringify(key);
 }
 
+/** The end of the comma that follows `property`, past any comment, if one does. */
+function commaEnd(
+  context: EditContext,
+  source: string,
+  property: TypeScript.ObjectLiteralElementLike,
+): number | undefined {
+  const { ts } = context;
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true);
+  scanner.setText(source, property.end);
+  return scanner.scan() === ts.SyntaxKind.CommaToken
+    ? scanner.getTokenEnd()
+    : undefined;
+}
+
+/**
+ * The end of what the line of `property` holds for it: the property, its
+ * comma, and the comments that follow them on that line.
+ */
+function propertyLineEnd(
+  context: EditContext,
+  source: string,
+  property: TypeScript.ObjectLiteralElementLike,
+): number {
+  const end = commaEnd(context, source, property) ?? property.end;
+  const comments = context.ts.getTrailingCommentRanges(source, end);
+  return comments?.at(-1)?.end ?? end;
+}
+
 function closingBrace(object: TypeScript.ObjectLiteralExpression): number {
   return object.end - 1;
 }
@@ -230,11 +257,10 @@ function insertProperty(
     const text = `{\n${property}\n${closeIndent}}`;
     return { start: object.getStart(), end: object.end, text };
   }
-  const between = source.slice(last.end, close);
-  const hasComma = between.trimStart().startsWith(",");
-  const anchor = hasComma ? last.end + between.indexOf(",") + 1 : last.end;
-  const text = `${hasComma ? "" : ","}\n${property}`;
-  return { start: anchor, end: anchor, text };
+  const hasComma = commaEnd(context, source, last) !== undefined;
+  const end = propertyLineEnd(context, source, last);
+  const text = `${hasComma ? "" : ","}${source.slice(last.end, end)}\n${property}`;
+  return { start: last.end, end, text };
 }
 
 function replaceValue(
@@ -251,32 +277,39 @@ function replaceValue(
   };
 }
 
-/** Removes a property with its line and the comma that follows it. */
+/** Removes a property with its line, its comma and the comments beside it. */
 function removeProperty(
+  context: EditContext,
   source: string,
   property: TypeScript.ObjectLiteralElementLike,
 ): TextEdit {
   const lineStart = source.lastIndexOf(NEWLINE, property.getStart() - 1) + 1;
   const before = source.slice(lineStart, property.getStart());
-  const start = before.trim() === "" ? lineStart : property.getStart();
-  let end = property.end;
-  const rest = source.slice(end);
-  const comma = rest.match(/^\s*,/);
-  if (comma) end += comma[0].length;
-  const newline = source.slice(end).match(/^[ \t]*\n/);
-  if (newline && start === lineStart) end += newline[0].length;
-  return { start, end, text: "" };
+  const lineEnd = propertyLineEnd(context, source, property);
+  const newline = source.slice(lineEnd).match(/^[ \t]*\r?\n/);
+  if (before.trim() !== "" || !newline) {
+    const end = commaEnd(context, source, property) ?? property.end;
+    return { start: property.getStart(), end, text: "" };
+  }
+  return { start: lineStart, end: lineEnd + newline[0].length, text: "" };
 }
 
+/** Applies `edit`, written with `\n`, with the line ends of `source`. */
 function applyEdit(source: string, edit: TextEdit): string {
-  return `${source.slice(0, edit.start)}${edit.text}${source.slice(edit.end)}`;
+  const text = source.includes(CRLF)
+    ? edit.text.replaceAll(/\r?\n/g, CRLF)
+    : edit.text;
+  return `${source.slice(0, edit.start)}${text}${source.slice(edit.end)}`;
 }
 
-/** The file's indentation step: its first indented line's indentation. */
-function detectUnit(source: string): string {
-  const match = source.match(FIRST_INDENT);
-  if (!match) return DEFAULT_UNIT;
-  return match[1].startsWith(TAB) ? TAB : match[1];
+/** The file's indentation step: that of the configuration's first property. */
+function detectUnit(context: EditContext, source: string): string {
+  const root = rootObject(context, parse(context, source));
+  const [first] = root.properties;
+  if (!first) return DEFAULT_UNIT;
+  const outer = lineIndent(source, root.getStart());
+  const inner = lineIndent(source, first.getStart());
+  return inner.slice(outer.length) || DEFAULT_UNIT;
 }
 
 function modulesObject(
@@ -307,7 +340,8 @@ function assertParses(context: EditContext, source: string): void {
 }
 
 function createContext(ts: TS, fileName: string, source: string): EditContext {
-  return { ts, fileName, unit: detectUnit(source) };
+  const context = { ts, fileName, unit: DEFAULT_UNIT };
+  return { ...context, unit: detectUnit(context, source) };
 }
 
 interface EnsuredEntry {
@@ -342,7 +376,7 @@ function setEntryField(
   const property = findProperty(context, object, field);
   if (value === undefined || value === null) {
     if (property) {
-      return applyEdit(source, removeProperty(source, property));
+      return applyEdit(source, removeProperty(context, source, property));
     }
     assertMissing(context, object, field);
     return source;
@@ -470,7 +504,7 @@ export function removeModuleEntry(
     if (modules) assertMissing(context, modules, key);
     return source;
   }
-  const result = applyEdit(source, removeProperty(source, entry));
+  const result = applyEdit(source, removeProperty(context, source, entry));
   assertParses(context, result);
   return result;
 }
