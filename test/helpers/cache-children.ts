@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 
 import type { ModuleLockMode } from "../../src/core/modules";
+import { COMPILE_ONCE } from "./typescript-child";
 
 const REPO_ROOT = path.resolve(__dirname, "../..");
 const MODULES_SOURCE = path.join(REPO_ROOT, "src/core/modules");
@@ -37,7 +38,7 @@ export function runInChild(script: string, runJson = "{}"): ChildRun {
     process.execPath,
     [
       "-r",
-      "ts-node/register",
+      COMPILE_ONCE,
       "-e",
       `${script}\nprocess.send(${quoted(BOOTED)}, () => process.disconnect());`,
     ],

@@ -6,6 +6,7 @@ import path from "node:path";
 
 import { CANCELLED_EXIT_CODE } from "../../src/core/output";
 import type { JsonValue } from "../helpers/json";
+import { COMPILE_ONCE } from "../helpers/typescript-child";
 
 const CLI_ENTRY = path.resolve(__dirname, "../../src/core/cli/index.ts");
 const TEST_TIMEOUT_MS = 90000;
@@ -157,15 +158,7 @@ function startDev(
 ): ChildProcess {
   return spawn(
     process.execPath,
-    [
-      "-r",
-      "ts-node/register",
-      CLI_ENTRY,
-      "project",
-      "dev",
-      "-p",
-      projectFolder,
-    ],
+    ["-r", COMPILE_ONCE, CLI_ENTRY, "project", "dev", "-p", projectFolder],
     {
       cwd: path.resolve(__dirname, "../.."),
       env: { ...env, TS_NODE_TRANSPILE_ONLY: "true" },
