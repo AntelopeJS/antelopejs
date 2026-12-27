@@ -11,6 +11,7 @@ import { getProcessUi } from "../../../../../src/core/output";
 import { collectStderr } from "../../../../helpers/capture-output";
 import { captureCliError } from "../../../../helpers/cli-error";
 import { cleanupTempDir, makeTempDir } from "../../../../helpers/temp";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 const CONFIG_WITH_EVERY_SOURCE = `export default {
   name: "proj",
@@ -33,7 +34,7 @@ function useScratchProject(): void {
 
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = UNSET_EXIT_CODE;
     delete process.env.ANTELOPEJS_FROZEN_MODULES;
     cleanupTempDir(scratch.project);
   });

@@ -28,6 +28,7 @@ import { collectStderr } from "../../../../helpers/capture-output";
 import { CANCEL, fakePrompts } from "../../../../helpers/fake-prompts";
 import { cleanupTempDir, makeTempDir } from "../../../../helpers/temp";
 import { expectInstanceOf } from "../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 const { levels } = getProcessUi().symbols;
 
@@ -470,7 +471,7 @@ export default () => ({ name: "dashboard", modules: { mongodb: { config: { datab
         expect(failure).to.equal("boom");
         expect(stubs.add.called).to.equal(false);
         expect(stubs.error.called).to.equal(false);
-        expect(process.exitCode).to.equal(undefined);
+        expect(process.exitCode).to.equal(UNSET_EXIT_CODE);
       });
 
       it("lets a usage error of module init reach the error boundary", async () => {
@@ -541,7 +542,7 @@ export default () => ({ name: "dashboard", modules: { mongodb: { config: { datab
     afterEach(() => {
       sinon.restore();
       cleanupTempDir(tempRoot);
-      process.exitCode = undefined;
+      process.exitCode = UNSET_EXIT_CODE;
     });
 
     describe("creates project and initializes module", function () {

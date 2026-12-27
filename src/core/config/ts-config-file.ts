@@ -16,7 +16,8 @@ const CORE_CONFIG_ENTRY = require.resolve(CORE_CONFIG_PACKAGE);
 /**
  * Imports the configuration file. `fresh` skips jiti's module cache, for a
  * file the running process may have written since it last read it. Its file
- * cache stays on: an entry is reused only for the same source text.
+ * cache stays on: an entry is reused only for the same source text. On Bun, jiti
+ * defaults to the native import, which ignores the alias.
  */
 async function importConfigInput(
   configPath: string,
@@ -27,6 +28,9 @@ async function importConfigInput(
   };
   if (fresh) {
     options.moduleCache = false;
+  }
+  if (process.versions.bun) {
+    options.tryNative = false;
   }
   const jiti = createJiti(configPath, options);
   const loaded = await jiti.import<ConfigInput & { default?: ConfigInput }>(

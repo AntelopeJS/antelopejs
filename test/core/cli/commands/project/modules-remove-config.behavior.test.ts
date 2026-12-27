@@ -12,10 +12,11 @@ import {
   expectUnknownEnvironment,
 } from "../../../../helpers/cli-error";
 import { stubLoadedConfig } from "../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 describe("project modules behavior: remove-config", () => {
   afterEach(() => {
     sinon.restore();
-    process.exitCode = undefined;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("errors when environment is missing for removal", async () => {

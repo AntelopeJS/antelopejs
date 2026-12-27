@@ -14,6 +14,7 @@ import {
   TEMPLATE_NAME,
 } from "../../../../helpers/template-registry";
 import { cleanupTempDir, makeTempDir } from "../../../../helpers/temp";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 const SYNC = "npm run sync";
 
@@ -73,7 +74,7 @@ describe("project init for a template that syncs its guardrails", function () {
   afterEach(() => {
     sinon.restore();
     restoreEnvironment();
-    process.exitCode = undefined;
+    process.exitCode = UNSET_EXIT_CODE;
     cleanupTempDir(root);
   });
 

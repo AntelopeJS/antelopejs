@@ -12,6 +12,7 @@ import {
   TEMPLATE_NAME,
 } from "../../../../helpers/template-registry";
 import { cleanupTempDir, makeTempDir } from "../../../../helpers/temp";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 const WORKSPACE_TEMPLATE_FILES = {
   "pnpm-workspace.yaml": "packages:\n  - demo\n",
@@ -52,7 +53,7 @@ describe("project init for a template with a pnpm workspace", function () {
   afterEach(() => {
     sinon.restore();
     restoreEnvironment();
-    process.exitCode = undefined;
+    process.exitCode = UNSET_EXIT_CODE;
     cleanupTempDir(root);
   });
 

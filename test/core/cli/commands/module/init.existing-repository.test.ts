@@ -16,6 +16,7 @@ import {
   makeTempDir,
 } from "../../../../helpers/temp";
 import { expectInstanceOf } from "../../fixtures";
+import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 const REPOSITORY_FILES = [".git", "mine.txt"];
 
@@ -56,7 +57,7 @@ describe("init in a directory that holds a git repository", () => {
     process.chdir(initialDirectory);
     sinon.restore();
     cleanupTempDir(repository);
-    process.exitCode = undefined;
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   it("refuses ajs module init . and leaves the repository untouched", async () => {

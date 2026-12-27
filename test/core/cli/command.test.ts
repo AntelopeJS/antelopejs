@@ -42,8 +42,9 @@ describe("Command Execution", () => {
 
     it("closes the child stdin", () => {
       const child = new ChildProcess();
-      child.stdin = new PassThrough();
-      const end = sinon.spy(child.stdin, "end");
+      const stdin = new PassThrough();
+      Object.defineProperty(child, "stdin", { value: stdin });
+      const end = sinon.spy(stdin, "end");
       closeStdin(child);
 
       expect(end.calledOnce).to.equal(true);
