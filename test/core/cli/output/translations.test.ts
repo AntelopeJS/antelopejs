@@ -196,3 +196,27 @@ function systemError(code: string, path?: string): NodeJS.ErrnoException {
     registerTranslateFailure.call(this);
   });
 }
+
+describe("translateFailure on a missing executable", () => {
+  it("names git, not the repository, when the shell cannot find git", () => {
+    const clone = "git clone --depth 1 https://github.com/acme/repo.git repo";
+
+    for (const output of [
+      "/bin/sh: 1: git: not found",
+      "/bin/sh: git: not found",
+      "/bin/bash: line 1: git: command not found",
+    ]) {
+      expect(translateFailure(execFailure(clone, output, 127))?.title).to.equal(
+        "Command not found: git",
+      );
+    }
+  });
+
+  it("does not take a file a command could not find for an executable", () => {
+    expect(
+      translateFailure(
+        execFailure("npx vite build", "Error: config.json: not found"),
+      ),
+    ).to.equal(undefined);
+  });
+});

@@ -22,11 +22,22 @@ type SystemErrorTranslation = (error: NodeJS.ErrnoException) => CliProblem;
 
 const REMOTE_URL = String.raw`((?:[\w+.-]+:\/\/|[\w.-]+@)\S+)`;
 const MISSING_EXECUTABLE =
-  /([^\s:]+): (?:command )?not found|'([^']+)' is not recognized as an internal/;
+  /\b(?:ba|da|a|k)?sh: (?:(?:line )?\d+: )?([^\s:]+): (?:command )?not found|'([^']+)' is not recognized as an internal/;
 const NETWORK_ERROR_CODES =
   /\b(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT)\b/;
 
 const EXEC_TRANSLATIONS: ExecTranslation[] = [
+  {
+    command: /^/,
+    output: MISSING_EXECUTABLE,
+    describe: (_, [, shellName, windowsName]) => {
+      const executable = shellName ?? windowsName;
+      return {
+        title: `Command not found: ${executable}`,
+        fixes: [`Install ${executable}, or make sure it is on your PATH`],
+      };
+    },
+  },
   {
     command: /^npm view (\S+)/,
     output: /\bE404\b/,
@@ -69,17 +80,6 @@ const EXEC_TRANSLATIONS: ExecTranslation[] = [
       reason: "The repository does not exist or requires authentication.",
       fixes: [`Check the URL and your access to it: git ls-remote ${url}`],
     }),
-  },
-  {
-    command: /^/,
-    output: MISSING_EXECUTABLE,
-    describe: (_, [, shellName, windowsName]) => {
-      const executable = shellName ?? windowsName;
-      return {
-        title: `Command not found: ${executable}`,
-        fixes: [`Install ${executable}, or make sure it is on your PATH`],
-      };
-    },
   },
 ];
 
