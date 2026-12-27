@@ -87,7 +87,8 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/antelopejs-formal
-          key: tla2tools-1.7.4
+          key: formal-module-lifecycle-${{ hashFiles('.agents/skills/formal-module-lifecycle/**', 'pnpm-lock.yaml') }}
+          restore-keys: formal-module-lifecycle-
       - run: node --test .agents/skills/formal-module-lifecycle/*.test.mjs
       - run: node .agents/skills/formal-module-lifecycle/check.mjs
 
@@ -110,7 +111,8 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/antelopejs-formal
-          key: tla2tools-1.7.4
+          key: formal-module-cache-lock-${{ hashFiles('.agents/skills/formal-module-cache-lock/**', 'pnpm-lock.yaml') }}
+          restore-keys: formal-module-cache-lock-
       - run: node .agents/skills/formal-module-cache-lock/check.mjs
 
   formal-build-start:
@@ -132,7 +134,8 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/antelopejs-formal
-          key: tla2tools-1.7.4
+          key: formal-build-start-${{ hashFiles('.agents/skills/formal-build-start/**', 'pnpm-lock.yaml') }}
+          restore-keys: formal-build-start-
       - run: node .agents/skills/formal-build-start/check.mjs
 
   formal-project-env:
@@ -154,7 +157,8 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/antelopejs-formal
-          key: tla2tools-1.7.4
+          key: formal-project-env-${{ hashFiles('.agents/skills/formal-project-env/**', 'pnpm-lock.yaml') }}
+          restore-keys: formal-project-env-
       - run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test .agents/skills/formal-project-env/*.test.mjs
       - run: node .agents/skills/formal-project-env/check.mjs
 
