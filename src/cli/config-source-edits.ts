@@ -285,9 +285,10 @@ export function removalEdit(
   }
   const properties = object.properties;
   const index = properties.indexOf(property);
-  const next = properties.at(index + 1);
-  if (next) {
-    return { start, end: next.getStart(sourceFile), text: "" };
+  if (index < properties.length - 1) {
+    const ownEnd = clearLineEnd(layout, afterComma) ?? afterComma;
+    const blanks = text.slice(ownEnd).match(/^\s*/)?.[0].length ?? 0;
+    return { start, end: ownEnd + blanks, text: "" };
   }
   if (index > 0) {
     return { start: properties[index - 1].end, end: property.end, text: "" };

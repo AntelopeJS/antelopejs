@@ -95,6 +95,17 @@ describe("writeConfig on the shapes an antelope.config.ts takes", () => {
     });
   }
 
+  it("keeps the comment of the module after an inline one it removes", async () => {
+    const source =
+      'export default { name: "shop", modules: { api: "1.0.0", /* the web */ web: "1.0.0" } };\n';
+
+    const written = await writeChange(source, (config) => {
+      delete config.modules?.api;
+    });
+
+    expect(written).to.equal(source.replace('api: "1.0.0", ', ""));
+  });
+
   it("refuses to rewrite a list that holds comments", async () => {
     const { problem } = await refusedChange(
       `export default {
