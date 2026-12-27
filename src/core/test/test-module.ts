@@ -160,6 +160,9 @@ export async function setupTestEnvironment(
     const manager = new ModuleManager();
     try {
       manager.resolver.stubModulePath = STUB_INTERFACE_PATH;
+      manager.setInstanceRoot(
+        path.join(normalizedConfig.cacheFolder, INSTANCES_FOLDER),
+      );
       await loadModuleEntriesForManager(manager, normalizedConfig, true);
       ensureGraphIsValid(manager);
       await registerCoreRuntimeInterface({

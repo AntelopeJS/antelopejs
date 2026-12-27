@@ -143,4 +143,24 @@ describe("the tests that TestModule runs", () => {
     expect(failures).to.equal(0);
     expect(log).to.deep.equal(["a"]);
   });
+
+  it("run with a second instance of the module, which finds the packages installed above it", async () => {
+    writeFiles(root, {
+      "node_modules/hoisted/index.js": `exports.name = "hoisted";`,
+      ...moduleFiles(
+        "mine",
+        `exports.start = () => { ${LOG}.push(require("hoisted").name); };`,
+        { antelopeJs: { test: "antelope.test.config.ts" } },
+      ),
+      "mine/test/a.test.js": `it("a", () => {});`,
+    });
+
+    const failures = await runTestsOfMine({
+      one: local("./"),
+      two: local("./"),
+    });
+
+    expect(failures).to.equal(0);
+    expect(log).to.deep.equal(["hoisted", "hoisted"]);
+  });
 });
