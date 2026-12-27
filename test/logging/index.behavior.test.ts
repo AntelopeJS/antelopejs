@@ -154,6 +154,20 @@ function countOccurrences(output: string, needle: string): number {
         expect(kept.stdout).to.contain("at warn");
       });
 
+      it("should read an empty threshold as an unknown level", () => {
+        setupAntelopeProjectLogging({
+          enabled: true,
+          channelFilter: { "empty-level-probe": "" },
+        });
+        const channel = new Logging.Channel("empty-level-probe");
+
+        const dropped = captureOutput(() => channel.Info("below warn"));
+        const kept = captureOutput(() => channel.Warn("at warn"));
+
+        expect(dropped.stdout).to.equal("");
+        expect(kept.stdout).to.contain("at warn");
+      });
+
       it("should lower a channel threshold through addChannelFilter", () => {
         setupAntelopeProjectLogging({ enabled: true });
         const channel = new Logging.Channel("verbose-probe");
