@@ -27,7 +27,7 @@ const NO_PROVIDER_REASON = "has no provider for this async method";
 function makeRejection(interfaceName: string, reason: string): Promise<never> {
   const hint =
     reason === NO_PROVIDER_REASON
-      ? " Load a module that implements it to enable this call."
+      ? " Add a module that implements it to the project, then restart the project to enable this call."
       : "";
   return Promise.reject(
     new Error(

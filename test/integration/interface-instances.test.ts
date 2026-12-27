@@ -340,7 +340,7 @@ exports.destroy = () => {};
       manager = await launch(projectFolder);
 
       expect(results().plain).to.equal(
-        `Interface '${DATABASE}' has no provider for this async method; the call was rejected. Load a module that implements it to enable this call.`,
+        `Interface '${DATABASE}' has no provider for this async method; the call was rejected. Add a module that implements it to the project, then restart the project to enable this call.`,
       );
     });
   }
