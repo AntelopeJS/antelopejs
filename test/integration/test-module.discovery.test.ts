@@ -128,4 +128,19 @@ describe("the tests that TestModule runs", () => {
     expect(failures).to.equal(0);
     expect(log).to.have.members(["a", "z"]);
   });
+
+  it("come from an absolute test folder", async () => {
+    writeFiles(root, {
+      ...provider("mine", [], { test: "antelope.test.config.ts" }),
+      "specs/a.test.js": `it("a", () => { ${LOG}.push("a"); });`,
+    });
+
+    const failures = await runTestsOfMine(
+      { mine: local("./") },
+      { folder: path.join(root, "specs") },
+    );
+
+    expect(failures).to.equal(0);
+    expect(log).to.deep.equal(["a"]);
+  });
 });

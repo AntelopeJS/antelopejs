@@ -388,7 +388,10 @@ async function discoverTestFiles(
   manager: ModuleManager | null,
   fs: IFileSystem,
 ): Promise<string[]> {
-  const testFolder = path.join(moduleRoot, test.folder ?? DEFAULT_TEST_FOLDER);
+  const testFolder = path.resolve(
+    moduleRoot,
+    test.folder ?? DEFAULT_TEST_FOLDER,
+  );
   const localTestFiles = await collectTestFiles(
     testFolder,
     TEST_FILE_PATTERN,
