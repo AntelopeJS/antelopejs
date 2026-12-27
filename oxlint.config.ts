@@ -4,7 +4,6 @@ import { antelopePreset } from "@antelopejs/tooling-configs/oxc/lint";
 export default defineConfig({
   extends: [antelopePreset()],
   options: { typeAware: true },
-  ignorePatterns: ["experiments/**"],
   jsPlugins: [
     "./tools/lint/no-direct-child-process.ts",
     "./tools/lint/no-sync-tar.ts",
