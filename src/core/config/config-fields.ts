@@ -257,9 +257,9 @@ const FLAG_TEXTS = new Map([
 
 const readFlag: OverrideDecoder = (text) => FLAG_TEXTS.get(text);
 
-const readNumber: OverrideDecoder = (text) => {
+const readInteger: OverrideDecoder = (text) => {
   const read = Number(text);
-  return text.trim() !== "" && Number.isFinite(read) ? read : undefined;
+  return text.trim() !== "" && Number.isInteger(read) ? read : undefined;
 };
 
 /**
@@ -272,12 +272,12 @@ const TYPED_OVERRIDES: readonly [string[], string, OverrideDecoder][] = [
   [["logging", "moduleTracking", "enabled"], "a boolean", readFlag],
   [["modules", "*", "optional"], "a boolean", readFlag],
   [["modules", "*", "source", "ignoreCache"], "a boolean", readFlag],
-  [["modules", "*", "exportPriority", "*"], "a number", readNumber],
+  [["modules", "*", "exportPriority", "*"], "an integer", readInteger],
 ];
 
 /**
  * Decodes an environment override's text for the field at `path`: a boolean
- * field takes exactly `true` or `false`, a number field finite numeric text,
+ * field takes exactly `true` or `false`, an export priority integer text,
  * and any other field the text itself. Throws an error naming the field when
  * the text does not decode.
  */
