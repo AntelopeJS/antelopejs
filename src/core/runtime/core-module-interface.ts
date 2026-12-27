@@ -3,9 +3,11 @@ import type {
   ModuleSource,
   ModuleSourceLocal,
 } from "@antelopejs/interface-core/config";
+import { Logging } from "@antelopejs/interface-core/logging";
 import * as moduleInterfaceBeta from "@antelopejs/interface-core/modules";
 import path from "node:path";
 
+import { ModuleState } from "../../types";
 import type { ModuleDeclarationChanges } from "../config";
 import {
   listModuleDeclarations,
@@ -28,6 +30,7 @@ import type {
 } from "./runtime-types";
 import { reloadHolds } from "./watch/reload-holds";
 
+const Logger = new Logging.Channel("loader");
 const CORE_MODULE_ID = "antelopejs";
 
 const MODULE_STATUS_MAP = new Map<
@@ -106,6 +109,9 @@ function toModuleSource(source: BetaModuleSource): ModuleSource {
  * left in the require cache, whose interface calls are bound to its
  * now-invalidated context: its `construct` fails with
  * `ModuleContextInvalidatedError`.
+ *
+ * A generation whose `stop` throws is replaced once its `destroy` ran, with
+ * the error logged, so that the fix of that `stop` can be loaded.
  */
 async function retireReplacedModules(
   manager: ModuleManager,
@@ -116,8 +122,18 @@ async function retireReplacedModules(
     if (!previous) {
       continue;
     }
-    await previous.module.stop();
-    await previous.module.destroy();
+    try {
+      await previous.module.stop();
+    } catch (error) {
+      Logger.Error(`Module ${manifest.name} failed to stop`, error);
+    }
+    try {
+      await previous.module.destroy();
+    } catch (error) {
+      if (previous.module.state !== ModuleState.Loaded) {
+        throw error;
+      }
+    }
     manager.unrequireModuleFiles(manifest.name);
   }
 }

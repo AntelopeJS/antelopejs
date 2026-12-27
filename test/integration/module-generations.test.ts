@@ -179,6 +179,16 @@ describe("a module whose lifecycle hook fails or lasts while it is replaced", ()
   beforeEach(setUp);
   afterEach(tearDown);
 
+  it("is replaced by a load though its stop throws", async () => {
+    const source = `exports.stop = () => { throw new Error("stop"); };`;
+    await project("app", moduleFiles("m", source)).start();
+    await load("m");
+
+    await load("m");
+
+    expect((await GetModuleInfo("m")).status).to.equal("active");
+  });
+
   it("runs again when a reload asked for during its start cannot destroy it", async () => {
     const source = `
 exports.start = async () => { await new Promise((r) => setTimeout(r, 50)); ${LOG}.push("start"); };
