@@ -68,7 +68,7 @@ In **embedded** mode the host application (AdonisJS, Express, Fastify…) owns t
   const database = runtime.use("@antelopejs/interface-database");
   ```
 
-  Type-only imports (`import type`, `typeof import(...)`) are safe in host code; a value import loads a second copy with no provider.
+  Type-only imports (`import type`, `typeof import(...)`) are safe in host code; a value import has no reliable binding: it may reach a provider, the wrong one, or fail.
 - For modules to call into the host, `runtime.provide(packageName, implementation)` after `start()`: the package must be listed in `provides` and declared in the same `EmbeddedInterfaces` map, which types `implementation`. Call `detach()` on the returned handle to remove it.
 - `ajs module init` and `ajs module test` still work on module folders.
 

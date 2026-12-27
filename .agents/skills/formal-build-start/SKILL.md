@@ -67,7 +67,7 @@ Replay the counterexample against the real code, with a build and a prune in a c
 | `Claim`, `Wait` | `claimBuiltFolders` (launch-sequence.ts), `ModuleCache.claimFolder`, `claim` |
 | `Run` | `mapArtifactModuleEntries` and the load of each module folder |
 
-The sync commit is `9ee148828dcaa93ae67e77e34d234e0f48e939f8` on AntelopeJS/antelopejs `next`.
+The sync commit is `f398d36c21ef919329bb599b13575731c5ede9fc` on AntelopeJS/antelopejs `main`.
 
 ## Bounds and what is left out
 

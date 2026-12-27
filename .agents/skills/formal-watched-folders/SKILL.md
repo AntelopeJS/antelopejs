@@ -57,7 +57,7 @@ The check does not cover several modules, `watchFile` watchers, symlinks, Window
 
 ## Coverage record
 
-Last synchronized product commit is `9ee148828dcaa93ae67e77e34d234e0f48e939f8`.
+Last synchronized product commit is `f398d36c21ef919329bb599b13575731c5ede9fc`.
 
 | File | Functions exercised |
 | --- | --- |

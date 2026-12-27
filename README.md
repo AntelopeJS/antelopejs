@@ -50,7 +50,7 @@ npx @antelopejs/core project modules install
 <details>
 <summary><b>Install the CLI globally</b></summary>
 
-The Node.js versions AntelopeJS supports are the `engines` field of its [`package.json`](./package.json). Run `npm view @antelopejs/core engines` to read them for a published release. There is nothing to install first: the quick start below runs the CLI with `npx`. To get the `ajs` command on your `PATH`, install the CLI globally:
+The Node.js versions AntelopeJS supports are the `engines` field of its [`package.json`](./package.json). Run `npm view @antelopejs/core engines` to read them for a published release. There is nothing to install first: the quick start above runs the CLI with `npx`. To get the `ajs` command on your `PATH`, install the CLI globally:
 
 ```bash
 pnpm add -g @antelopejs/core

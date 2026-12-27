@@ -147,7 +147,7 @@ export class AntelopeRuntime {
       );
       if (contested.length > 0) {
         Logger.Warn(
-          `Host and module '${module.id}' both provide ${contested.join(", ")}; the host is selected by default. Use importOverrides to route consumers to '${module.id}'.`,
+          `Host and module '${module.id}' both provide ${contested.join(", ")}; the host is the default provider unless a module sets a higher exportPriority. Use importOverrides to route consumers to '${module.id}'.`,
         );
       }
     }

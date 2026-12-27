@@ -14,7 +14,7 @@ import {
 } from "../../../../../../src/core/modules";
 import { cliUiModule as cliUi } from "../../../../../../src/core/output";
 import { moduleManifest, stubLoadedConfig } from "../../../fixtures";
-import { installFixture, stubTaskOutput } from "./install-fixtures";
+import { installFixture, MOD_A, stubTaskOutput } from "./install-fixtures";
 
 describe("project modules install behavior: warns when no modules are found for an unresolved import", () => {
   const fixture = installFixture();
@@ -70,5 +70,25 @@ describe("project modules install behavior: warns when no modules are found for 
     await cmd.parseAsync(["node", "test", "--project", "/tmp/project"]);
 
     expect(warnStub.called).to.equal(true);
+  });
+
+  it("adds a module for an interface whose only provider disables its export", async () => {
+    const { addStub } = fixture.stubUnresolvedImport(
+      [MOD_A],
+      fixture.ifaceName,
+      undefined,
+      [fixture.ifaceName],
+    );
+
+    await cmdInstall().parseAsync([
+      "node",
+      "test",
+      "--project",
+      "/tmp/project",
+    ]);
+
+    expect(addStub.args.map(([modules]) => modules)).to.deep.equal([
+      ["pkg:modA@1.0.0"],
+    ]);
   });
 });

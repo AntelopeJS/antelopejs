@@ -275,8 +275,8 @@ export class JourneyContext {
     return last;
   }
 
-  /** Sends SIGINT to the recorded PID and waits for the process to exit, killing its process group when it outlives the stop timeout. */
-  async stop(name: string, background: Background): Promise<{ exitCode: number | null; signal: string | null; stdout: string; stderr: string; folder: string }> {
+  /** Sends SIGINT to the recorded PID and waits for the process to exit. One that outlives the timeout fails the journey, and its process group is killed. */
+  async stop(name: string, background: Background, timeoutMs = STOP_TIMEOUT_MS): Promise<{ exitCode: number | null; signal: string | null; stdout: string; stderr: string; folder: string }> {
     const folder = this.nextFolder(name);
     writeFileSync(path.join(folder, "command.txt"), `kill -INT ${background.pid}\n`);
     try {
@@ -286,13 +286,15 @@ export class JourneyContext {
     }
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<undefined>((resolve) => {
-      timer = setTimeout(() => resolve(undefined), STOP_TIMEOUT_MS);
+      timer = setTimeout(() => resolve(undefined), timeoutMs);
     });
     const outcome = await Promise.race([background.exited, timeout]);
     clearTimeout(timer);
     if (!outcome) {
       killGroup(background.pid);
-      writeFileSync(path.join(folder, "note.txt"), `no exit within ${STOP_TIMEOUT_MS} ms of SIGINT; killed the process group\n`);
+      const detail = `no exit within ${timeoutMs} ms of SIGINT; killed the process group`;
+      writeFileSync(path.join(folder, "note.txt"), `${detail}\n`);
+      this.expect(folder, [{ name: "exits after SIGINT", pass: false, detail }]);
     }
     const exit = outcome ?? { exitCode: null, signal: "SIGKILL" };
     writeFileSync(path.join(folder, "exit-code.txt"), `${exit.exitCode ?? `signal ${exit.signal}`}\n`);
