@@ -114,11 +114,16 @@ export function installFixture() {
     modules: gitOps.ModuleInterfaceInfo[],
     imported = ifaceName,
     catalog: Record<string, string> = { [ifaceName]: "test-iface" },
+    environments?: AntelopeConfig["environments"],
   ) {
     const appModules = {
       app: { source: { type: "package", package: "app", version: "1.0.0" } },
     } satisfies Record<string, AntelopeModuleConfig>;
-    const config: AntelopeConfig = { name: "proj", modules: appModules };
+    const config: AntelopeConfig = {
+      name: "proj",
+      modules: appModules,
+      environments,
+    };
     sinon.stub(common, "readConfig").resolves(config);
     sinon
       .stub(common, "readUserConfig")
@@ -129,7 +134,7 @@ export function installFixture() {
       starredInterfaces: [],
       templates: [],
     });
-    stubLoadedConfig({ modules: appModules });
+    const configLoad = stubLoadedConfig({ modules: appModules });
     sinon.stub(ModuleCache.prototype, "load").resolves();
     sinon.stub(DownloaderRegistry.prototype, "load").resolves([
       moduleManifest({
@@ -156,7 +161,7 @@ export function installFixture() {
     const addStub = sinon
       .stub(projectModulesAddModule, "addModules")
       .resolves(ADDED_MOD_A);
-    return { addStub, infoStub, output };
+    return { addStub, configLoad, infoStub, output };
   }
   return {
     get tempModuleDir() {

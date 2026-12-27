@@ -205,7 +205,6 @@ interface ModuleToInstall {
   loaderIdentifier: string;
   mode: string;
   moduleName: string;
-  imports: string[];
   env: string;
 }
 
@@ -399,11 +398,14 @@ async function selectImplementation(
   const interfaceName = imp.interfacePackage;
   const candidates = await findImplementations(context, interfaceName);
   const names = candidates.map((candidate) => candidate.name);
-  const selected = context.modulesToInstall.find((module) =>
+  const implementing = context.modulesToInstall.filter((module) =>
     names.includes(module.moduleName),
   );
+  const [selected] = implementing;
   if (selected) {
-    selected.imports.push(interfaceName);
+    if (!implementing.some((module) => module.env === env)) {
+      context.modulesToInstall.push({ ...selected, env });
+    }
     return;
   }
   if (candidates.length === 0) {
@@ -424,7 +426,6 @@ async function selectImplementation(
     loaderIdentifier: resolveInstallIdentifier(chosen.source, loaderIdentifier),
     mode: chosen.source.type,
     moduleName: chosen.name,
-    imports: [interfaceName],
     env,
   });
 }

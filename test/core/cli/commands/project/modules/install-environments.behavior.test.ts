@@ -12,8 +12,14 @@ import {
   ModuleManifest,
 } from "../../../../../../src/core/modules";
 import { cliUiModule as cliUi } from "../../../../../../src/core/output";
-import { stubLoadedConfig } from "../../../fixtures";
-import { installFixture, stubTaskOutput } from "./install-fixtures";
+import { fakePrompts } from "../../../../../helpers/fake-prompts";
+import { loadedConfig, stubLoadedConfig } from "../../../fixtures";
+import {
+  installFixture,
+  MOD_A,
+  MOD_B,
+  stubTaskOutput,
+} from "./install-fixtures";
 
 describe("project modules install behavior: analyzes all environments when none is specified", () => {
   const fixture = installFixture();
@@ -100,5 +106,31 @@ describe("project modules install behavior: analyzes all environments when none 
 
     expect(loadStub.calledOnce).to.equal(true);
     expect(loadStub.firstCall.args[1]).to.equal("staging");
+  });
+
+  it("adds the module chosen once to every environment that misses the interface", async () => {
+    const { addStub, configLoad } = fixture.stubUnresolvedImport(
+      [MOD_A, MOD_B],
+      fixture.ifaceName,
+      { [fixture.ifaceName]: "test-iface" },
+      { staging: {}, prod: {} },
+    );
+    configLoad.withArgs(sinon.match.string, "default").resolves(loadedConfig());
+    const prompts = fakePrompts({ answers: [MOD_B] });
+
+    await cmdInstall().parseAsync([
+      "node",
+      "test",
+      "--project",
+      "/tmp/project",
+    ]);
+
+    expect(prompts.asked).to.have.length(1);
+    expect(
+      addStub.args.map(([modules, { env }]) => ({ env, modules })),
+    ).to.deep.equal([
+      { env: "staging", modules: ["pkg:modB@2.0.0"] },
+      { env: "prod", modules: ["pkg:modB@2.0.0"] },
+    ]);
   });
 });
