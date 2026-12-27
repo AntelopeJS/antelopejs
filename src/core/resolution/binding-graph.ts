@@ -23,7 +23,7 @@ import {
   collectBindingWarnings,
   collectStartupDivergence,
 } from "./binding-graph-warnings";
-import { ProviderTable } from "./binding-providers";
+import { compareModuleIds, ProviderTable } from "./binding-providers";
 
 const MAX_CYCLE_ROUNDS = 10;
 
@@ -49,10 +49,6 @@ interface ResolutionTarget {
   report: (problem: string) => void;
 }
 
-function compareIds(left: string, right: string): number {
-  return left.localeCompare(right);
-}
-
 function carriedKey(carried: CarriedBinding): string {
   return [carried.value, carried.source ?? "", ...carried.path].join("\0");
 }
@@ -73,7 +69,7 @@ class BindingGraphBuilder {
 
   constructor(private readonly input: BindingGraphInput) {
     this.nodes = [...input.modules]
-      .sort(([left], [right]) => compareIds(left, right))
+      .sort(([left], [right]) => compareModuleIds(left, right))
       .map(([id, module]) => ({ id, module, pins: this.readPins(module) }));
     this.moduleIds = this.nodes.map(({ id }) => id);
     this.providers = new ProviderTable(input.modules);
