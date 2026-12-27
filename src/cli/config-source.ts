@@ -20,6 +20,8 @@ const UNSUPPORTED_EXPORT_REASON =
   "The command edits an object written after export default, inside defineConfig() or not, or in a constant the file only declares and exports.";
 const NOT_A_LITERAL_REASON =
   "The value there is not a plain literal, so the command cannot change it without replacing source code with evaluated values.";
+const SET_AGAIN_REASON =
+  "The same object holds the key twice, or a spread or computed key that may set it, so it could still be there once the command removed one entry.";
 const HOLDS_COMMENTS_REASON =
   "The value there holds comments, which the command would delete by writing the value again.";
 
@@ -199,6 +201,16 @@ function propertyName(
   return undefined;
 }
 
+/** Whether `member` sets `key`, or may: the keys of a spread or computed member are unknown. */
+function maySet(
+  ts: typeof TypeScript,
+  member: TypeScript.ObjectLiteralElementLike,
+  key: string,
+): boolean {
+  const { name } = member;
+  return !name || ts.isComputedPropertyName(name) || name.text === key;
+}
+
 function findProperty(
   ts: typeof TypeScript,
   object: TypeScript.ObjectLiteralExpression,
@@ -312,13 +324,14 @@ function editFor(
 ): SourceEdit {
   const { ts } = context;
   const parent = findObject(ts, root, change.path.slice(0, -1));
-  const property =
-    parent && findProperty(ts, parent, change.path[change.path.length - 1]);
+  const key = change.path[change.path.length - 1];
+  const property = parent && findProperty(ts, parent, key);
   if (change.kind === "remove") {
-    const spread = parent?.properties.some((member) =>
-      ts.isSpreadAssignment(member),
+    if (!parent || !property) throw refusal(context, change);
+    const isSetAgain = parent.properties.some(
+      (member) => member !== property && maySet(ts, member, key),
     );
-    if (!parent || !property || spread) throw refusal(context, change);
+    if (isSetAgain) throw refusal(context, change, SET_AGAIN_REASON);
     return removalEdit(context, parent, property);
   }
   const value: ValueSource = {
@@ -334,7 +347,7 @@ function editFor(
     return replacementEdit(context, node, value);
   }
   if (change.kind === "add" && parent && !property) {
-    return insertionEdit(context, parent, change.path.at(-1) ?? "", value);
+    return insertionEdit(context, parent, key, value);
   }
   throw refusal(context, change);
 }

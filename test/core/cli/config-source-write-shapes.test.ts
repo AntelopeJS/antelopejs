@@ -76,6 +76,25 @@ describe("writeConfig on the shapes an antelope.config.ts takes", () => {
     });
   }
 
+  const repeatedKeys = {
+    "declared twice":
+      'export default { name: "shop", modules: { api: "1.0.0", api: "1.1.0" } };\n',
+    "a computed key may set again":
+      'const API = "api";\nexport default { name: "shop", modules: { api: "1.0.0", [API]: "1.1.0" } };\n',
+  };
+  for (const [name, source] of Object.entries(repeatedKeys)) {
+    it(`refuses to remove a module ${name}`, async () => {
+      const { problem } = await refusedChange(source, (config) => {
+        delete config.modules?.api;
+      });
+
+      expect(problem.title).to.equal(
+        "Cannot update modules.api in antelope.config.ts",
+      );
+      expect(problem.reason).to.include("computed");
+    });
+  }
+
   it("refuses to rewrite a list that holds comments", async () => {
     const { problem } = await refusedChange(
       `export default {
