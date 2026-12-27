@@ -168,6 +168,15 @@ function countOccurrences(output: string, needle: string): number {
         expect(kept.stdout).to.contain("at warn");
       });
 
+      it("should leave the channel filters of the caller as they were", () => {
+        const channelFilter = { "caller-probe": "error" };
+        setupAntelopeProjectLogging({ enabled: true, channelFilter });
+
+        addChannelFilter("caller-probe", levelMap.trace);
+
+        expect(channelFilter).to.deep.equal({ "caller-probe": "error" });
+      });
+
       it("should lower a channel threshold through addChannelFilter", () => {
         setupAntelopeProjectLogging({ enabled: true });
         const channel = new Logging.Channel("verbose-probe");

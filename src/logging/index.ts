@@ -264,6 +264,7 @@ function registerLogHandler(): void {
 
 export function setupAntelopeProjectLogging(config?: AntelopeLogging): void {
   loggingConfig = mergeDeep({}, defaultConfigLogging, config);
+  loggingConfig.channelFilter &&= { ...loggingConfig.channelFilter };
   clearChannelCache();
 
   if (eventLogUnregister) {
