@@ -9,13 +9,13 @@ importers:
   .:
     dependencies:
       '@antelopejs/interface-api':
-        specifier: ~0.4.1
+        specifier: ~0.4.0
         version: 0.4.1(@antelopejs/interface-core@0.5.6)
       '@antelopejs/interface-core':
-        specifier: ~0.5.2
+        specifier: ~0.5.6
         version: 0.5.6
       '@antelopejs/interface-database':
-        specifier: ~0.4.7
+        specifier: ~0.4.0
         version: 0.4.8(@antelopejs/interface-core@0.5.6)
       '@opentelemetry/api':
         specifier: ^1.10.0
