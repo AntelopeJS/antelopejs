@@ -135,7 +135,7 @@ export interface ManagerMethods {
     shouldPreserveInterfaceGraph?: boolean,
   ): void;
   evictModuleFiles(
-    moduleId: string,
+    moduleIds: Iterable<string>,
     shouldPreserveInterfaceGraph: boolean,
   ): void;
   collectAvoidedFolders(

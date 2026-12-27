@@ -3,6 +3,7 @@ import * as path from "node:path";
 
 import {
   clearPathResolutionCache,
+  createLoadedFileLookup,
   createLoadedFileMatcher,
   createPathWithinMatcher,
   evictCachedFiles,
@@ -25,17 +26,38 @@ export function unrequireModuleFiles(
   shouldPreserveInterfaceGraph = true,
 ): void {
   clearPathResolutionCache();
-  this.evictModuleFiles(moduleId, shouldPreserveInterfaceGraph);
+  this.evictModuleFiles([moduleId], shouldPreserveInterfaceGraph);
 }
 
+/**
+ * Evicts the files of every module in `moduleIds` in one scan of the require
+ * cache. Each module decides on its own files alone, so a module nested in the
+ * `node_modules` of another is evicted although the other avoids it.
+ */
 export function evictModuleFiles(
   this: ManagerContext,
-  moduleId: string,
+  moduleIds: Iterable<string>,
   shouldPreserveInterfaceGraph: boolean,
 ): void {
-  const entry = this.loaded.get(moduleId);
+  const findSelections = createLoadedFileLookup(
+    [...moduleIds].flatMap((moduleId) =>
+      selectModuleFiles(this, moduleId, shouldPreserveInterfaceGraph),
+    ),
+  );
+  evictCachedFiles((filePath) =>
+    findSelections(filePath).some((isSelected) => isSelected(filePath)),
+  );
+}
+
+/** Each root of a module, with the test for the files under it to evict. */
+function selectModuleFiles(
+  context: ManagerContext,
+  moduleId: string,
+  shouldPreserveInterfaceGraph: boolean,
+): [root: string, isSelected: PathMatcher][] {
+  const entry = context.loaded.get(moduleId);
   if (!entry) {
-    return;
+    return [];
   }
 
   const moduleRoots = collectModuleRoots(
@@ -43,13 +65,11 @@ export function evictModuleFiles(
   );
   const moduleEntryFile = resolveManifestEntryFile(entry.module.manifest);
   const isInModule = matchAny(moduleRoots.map(createPathWithinMatcher));
-  const isLoadedInModule = matchAny(moduleRoots.map(createLoadedFileMatcher));
-  const avoidedMatchers = this.collectAvoidedFolders(
-    moduleId,
-    moduleRoots,
-    isInModule,
-  ).map((folder) => createLoadedFileMatcher(folder));
+  const isAvoided = createLoadedFileMatcher(
+    ...context.collectAvoidedFolders(moduleId, moduleRoots, isInModule),
+  );
 
+  const isLoadedInModule = createLoadedFileMatcher(...moduleRoots);
   const isKept = (filePath: string) =>
     isLoadedInModule(filePath) && filePath !== moduleEntryFile;
   const preserved = shouldPreserveInterfaceGraph
@@ -57,18 +77,14 @@ export function evictModuleFiles(
         Object.keys(require.cache).filter(
           (filePath) =>
             isKept(filePath) &&
-            this.belongsToInterfacePackageTree(filePath, isInModule),
+            context.belongsToInterfacePackageTree(filePath, isInModule),
         ),
         isKept,
       )
     : new Set<string>();
-
-  evictCachedFiles(
-    (filePath) =>
-      isLoadedInModule(filePath) &&
-      !preserved.has(filePath) &&
-      !avoidedMatchers.some((isAvoided) => isAvoided(filePath)),
-  );
+  const isSelected: PathMatcher = (filePath) =>
+    !preserved.has(filePath) && !isAvoided(filePath);
+  return moduleRoots.map((root) => [root, isSelected]);
 }
 
 /**
@@ -167,7 +183,7 @@ export function belongsToInterfacePackageTree(
 export function evictInterfacePackageCopies(
   plans: ReadonlyMap<string, InterfacePackagePlan>,
 ): void {
-  const matchers = [...plans]
+  const packageRoots = [...plans]
     .filter(([packageName]) => packageName !== INTERFACE_CORE_PACKAGE)
     .flatMap(([, plan]) => [
       plan.canonicalPackage,
@@ -175,7 +191,6 @@ export function evictInterfacePackageCopies(
         resolvedPackage ? [resolvedPackage] : [],
       ),
     ])
-    .flatMap(({ root, realRoot }) => [root, realRoot])
-    .map((root) => createLoadedFileMatcher(path.resolve(root)));
-  evictCachedFiles(matchAny(matchers));
+    .flatMap(({ root, realRoot }) => [root, realRoot]);
+  evictCachedFiles(createLoadedFileMatcher(...packageRoots));
 }
