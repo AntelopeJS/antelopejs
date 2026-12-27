@@ -25,10 +25,12 @@ const CORE_INTERFACE_NAME = "@antelopejs/interface-core";
 const MODULE_ID = "fragile";
 const ORPHAN_DELAY_MS = 50;
 const ORPHAN_TIMEOUT_MS = 5000;
+const RELOAD_TIMEOUT_MS = 8000;
 const POLL_MS = 20;
 const TEST_TIMEOUT_MS = 20000;
 
 interface FailedReloadState {
+  brokenLoads: number;
   constructed: number;
   failNextConstruct: boolean;
 }
@@ -55,6 +57,22 @@ exports.start = () => {};
 exports.stop = () => {};
 exports.destroy = () => {};
 `;
+}
+
+/** Source that fails to load, once it has told the test it was read. */
+const BROKEN_SOURCE = `
+global[${JSON.stringify(STATE_KEY)}].brokenLoads += 1;
+throw new Error("typo in this edit");
+`;
+
+async function waitUntil(isDone: () => boolean): Promise<void> {
+  const deadline = Date.now() + RELOAD_TIMEOUT_MS;
+  while (!isDone()) {
+    if (Date.now() > deadline) {
+      throw new Error("Timed out waiting for the watcher to reload the module");
+    }
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  }
 }
 
 async function createProject(): Promise<string> {
@@ -147,6 +165,7 @@ describe("a module that fails to reload in watch mode", () => {
   it("keeps the dev process running, and reloads the module on the next change", async function () {
     this.timeout(TEST_TIMEOUT_MS);
     const state: FailedReloadState = {
+      brokenLoads: 0,
       constructed: 0,
       failNextConstruct: false,
     };
@@ -176,5 +195,29 @@ describe("a module that fails to reload in watch mode", () => {
     expect(manager.getLoadedModuleEntry(MODULE_ID)?.module.state).to.equal(
       ModuleState.Active,
     );
+  });
+
+  it("reloads the module when the edit that broke it is reverted", async function () {
+    this.timeout(TEST_TIMEOUT_MS);
+    const state: FailedReloadState = {
+      brokenLoads: 0,
+      constructed: 0,
+      failNextConstruct: false,
+    };
+    testGlobals[STATE_KEY] = state;
+    projectFolder = await createProject();
+    const running = await launch(projectFolder, "default", { watch: true });
+    manager = running;
+    const sourcePath = path.join(projectFolder, MODULE_ID, "index.js");
+
+    await fs.writeFile(sourcePath, BROKEN_SOURCE);
+    await waitUntil(() => state.brokenLoads === 1);
+    await fs.writeFile(sourcePath, moduleSource());
+
+    const isActive = () =>
+      running.getLoadedModuleEntry(MODULE_ID)?.module.state ===
+      ModuleState.Active;
+    await waitUntil(() => state.constructed === 2 && isActive());
+    expect(isActive()).to.equal(true);
   });
 });

@@ -77,6 +77,7 @@ async function setupWatching(
       if (loadedSignatures.get(moduleId) === signature) {
         return;
       }
+      loadedSignatures.delete(moduleId);
       await moduleLoading.reloadWatchedModule(manager, moduleId, loaderContext);
       loadedSignatures.set(moduleId, signature);
     },
