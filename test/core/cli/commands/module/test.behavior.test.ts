@@ -1,6 +1,6 @@
 import { expect } from "chai";
 import type { Command } from "commander";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import sinon from "sinon";
@@ -167,5 +167,27 @@ describe("module test behavior", () => {
       path.resolve("modules/my-module"),
       [path.resolve("modules/my-module/test/auth.test.ts")],
     ]);
+  });
+});
+
+describe("module test with a malformed package.json", () => {
+  it("names the package.json that is not valid JSON", async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), "ajs-bad-module-"));
+    const manifestPath = path.join(directory, "package.json");
+    await writeFile(manifestPath, "{ garbage");
+
+    try {
+      const failure = await rejectionOf(
+        moduleTestCommand(directory, { file: [] }),
+      );
+
+      expectInstanceOf(failure, CliError);
+      expect(failure.problem.title).to.equal(
+        `${manifestPath} is not valid JSON`,
+      );
+      expect(failure.problem.reason).to.include("JSON");
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 });

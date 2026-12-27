@@ -15,7 +15,7 @@ import {
   decodeModulePackageJson,
   type ModulePackageJson,
 } from "../core/modules";
-import { CliError, getProcessUi } from "../core/output";
+import { CliError, displayPath, getProcessUi } from "../core/output";
 import type { IFileSystem } from "../types";
 import { cloneValue, isObject, isString } from "../utils";
 import { toConfigSource } from "./config-layout";
@@ -166,18 +166,32 @@ export async function readConfig(
   return config;
 }
 
+function invalidJsonError(filePath: string, error: SyntaxError): CliError {
+  return new CliError({
+    title: `${displayPath(filePath)} is not valid JSON`,
+    reason: error.message,
+    fixes: ["Correct the file, then run the command again"],
+  });
+}
+
 export async function readModuleManifest(
   module: string,
   fileSystem: IFileSystem = new NodeFileSystem(),
 ): Promise<ModulePackageJson | undefined> {
-  const text = await readTextFile(
-    path.join(module, "package.json"),
-    fileSystem,
-  );
-  const parsed: unknown = text === undefined ? null : JSON.parse(text);
-  return text === undefined || parsed === null
-    ? undefined
-    : decodeModulePackageJson(text, module);
+  const manifestPath = path.join(module, "package.json");
+  const text = await readTextFile(manifestPath, fileSystem);
+  if (text === undefined) {
+    return undefined;
+  }
+  try {
+    return JSON.parse(text) === null
+      ? undefined
+      : decodeModulePackageJson(text, module);
+  } catch (error) {
+    throw error instanceof SyntaxError
+      ? invalidJsonError(manifestPath, error)
+      : error;
+  }
 }
 
 export interface UserConfig {
