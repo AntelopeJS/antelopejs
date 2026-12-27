@@ -11,6 +11,7 @@ import {
   type BindingGraph,
   type CanonicalPackage,
   InterfaceInstances,
+  neutralizeInterfaceAsyncProxies,
   ObservableMap,
   PathOwnerIndex,
   type PathOwnerRoot,
@@ -210,6 +211,30 @@ export class Resolver {
       },
       load,
     );
+  }
+
+  /**
+   * Runs `load`, which loads the file `filePath` of the interface instance
+   * `instance`. When nothing provides the interface, a file loaded for the
+   * first time gets calls that reject, as the files loaded at startup did.
+   */
+  loadInstanceFile<T>(instance: string, filePath: string, load: () => T): T {
+    const isFirstLoad = !Object.hasOwn(require.cache, filePath);
+    const loaded = load();
+    const module = Object.hasOwn(require.cache, filePath)
+      ? require.cache[filePath]
+      : undefined;
+    const descriptor = this.instances.describe(instance);
+    if (
+      isFirstLoad &&
+      module &&
+      descriptor &&
+      !descriptor.provider &&
+      this.stubbedInterfacePackages.has(descriptor.interfaceName)
+    ) {
+      neutralizeInterfaceAsyncProxies(module, descriptor.interfaceName);
+    }
+    return loaded;
   }
 
   /**

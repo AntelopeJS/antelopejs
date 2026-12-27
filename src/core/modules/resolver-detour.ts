@@ -126,7 +126,9 @@ class ResolverDetourCoordinator {
       if (entry) {
         this.loaderHook?.loadOriginal(entry, parent, isMain);
       }
-      return this.loaderHook?.loadOriginal(resolvedPath, parent, isMain);
+      return activeResolver.loadInstanceFile(instance, resolvedPath, () =>
+        this.loaderHook?.loadOriginal(resolvedPath, parent, isMain),
+      );
     });
   }
 
