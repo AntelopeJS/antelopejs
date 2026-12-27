@@ -80,7 +80,7 @@ Replay the counterexample against the real code with a file system that holds on
 | `Finish`, `ReleaseRead`, `ReleaseRm` | `CacheLock.release`, `ModuleCache.withDownloadLock`, `ModuleCache.prune` |
 | `Stall`, `Resume`, `Crash` | the heartbeat of `startHeartbeat`, a process that exits, `isLiveProcess` (src/core/modules/cache-leases.ts) |
 
-The sync commit is `9ee148828dcaa93ae67e77e34d234e0f48e939f8` on AntelopeJS/antelopejs `next`.
+The sync commit is `f398d36c21ef919329bb599b13575731c5ede9fc` on AntelopeJS/antelopejs `main`.
 
 ## Bounds and what is left out
 
