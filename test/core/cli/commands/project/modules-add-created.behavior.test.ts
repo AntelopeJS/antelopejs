@@ -13,6 +13,7 @@ import { ModuleCache } from "../../../../../src/core/modules";
 import {
   cliUiModule as cliUi,
   commandModule as command,
+  FAILURE_EXIT_CODE,
   getProcessUi,
   stripAnsi,
 } from "../../../../../src/core/output";
@@ -144,5 +145,49 @@ describe("project modules behavior: add-created", () => {
     expect(messageLines(messageStub)).to.deep.equal([
       "success Added constructor local-src",
     ]);
+  });
+});
+
+describe("project modules behavior: add two modules of one name", () => {
+  afterEach(() => {
+    sinon.restore();
+    process.exitCode = UNSET_EXIT_CODE;
+  });
+
+  it("skips a module given twice, and refuses another one of the same name", async () => {
+    const config: AntelopeConfig = { name: "proj", modules: {} };
+    sinon.stub(common, "readConfig").resolves(config);
+    stubLoadedConfig();
+    sinon.stub(ModuleCache.prototype, "load").resolves();
+    sinon
+      .stub(DownloaderRegistry.prototype, "load")
+      .resolves([moduleManifest()]);
+    sinon.stub(common, "writeConfig").resolves();
+    sinon.stub(getProcessUi(), "summary");
+    const stderr = collectStderr();
+
+    const result = await projectModulesAddCommand(
+      [
+        "https://one.example/billing.git",
+        "https://one.example/billing.git",
+        "https://two.example/billing.git",
+      ],
+      { mode: "git", project: "/tmp/project" },
+    );
+
+    expect(result).to.deep.equal({
+      added: ["billing"],
+      skipped: ["billing"],
+      failed: ["billing"],
+    });
+    expect(config.modules).to.deep.equal({
+      billing: {
+        source: { type: "git", remote: "https://one.example/billing.git" },
+      },
+    });
+    expect(stderr())
+      .to.include("Skipped billing: given twice")
+      .and.include("Could not add https://two.example/billing.git");
+    expect(process.exitCode).to.equal(FAILURE_EXIT_CODE);
   });
 });

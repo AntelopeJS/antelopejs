@@ -5,6 +5,7 @@ import type {
 } from "@antelopejs/interface-core/config";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import {
   ConfigLoader,
@@ -171,11 +172,51 @@ async function downloadModule(
   }
 }
 
+/** One module to add, resolved, with the modules the command names before it. */
+interface AddRequest {
+  module: string;
+  resolution: Promise<ModuleEntry>;
+  earlier: Promise<ModuleEntry>[];
+}
+
+function sourceOf(moduleConfig: ResolvedModuleConfig | string) {
+  return isString(moduleConfig) ? moduleConfig : moduleConfig.source;
+}
+
+/**
+ * Whether the command names the same module before `request`. Throws when it
+ * names another module there that takes the same name.
+ */
+async function isRepeated(
+  request: AddRequest,
+  [name, moduleConfig]: ModuleEntry,
+): Promise<boolean> {
+  const settled = await Promise.allSettled(request.earlier);
+  const sameName = settled
+    .flatMap((result) => (result.status === "fulfilled" ? [result.value] : []))
+    .find(([earlierName]) => earlierName === name);
+  if (!sameName) {
+    return false;
+  }
+  if (isDeepStrictEqual(sourceOf(sameName[1]), sourceOf(moduleConfig))) {
+    return true;
+  }
+  throw new CliError({
+    title: `Could not add ${request.module}`,
+    reason: `The command already adds another module named ${name}.`,
+    fixes: [
+      `Declare one of them under another name in the modules of ${TS_CONFIG_FILE}`,
+    ],
+  });
+}
+
 async function addResolvedModule(
   context: AddContext,
-  [moduleName, moduleConfig]: ModuleEntry,
+  request: AddRequest,
+  entry: ModuleEntry,
   task: TaskHandle,
 ): Promise<ModuleAddOutcome> {
+  const [moduleName, moduleConfig] = entry;
   const palette = getProcessPalette();
   const name = palette.bold(moduleName);
   if (Object.hasOwn(context.existingModules, moduleName)) {
@@ -184,6 +225,10 @@ async function addResolvedModule(
   }
   if (Object.hasOwn(context.declaredModules, moduleName)) {
     task.skip(`Skipped ${name}: already in the project, but disabled`);
+    return { status: "skipped", moduleName };
+  }
+  if (await isRepeated(request, entry)) {
+    task.skip(`Skipped ${name}: given twice`);
     return { status: "skipped", moduleName };
   }
   task.update(`Downloading ${name}`);
@@ -197,17 +242,17 @@ async function addResolvedModule(
  * download. A failure is reported once, with what / why / fix.
  */
 async function addModule(
-  module: string,
+  request: AddRequest,
   context: AddContext,
 ): Promise<ModuleAddOutcome> {
   const task = getProcessTasks().start(
-    `Adding ${getProcessPalette().bold(module)}`,
+    `Adding ${getProcessPalette().bold(request.module)}`,
   );
-  let moduleName = module;
+  let moduleName = request.module;
   try {
-    const entry = await resolveModule(module, context.options);
+    const entry = await request.resolution;
     moduleName = entry[0];
-    return await addResolvedModule(context, entry, task);
+    return await addResolvedModule(context, request, entry, task);
   } catch (err: unknown) {
     task.dismiss();
     reportFailure(err);
@@ -238,8 +283,20 @@ export async function addModules(
   const project = await resolveProjectContext(addOptions.project, options.env);
   const { config, environmentConfig } = project;
   const context = await createAddContext(addOptions, project, locks);
+  const resolutions = modules.map((module) =>
+    resolveModule(module, addOptions),
+  );
   const outcomes = await Promise.all(
-    modules.map((module) => addModule(module, context)),
+    modules.map((module, index) =>
+      addModule(
+        {
+          module,
+          resolution: resolutions[index],
+          earlier: resolutions.slice(0, index),
+        },
+        context,
+      ),
+    ),
   );
   const envModules = (environmentConfig.modules ??= {});
   for (const outcome of outcomes) {
