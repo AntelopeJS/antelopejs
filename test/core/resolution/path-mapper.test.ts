@@ -123,3 +123,49 @@ describe("PathMapper", () => {
     expect(result).to.equal(undefined);
   });
 });
+
+describe("PathMapper on a folder", () => {
+  let folder: string;
+
+  beforeEach(() => {
+    folder = makeTempDir();
+    mkdirSync(path.join(folder, "with-main"));
+    mkdirSync(path.join(folder, "plain"));
+    for (const file of ["data.json", "util.cjs", "with-main/package.json"]) {
+      writeFileSync(path.join(folder, file), "{}");
+    }
+  });
+
+  afterEach(() => {
+    cleanupTempDir(folder);
+  });
+
+  for (const [request, label] of [
+    ["data.json", "a file named with its extension"],
+    ["util.cjs", "a file whose extension require never appends"],
+    ["data", "a JSON file named without its extension"],
+    ["with-main", "a folder that holds a package.json"],
+  ]) {
+    it(`resolves ${label}`, () => {
+      const mapped = manifestFixture({
+        paths: [{ key: "@/", values: [folder] }],
+      });
+
+      expect(new PathMapper().resolve(`@/${request}`, mapped)).to.equal(
+        path.join(folder, request),
+      );
+    });
+  }
+
+  it("goes on to the next value after a folder that require cannot load", () => {
+    const next = path.join(folder, "with-main");
+    writeFileSync(path.join(next, "plain.js"), "");
+    const mapped = manifestFixture({
+      paths: [{ key: "@/", values: [folder, next] }],
+    });
+
+    expect(new PathMapper().resolve("@/plain", mapped)).to.equal(
+      path.join(next, "plain"),
+    );
+  });
+});
