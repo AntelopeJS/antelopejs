@@ -77,9 +77,11 @@ describe("project modules release-leases behavior", () => {
     root = makeTempDir("ajs-release-leases-");
     cachePath = path.join(root, "cache");
     running = await startIdleProcess();
-    sinon
-      .stub(common, "readConfig")
-      .resolves({ name: "test-project", cacheFolder: cachePath });
+    await common.writeConfig(root, {
+      name: "test-project",
+      cacheFolder: cachePath,
+      environments: { production: { cacheFolder: "production-cache" } },
+    });
   });
 
   afterEach(async () => {
@@ -165,6 +167,19 @@ describe("project modules release-leases behavior", () => {
 
     expect(result.text).to.include("unreadable");
     expect(leaseNames(cachePath)).to.deep.equal([live]);
+  });
+
+  it("reads the cache folder of the environment that --env names", async () => {
+    const productionCache = path.join(root, "production-cache");
+    const exited = { ...thisProcess(), pid: deadPid(), entries: ["a@1.0.0"] };
+    writeLease(cachePath, "base.json", exited);
+    writeLease(productionCache, "production.json", exited);
+    fakePrompts({ isInteractive: false });
+
+    await release(root, "--env", "production");
+
+    expect(leaseNames(cachePath)).to.deep.equal(["base.json"]);
+    expect(leaseNames(productionCache)).to.deep.equal([]);
   });
 
   it("says there is no lease when the cache has none", async () => {

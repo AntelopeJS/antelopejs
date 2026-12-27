@@ -219,7 +219,6 @@ interface InstallContext {
   fs: NodeFileSystem;
   loader: ConfigLoader;
   registry: DownloaderRegistry;
-  cache: ModuleCache;
   locks: ModuleLockStore;
   modulesToInstall: ModuleToInstall[];
   unresolvedImportCount: number;
@@ -233,13 +232,11 @@ interface InstallOutcome {
 
 async function createInstallContext(
   options: InstallOptions,
-  baseConfig: AntelopeConfig,
 ): Promise<InstallContext> {
   const git = await resolveGit(options);
   displayNonDefaultGitWarning(git);
   const gitManifest = await loadManifestFromGit(git);
   const fs = new NodeFileSystem();
-  const cache = await openModuleCache(options.project, baseConfig);
   const locks = new ModuleLockStore(options.project, fs);
   return {
     options,
@@ -253,7 +250,6 @@ async function createInstallContext(
     fs,
     loader: new ConfigLoader(fs),
     registry: createModuleRegistry(locks, "record", fs),
-    cache,
     locks,
     modulesToInstall: [],
     unresolvedImportCount: 0,
@@ -275,8 +271,9 @@ async function analyzeEnvironment(
   context: InstallContext,
   env: string,
 ): Promise<UnresolvedImport[]> {
-  const { options, cache, registry, fs } = context;
+  const { options, registry, fs } = context;
   const config = await context.loader.load(options.project, env);
+  const cache = await openModuleCache(options.project, config);
   let analysis: ConfigAnalyze;
   try {
     analysis = await runTask(
@@ -493,7 +490,7 @@ export async function installModules(options: InstallOptions): Promise<void> {
     options.project,
     options.env,
   );
-  const context = await createInstallContext(options, baseConfig);
+  const context = await createInstallContext(options);
   const environments = environmentsToAnalyze(options, baseConfig, environment);
   const unresolved: UnresolvedByEnvironment = new Map();
   for (const env of environments) {
@@ -507,7 +504,6 @@ export async function installModules(options: InstallOptions): Promise<void> {
   const rangeFailure = await checkInterfaceVersions({
     ...options,
     environments,
-    config: baseConfig,
     command: INSTALL_COMMAND,
     installCommands: environments.length > 1,
   });

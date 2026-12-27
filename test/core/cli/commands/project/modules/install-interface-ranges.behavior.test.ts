@@ -12,7 +12,6 @@ import {
 import {
   ModuleCache,
   ModuleManifest,
-  type RelockBump,
 } from "../../../../../../src/core/modules";
 import {
   cliUiModule as cliUi,
@@ -22,7 +21,12 @@ import {
 } from "../../../../../../src/core/output";
 import { fakePrompts } from "../../../../../helpers/fake-prompts";
 import { rejectionOf, stubLoadedConfig } from "../../../fixtures";
-import { installFixture, MOD_A, stubTaskOutput } from "./install-fixtures";
+import {
+  installFixture,
+  MOD_A,
+  RELOCK_AUTH_JWT,
+  stubTaskOutput,
+} from "./install-fixtures";
 
 const AUTH_CONFLICT: InterfaceRangeConflict = {
   moduleId: "backend",
@@ -36,21 +40,6 @@ const AUTH_CONFLICT: InterfaceRangeConflict = {
   consumerCopy: {
     version: "0.0.9",
     root: "/tmp/project/modules/backend/node_modules/@antelopejs/interface-auth",
-  },
-};
-
-const RELOCK_AUTH_JWT: RelockBump = {
-  kind: "relock",
-  moduleId: "auth-jwt",
-  packageName: "@antelopejs/interface-auth",
-  current: "0.1.0",
-  target: "0.1.1",
-  requiredBy: ["backend"],
-  required: true,
-  source: {
-    type: "package",
-    package: "@antelopejs/auth-jwt",
-    version: "1.0.4",
   },
 };
 

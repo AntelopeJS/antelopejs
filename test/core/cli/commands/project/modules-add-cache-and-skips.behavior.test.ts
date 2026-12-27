@@ -38,14 +38,15 @@ describe("project modules behavior: add-cache-and-skips", () => {
     process.exitCode = UNSET_EXIT_CODE;
   });
 
-  it("uses absolute cache folder when configured", async () => {
+  it("uses the absolute cache folder of the selected environment", async () => {
     const config: AntelopeConfig = {
       name: "proj",
       modules: {},
-      cacheFolder: "/tmp/abs-cache",
+      cacheFolder: "/tmp/base-cache",
+      environments: { production: { cacheFolder: "/tmp/abs-cache" } },
     };
     sinon.stub(common, "readConfig").resolves(config);
-    stubLoadedConfig();
+    stubLoadedConfig({ cacheFolder: "/tmp/abs-cache" });
     const loadStub = sinon
       .stub(ModuleCache.prototype, "load")
       .callsFake(function (this: ModuleCache) {
@@ -63,6 +64,7 @@ describe("project modules behavior: add-cache-and-skips", () => {
     await projectModulesAddCommand([], {
       mode: "package",
       project: "/tmp/project",
+      env: "production",
     });
     expect(loadStub.calledOnce).to.equal(true);
   });

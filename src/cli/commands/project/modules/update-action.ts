@@ -271,7 +271,7 @@ export async function updateModules(
     }
     const refreshed = await refreshModuleLocks(
       options.project,
-      config,
+      antelopeConfig,
       lockedModules(selectedModules, outdated),
     );
     changedLocks = refreshed.filter(isChangedLock).length;
@@ -286,7 +286,6 @@ export async function updateModules(
     : await checkInterfaceVersions({
         ...options,
         environments: [environment],
-        config,
         command: UPDATE_COMMAND,
         requireProviders: true,
       });

@@ -18,6 +18,7 @@ import { DownloaderRegistry } from "../../../../../../src/core/downloaders";
 import {
   ModuleCache,
   ModuleManifest,
+  type RelockBump,
 } from "../../../../../../src/core/modules";
 import {
   cliUiModule as cliUi,
@@ -63,6 +64,21 @@ export const MOD_B = {
     version: "2.0.0",
   } satisfies ModuleSourcePackage,
 };
+export const RELOCK_AUTH_JWT: RelockBump = {
+  kind: "relock",
+  moduleId: "auth-jwt",
+  packageName: "@antelopejs/interface-auth",
+  current: "0.1.0",
+  target: "0.1.1",
+  requiredBy: ["backend"],
+  required: true,
+  source: {
+    type: "package",
+    package: "@antelopejs/auth-jwt",
+    version: "1.0.4",
+  },
+};
+
 export function installFixture() {
   let tempModuleDir: string;
 

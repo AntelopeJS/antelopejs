@@ -119,7 +119,7 @@ async function createAddContext(
   return {
     options,
     registry: createModuleRegistry(locks, "record"),
-    cache: await openModuleCache(options.project, config),
+    cache: await openModuleCache(options.project, antelopeConfig),
     existingModules: antelopeConfig.modules,
     declaredModules: { ...config.modules, ...environmentConfig.modules },
   };
