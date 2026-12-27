@@ -2,8 +2,11 @@ import type { BindingModule } from "./binding-graph-types";
 
 const DEFAULT_PRIORITY = 0;
 
-function compareIds(left: string, right: string): number {
-  return left.localeCompare(right);
+const ALPHABETICAL = new Intl.Collator("en");
+
+/** Orders module IDs alphabetically, the same way whatever the locale of the system. */
+export function compareModuleIds(left: string, right: string): number {
+  return ALPHABETICAL.compare(left, right);
 }
 
 /** The providers of each interface, and which of them is the default. */
@@ -12,7 +15,7 @@ export class ProviderTable {
 
   constructor(private readonly modules: ReadonlyMap<string, BindingModule>) {
     const sorted = [...modules].sort(([left], [right]) =>
-      compareIds(left, right),
+      compareModuleIds(left, right),
     );
     for (const [id, module] of sorted) {
       for (const interfaceName of module.implements) {

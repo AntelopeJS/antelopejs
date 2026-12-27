@@ -2,6 +2,7 @@ export * from "./build-artifact";
 export * as buildArtifactModule from "./build-artifact";
 export * from "./cache-lock";
 export {
+  hasErrorCode,
   type LeaseState,
   type LeaseStatus,
   readLeaseStatuses,

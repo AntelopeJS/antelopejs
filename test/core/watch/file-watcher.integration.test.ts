@@ -1,4 +1,12 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -203,6 +211,85 @@ describe("FileWatcher Integration with a project root module", () => {
     await reference.scanModule("project", tempDir);
     expect(watcher.getModuleSignature("project")).to.equal(
       reference.getModuleSignature("project"),
+    );
+  });
+
+  it("scans a folder linked back to its own parent once", async function () {
+    this.timeout(5000);
+    const nested = path.join(tempDir, "nested");
+    await mkdir(nested);
+    await symlink(tempDir, path.join(nested, "up"), "junction");
+    await symlink(tempDir, path.join(nested, "again"), "junction");
+
+    const handlesBefore = countFsWatchHandles();
+    const watcher = new FileWatcher(new NodeFileSystem());
+    await watcher.scanModule("test", tempDir);
+    watcher.startWatching();
+    try {
+      expect(countFsWatchHandles() - handlesBefore).to.equal(2);
+    } finally {
+      watcher.stopWatching();
+    }
+  });
+
+  it("scans a module once through a link to the folder that holds it", async function () {
+    this.timeout(5000);
+    const moduleDir = path.join(tempDir, "mod");
+    await mkdir(moduleDir);
+    await symlink(tempDir, path.join(moduleDir, "project"), "junction");
+
+    const handlesBefore = countFsWatchHandles();
+    const watcher = new FileWatcher(new NodeFileSystem());
+    await watcher.scanModule("test", moduleDir);
+    watcher.startWatching();
+    try {
+      expect(countFsWatchHandles() - handlesBefore).to.equal(2);
+    } finally {
+      watcher.stopWatching();
+    }
+  });
+
+  it("scans past a named pipe instead of waiting on it", async function () {
+    if (process.platform === "win32") {
+      this.skip();
+    }
+    this.timeout(5000);
+    const reference = new FileWatcher(new NodeFileSystem());
+    await reference.scanModule("test", tempDir);
+    const pipe = path.join(tempDir, "events.pipe");
+    execFileSync("mkfifo", [pipe]);
+
+    const watcher = new FileWatcher(new NodeFileSystem());
+    await watcher.scanModule("test", tempDir);
+
+    expect(watcher.getModuleSignature("test")).to.equal(
+      reference.getModuleSignature("test"),
+    );
+  });
+
+  it("scans past a folder it may not read, with a warning", async function () {
+    if (process.platform === "win32" || process.getuid?.() === 0) {
+      this.skip();
+    }
+    const locked = path.join(tempDir, "data");
+    await mkdir(locked);
+    await chmod(locked, 0o000);
+    const warn = sinon.stub(console, "warn");
+
+    const watcher = new FileWatcher(new NodeFileSystem());
+    try {
+      await watcher.scanModule("test", tempDir);
+      expect(warn.args.flat().join(" ")).to.include(locked);
+    } finally {
+      warn.restore();
+      await chmod(locked, 0o700);
+    }
+
+    const readable = new FileWatcher(new NodeFileSystem());
+    await rm(locked, { recursive: true });
+    await readable.scanModule("test", tempDir);
+    expect(watcher.getModuleSignature("test")).to.equal(
+      readable.getModuleSignature("test"),
     );
   });
 

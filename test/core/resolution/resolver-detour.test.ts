@@ -1,5 +1,6 @@
 import { expect } from "chai";
 import nodeModule from "node:module";
+import path from "node:path";
 
 import {
   PathMapper,
@@ -117,6 +118,24 @@ describe("ResolverDetour", () => {
     detour.detach();
     detour.detach();
     expect(nodeModule._resolveFilename).to.equal(originalResolver);
+  });
+
+  it("lets a hook that wrapped it resolve and load after it is released", () => {
+    const detour = new ResolverDetour(createResolver("module"));
+    const processLoader = nodeModule._load;
+    detour.attach();
+    const attachedResolver = nodeModule._resolveFilename;
+    const attachedLoader = nodeModule._load;
+    nodeModule._resolveFilename = (...args) => attachedResolver(...args);
+    nodeModule._load = (...args) => attachedLoader(...args);
+
+    expect(() => detour.detach()).to.throw("hook was replaced externally");
+    const resolved = resolveRequest();
+    const loaded: unknown = nodeModule._load("node:path", null, false);
+    nodeModule._load = processLoader;
+
+    expect(resolved).to.equal("request");
+    expect(loaded).to.equal(path);
   });
 
   it("detects an externally replaced process hook without overwriting it", () => {

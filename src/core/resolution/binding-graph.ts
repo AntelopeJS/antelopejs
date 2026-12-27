@@ -20,10 +20,12 @@ import type {
   ModuleBindings,
 } from "./binding-graph-types";
 import {
-  collectBindingWarnings,
+  type BindingWarningView,
+  collectAmbiguityWarnings,
   collectStartupDivergence,
+  collectUnusedPins,
 } from "./binding-graph-warnings";
-import { ProviderTable } from "./binding-providers";
+import { compareModuleIds, ProviderTable } from "./binding-providers";
 
 const MAX_CYCLE_ROUNDS = 10;
 
@@ -49,10 +51,6 @@ interface ResolutionTarget {
   report: (problem: string) => void;
 }
 
-function compareIds(left: string, right: string): number {
-  return left.localeCompare(right);
-}
-
 function carriedKey(carried: CarriedBinding): string {
   return [carried.value, carried.source ?? "", ...carried.path].join("\0");
 }
@@ -73,7 +71,7 @@ class BindingGraphBuilder {
 
   constructor(private readonly input: BindingGraphInput) {
     this.nodes = [...input.modules]
-      .sort(([left], [right]) => compareIds(left, right))
+      .sort(([left], [right]) => compareModuleIds(left, right))
       .map(([id, module]) => ({ id, module, pins: this.readPins(module) }));
     this.moduleIds = this.nodes.map(({ id }) => id);
     this.providers = new ProviderTable(input.modules);
@@ -93,13 +91,7 @@ class BindingGraphBuilder {
     this.moduleErrors.forEach((problems) =>
       problems.forEach((problem) => this.errors.add(problem)),
     );
-    const warnings = collectBindingWarnings({
-      moduleIds: this.moduleIds,
-      scopes: this.scopes,
-      edges: this.edges,
-      pins: this.pins,
-      providers: this.providers,
-    });
+    const warnings = collectAmbiguityWarnings(this.warningView());
     const modules = this.collectModuleBindings();
     const bound = [...modules.values()].flatMap((bindings) => [
       ...bindings.keys.values(),
@@ -111,6 +103,21 @@ class BindingGraphBuilder {
       edges: this.edges,
       errors: [...this.errors],
       warnings: [...new Set(warnings)],
+    };
+  }
+
+  /** Pins that decide no binding of the graph built. */
+  unusedPins(): string[] {
+    return collectUnusedPins(this.warningView());
+  }
+
+  private warningView(): BindingWarningView {
+    return {
+      moduleIds: this.moduleIds,
+      scopes: this.scopes,
+      edges: this.edges,
+      pins: this.pins,
+      providers: this.providers,
     };
   }
 
@@ -327,11 +334,25 @@ class BindingGraphBuilder {
     return this.bindCarried(moduleId, interfaceName);
   }
 
+  /**
+   * What the consumers of a module carry to it for an interface. In a cycle, a
+   * module can pass its default on in one round and receive a pin in the next,
+   * so a default counts only while the module it comes from carries no pin.
+   */
+  private carriedTo(moduleId: string, interfaceName: string): CarriedBinding[] {
+    const received = (id: string) =>
+      this.carried.get(id)?.get(interfaceName) ?? [];
+    return received(moduleId).filter(
+      ({ source, path: [origin] }) =>
+        source || !received(origin).some((carried) => carried.source),
+    );
+  }
+
   private bindCarried(
     moduleId: string,
     interfaceName: string,
   ): InterfaceBinding {
-    const carried = this.carried.get(moduleId)?.get(interfaceName) ?? [];
+    const carried = this.carriedTo(moduleId, interfaceName);
     if (carried.length === 0) {
       return this.bindDefault(interfaceName);
     }
@@ -373,7 +394,7 @@ class BindingGraphBuilder {
         describeRunningProviderGone(moduleId, interfaceName, running),
       );
     }
-    const carried = this.carried.get(moduleId)?.get(interfaceName) ?? [];
+    const carried = this.carriedTo(moduleId, interfaceName);
     const conflicting = carried.find(({ value }) => value !== running);
     if (conflicting) {
       this.addModuleError(
@@ -511,18 +532,27 @@ class BindingGraphBuilder {
  * provide what they use; an unpinned path carries the default. A module
  * reached through two paths carrying different bindings is an error.
  * Instances with equal keys are one instance.
+ *
+ * A running module keeps its bindings whatever decided them, so with running
+ * modules, the pins that decide nothing are those of a fresh startup.
  */
 export function buildBindingGraph(input: BindingGraphInput): BindingGraph {
-  const graph = new BindingGraphBuilder(input).build();
+  const builder = new BindingGraphBuilder(input);
+  const graph = builder.build();
   if (!input.running || input.running.size === 0) {
-    return graph;
+    return {
+      ...graph,
+      warnings: [...graph.warnings, ...builder.unusedPins()],
+    };
   }
-  const fresh = buildBindingGraph({ ...input, running: undefined });
+  const fresh = new BindingGraphBuilder({ ...input, running: undefined });
+  const startup = fresh.build();
   return {
     ...graph,
     warnings: [
       ...graph.warnings,
-      ...collectStartupDivergence(input.running, fresh),
+      ...fresh.unusedPins(),
+      ...collectStartupDivergence(input.running, startup),
     ],
   };
 }

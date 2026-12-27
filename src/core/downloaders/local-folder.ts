@@ -8,7 +8,7 @@ import * as path from "node:path";
 import type { IFileSystem } from "../../types";
 import { NodeFileSystem } from "../filesystem";
 import type { ModuleCache } from "../modules";
-import { ModuleManifest } from "../modules";
+import { hasErrorCode, ModuleManifest } from "../modules";
 import { ExecuteCMD } from "../output";
 import type { DownloaderRegistry, LoadOptions } from "./registry";
 import type { CommandRunner } from "./types";
@@ -21,6 +21,18 @@ export interface LocalFolderDownloaderDeps {
   exec?: CommandRunner;
   /** Whether loading a module runs its install commands; `true` by default. */
   installCommands?: boolean;
+}
+
+/** Whether `target` is a folder; a symbolic link to nothing is not one. */
+async function isFolder(target: string, fs: IFileSystem): Promise<boolean> {
+  try {
+    return (await fs.stat(target)).isDirectory();
+  } catch (error) {
+    if (error instanceof Error && hasErrorCode(error, "ENOENT")) {
+      return false;
+    }
+    throw error;
+  }
 }
 
 export function registerLocalFolderDownloader(
@@ -49,8 +61,7 @@ export function registerLocalFolderDownloader(
 
       for (const name of entries) {
         const folder = path.join(searchPath, name);
-        const stat = await fs.stat(folder);
-        if (!stat.isDirectory()) continue;
+        if (!(await isFolder(folder, fs))) continue;
 
         const moduleName = source.id ? `${source.id}-${name}` : name;
         if (runsInstallCommands) {

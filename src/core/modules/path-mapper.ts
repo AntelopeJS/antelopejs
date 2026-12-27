@@ -1,21 +1,31 @@
-import { accessSync, constants } from "node:fs";
+import { statSync } from "node:fs";
 import * as path from "node:path";
 
 import type { ModuleManifest } from "./module-manifest";
 
-export type ExistsSync = (filePath: string) => boolean;
+/** Whether a path names a file, not a folder. */
+export type IsFileSync = (filePath: string) => boolean;
 
-function defaultExists(filePath: string): boolean {
+function defaultIsFile(filePath: string): boolean {
   try {
-    accessSync(filePath, constants.R_OK);
-    return true;
+    return statSync(filePath, { throwIfNoEntry: false })?.isFile() ?? false;
   } catch {
     return false;
   }
 }
 
+/** What `require` appends to a path that is not itself a file, in its order. */
+const REQUIRED_FILES = [
+  "",
+  ".js",
+  ".json",
+  ".node",
+  `${path.sep}package.json`,
+  `${path.sep}index.js`,
+];
+
 export class PathMapper {
-  constructor(private exists: ExistsSync = defaultExists) {}
+  constructor(private isFile: IsFileSync = defaultIsFile) {}
 
   resolve(request: string, manifest: ModuleManifest): string | undefined {
     if (manifest.srcAliases) {
@@ -33,10 +43,7 @@ export class PathMapper {
         const part = request.substring(entry.key.length);
         for (const testPathPart of entry.values) {
           const testPath = path.join(testPathPart, part);
-          if (
-            this.exists(`${testPath}.js`) ||
-            this.exists(path.join(testPath, "index.js"))
-          ) {
+          if (REQUIRED_FILES.some((end) => this.isFile(testPath + end))) {
             return testPath;
           }
         }

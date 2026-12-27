@@ -5,7 +5,7 @@ import type {
 } from "@antelopejs/interface-core/config";
 import { expect } from "chai";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { ExecError } from "../../../src/core/output";
 
@@ -92,6 +92,36 @@ function createExecSpy() {
 
         expect(result).to.have.length(1);
         expect(result[0].manifest.name).to.equal("modA");
+      });
+
+      it("skips a symbolic link whose target is gone", async () => {
+        const tempDir = makeTempDir("local-folder-");
+        try {
+          const mods = path.join(tempDir, "mods");
+          mkdirSync(path.join(mods, "modA"), { recursive: true });
+          writeFileSync(
+            path.join(mods, "modA", "package.json"),
+            JSON.stringify({ name: "modA", version: "1.0.0" }),
+          );
+          symlinkSync(
+            path.join(tempDir, "gone"),
+            path.join(mods, "dangling"),
+            "junction",
+          );
+          const registry = new DownloaderRegistry();
+          registerLocalFolderDownloader(registry);
+          const cache = new ModuleCache(path.join(tempDir, "cache"));
+          await cache.load();
+
+          const result = await registry.load("/project", cache, {
+            type: "local-folder",
+            path: mods,
+          });
+
+          expect(result.map(({ name }) => name)).to.deep.equal(["modA"]);
+        } finally {
+          cleanupTempDir(tempDir);
+        }
       });
 
       it("uses default filesystem when deps are omitted", async () => {

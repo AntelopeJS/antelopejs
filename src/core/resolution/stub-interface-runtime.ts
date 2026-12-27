@@ -7,7 +7,7 @@ import { Logging } from "@antelopejs/interface-core/logging";
 import Module from "node:module";
 import path from "node:path";
 import type {} from "../../node-module-internals";
-import { isFunction, isObjectOrNull } from "../../utils";
+import { isFunction, isObject, isObjectOrArray } from "../../utils";
 
 const Logger = new Logging.Channel("loader");
 
@@ -27,7 +27,7 @@ const NO_PROVIDER_REASON = "has no provider for this async method";
 function makeRejection(interfaceName: string, reason: string): Promise<never> {
   const hint =
     reason === NO_PROVIDER_REASON
-      ? " Load a module that implements it to enable this call."
+      ? " Add a module that implements it to the project, then restart the project to enable this call."
       : "";
   return Promise.reject(
     new Error(
@@ -57,42 +57,62 @@ function neutralizeRegisteringProxy(
   proxy.onUnregister(() => {});
 }
 
+/** Whether a provider answers `proxy`, as it does one that another interface declares. */
+function isServed(proxy: {
+  attachment?: unknown;
+  handlers?: unknown;
+}): boolean {
+  return (
+    proxy.attachment !== undefined ||
+    (isObject(proxy.handlers) && proxy.handlers.register !== undefined)
+  );
+}
+
 /** A module whose exports are walked: a Node module record, or its stand-in. */
 type ExportingModule = Pick<NodeModule, "exports">;
 
+interface Neutralization {
+  interfaceName: string;
+  reason: string;
+  seen: WeakSet<object>;
+  /** Leaves out the proxies a provider answers. */
+  keepsServed?: boolean;
+}
+
 /**
  * Neutralizes every proxy that `module` exports, depth first in the order
- * its objects list their values, without descending into a proxy or an
- * event proxy.
+ * its objects, functions and classes list their values, without descending
+ * into a proxy or an event proxy.
  */
 function walk(
   module: ExportingModule,
-  interfaceName: string,
-  seen: WeakSet<object>,
-  reason: string,
+  { interfaceName, reason, seen, keepsServed = false }: Neutralization,
 ): void {
   const pending: unknown[] = [module.exports];
   while (pending.length > 0) {
-    const value = pending.pop();
-    if (isFunction(value)) {
-      const callable: Function & { proxy?: unknown } = value;
-      const maybeProxy = callable.proxy;
-      if (maybeProxy instanceof AsyncProxyClass) {
-        neutralizeAsyncProxy(maybeProxy, interfaceName, reason);
-      }
-      continue;
-    }
-    if (!isObjectOrNull(value) || value === null || seen.has(value)) {
+    const listed = pending.pop();
+    const value =
+      isFunction(listed) &&
+      "proxy" in listed &&
+      listed.proxy instanceof AsyncProxyClass
+        ? listed.proxy
+        : listed;
+    if (!(isObjectOrArray(value) || isFunction(value)) || seen.has(value)) {
       continue;
     }
     seen.add(value);
+    const isKept = keepsServed && isObject(value) && isServed(value);
 
     if (value instanceof AsyncProxyClass) {
-      neutralizeAsyncProxy(value, interfaceName, reason);
+      if (!isKept) {
+        neutralizeAsyncProxy(value, interfaceName, reason);
+      }
       continue;
     }
     if (value instanceof RegisteringProxyClass) {
-      neutralizeRegisteringProxy(value, interfaceName, reason);
+      if (!isKept) {
+        neutralizeRegisteringProxy(value, interfaceName, reason);
+      }
       continue;
     }
     if (IsInterfaceProxy(value, "event")) {
@@ -106,12 +126,20 @@ function walk(
   }
 }
 
+/**
+ * Makes the proxies that one file of an unprovided interface exports reject
+ * instead of waiting, except those a provider answers.
+ */
 export function neutralizeInterfaceAsyncProxies(
   module: ExportingModule,
   interfaceName: string,
-  reason: string = NO_PROVIDER_REASON,
 ): void {
-  walk(module, interfaceName, new WeakSet(), reason);
+  walk(module, {
+    interfaceName,
+    reason: NO_PROVIDER_REASON,
+    seen: new WeakSet(),
+    keepsServed: true,
+  });
 }
 
 function isWithin(filePath: string, dirPath: string): boolean {
@@ -141,7 +169,7 @@ export function neutralizeInterfacePackage(
     if (!isWithin(filename, packageRoot)) {
       continue;
     }
-    walk(cache[filename], interfaceName, seen, reason);
+    walk(cache[filename], { interfaceName, reason, seen });
   }
 }
 

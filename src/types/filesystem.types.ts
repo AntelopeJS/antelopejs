@@ -15,4 +15,6 @@ export interface IFileSystem {
   access(path: string): Promise<void>;
   copyFile(src: string, dest: string): Promise<void>;
   rename(oldPath: string, newPath: string): Promise<void>;
+  /** The path behind every link of `path`. A file system without links leaves it out. */
+  realpath?(path: string): Promise<string>;
 }

@@ -41,7 +41,9 @@ async function discardCreatedModules(
   created: ManagedModule[],
 ): Promise<void> {
   await Promise.allSettled(created.map(({ module }) => module.destroy()));
-  manager.discardModules(created.map(({ module }) => module.id));
+  const ids = created.map(({ module }) => module.id);
+  ids.forEach((id) => manager.unrequireModuleFiles(id));
+  manager.discardModules(ids);
 }
 
 /**
@@ -52,7 +54,8 @@ async function discardCreatedModules(
  *
  * When any of that fails, the modules are destroyed and dropped again: a
  * module left behind would still count as a consumer of its interface
- * packages, and every later load would fail its checks.
+ * packages, and every later load would fail its checks. Their files leave the
+ * require cache, so the next load of a module runs its code as it is then.
  */
 export async function activateLoadedModules(
   manager: ModuleManager,

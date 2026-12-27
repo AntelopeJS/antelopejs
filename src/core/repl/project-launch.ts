@@ -6,6 +6,7 @@ import {
   consumeOwnConfigWrite,
   DEFAULT_ENV,
   getProjectEnvPath,
+  LaunchEnvLoads,
   tryFindConfigPath,
 } from "../config";
 import type { NodeFileSystem } from "../filesystem";
@@ -21,6 +22,7 @@ import {
   getActiveShutdownManager,
   LaunchInterruptedError,
   type LaunchStep,
+  loadProjectConfig,
   prepareFromArtifact,
   prepareFromConfig,
   prepareFromRefreshedArtifact,
@@ -77,6 +79,7 @@ async function setupWatching(
       if (loadedSignatures.get(moduleId) === signature) {
         return;
       }
+      loadedSignatures.delete(moduleId);
       await moduleLoading.reloadWatchedModule(manager, moduleId, loaderContext);
       loadedSignatures.set(moduleId, signature);
     },
@@ -254,10 +257,36 @@ export async function startProject(
   }
 }
 
+/**
+ * Whether the configuration loads as its files are now, logging why when it
+ * does not. The `.env` variables it read are withdrawn.
+ */
+async function configurationLoads(
+  projectFolder: string,
+  env: string,
+): Promise<boolean> {
+  const envLoads = new LaunchEnvLoads();
+  try {
+    await envLoads.record(() => loadProjectConfig(projectFolder, env));
+    return true;
+  } catch (error) {
+    Logger.Error(
+      "The configuration does not load, so the project keeps running with the previous one:",
+      error,
+    );
+    return false;
+  } finally {
+    envLoads.withdraw();
+  }
+}
+
 let isRestarting = false;
+let hasNewerChange = false;
 
 /**
- * Shuts the running project down and launches it again. Work the destroyed
+ * Shuts the running project down and launches it again, once its
+ * configuration loads: a mistake in an edit leaves the project running, and
+ * the next edit restarts it. Work the destroyed
  * generations left pending stays tolerated for the whole restart, since the
  * shutdown withdraws the previous launch's tolerance before the new launch
  * adds its own. A change seen while the project is already shutting down
@@ -269,13 +298,24 @@ async function restartProject(
   env: string,
   options: LaunchOptions,
 ): Promise<void> {
-  if (isRestarting) return;
+  if (isRestarting) {
+    hasNewerChange = true;
+    return;
+  }
   const running = getActiveShutdownManager();
   if (running?.active) return;
   isRestarting = true;
   const withdraw = tolerateInvalidatedModuleWork();
 
   try {
+    let isLoadable = false;
+    do {
+      hasNewerChange = false;
+      isLoadable = await configurationLoads(projectFolder, env);
+    } while (!isLoadable && hasNewerChange);
+    if (!isLoadable || running?.active) {
+      return;
+    }
     await running?.shutdown();
     await startProject(prepareFromConfig, projectFolder, env, options);
   } catch (error) {

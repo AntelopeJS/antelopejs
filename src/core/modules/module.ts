@@ -155,6 +155,11 @@ export class Module {
     return this.lifecycle.state;
   }
 
+  /** What tells this generation of the module from every other one in the process. */
+  get contextOwner(): string | undefined {
+    return this.executionContext.owner;
+  }
+
   private diagnosticsContext(): ModuleDiagnosticsContext {
     return moduleDiagnosticsContext(this.id, this.version);
   }
@@ -247,6 +252,11 @@ export class Module {
     await RunWithModuleContext(this.executionContext, () =>
       this.lifecycle.drain(),
     );
+  }
+
+  /** Resolves once every transition asked for so far has settled. */
+  settled(): Promise<void> {
+    return this.lifecycle.settled();
   }
 
   async stop(): Promise<void> {

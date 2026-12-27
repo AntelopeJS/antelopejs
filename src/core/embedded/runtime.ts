@@ -49,6 +49,7 @@ const NOT_STARTED_MESSAGE =
 export class AntelopeRuntime {
   private started?: StartedProject;
   private pending?: Promise<StartedProject>;
+  private stopping?: Promise<void>;
   private readonly projectFolder: string;
   private readonly env: string;
   private readonly policy: RuntimePolicy;
@@ -56,14 +57,10 @@ export class AntelopeRuntime {
   constructor(private readonly options: EmbeddedRuntimeOptions = {}) {
     this.projectFolder = options.projectFolder ?? process.cwd();
     this.env = options.env ?? DEFAULT_ENV;
-    const policy: Partial<RuntimePolicy> = {};
-    if (options.logging) {
-      policy.logging = true;
-    }
-    this.policy = resolveRuntimePolicy(
-      { ...policy, ...options.policy },
-      EMBEDDED_RUNTIME_POLICY,
-    );
+    this.policy = resolveRuntimePolicy(options.policy, {
+      ...EMBEDDED_RUNTIME_POLICY,
+      logging: Boolean(options.logging),
+    });
   }
 
   get manager(): ModuleManager {
@@ -74,7 +71,7 @@ export class AntelopeRuntime {
     return this.started !== undefined;
   }
 
-  /** Boots the runtime. Concurrent calls share a single launch. */
+  /** Boots the runtime, once a stop under way is done. Concurrent calls share a single launch. */
   async start(): Promise<void> {
     this.pending ??= this.launch();
     try {
@@ -84,23 +81,25 @@ export class AntelopeRuntime {
     }
   }
 
-  /** Shuts the runtime down, waiting for an in-flight start to settle first. */
+  /** Shuts the runtime down, waiting for an in-flight start to settle first. Concurrent calls share a single shutdown. */
   async stop(): Promise<void> {
     if (this.pending) {
       await this.pending.catch(() => undefined);
     }
-    const started = this.started;
-    if (!started) {
-      return;
+    if (this.started) {
+      this.stopping = this.started.shutdownManager.shutdown().finally(() => {
+        this.stopping = undefined;
+      });
+      this.started = undefined;
     }
-    this.started = undefined;
-    await started.shutdownManager.shutdown();
+    await this.stopping;
   }
 
   private async launch(): Promise<StartedProject> {
     if (this.started) {
       return this.started;
     }
+    await this.stopping?.catch(() => undefined);
     const started = await startProject(
       prepareEmbedded(this.options, this.projectFolder),
       this.projectFolder,

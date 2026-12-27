@@ -36,3 +36,8 @@ export function expectJsonFile(filePath: string) {
 export function listDirectory(dir: string): string[] {
   return readdirSync(dir);
 }
+
+/** The entries of the system temporary folder whose name starts with `prefix`. */
+export function listTempEntries(prefix: string): string[] {
+  return readdirSync(tmpdir()).filter((name) => name.startsWith(prefix));
+}

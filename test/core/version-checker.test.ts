@@ -384,6 +384,12 @@ import { useAsciiSymbols } from "../helpers/ascii-symbols";
         expect(isUpToDate("1.x", "2.0.0")).to.equal(true);
       });
 
+      it("keeps a version above the latest one, such as a prerelease of the next major", () => {
+        expect(isUpToDate("2.0.0-beta.1", "1.9.0")).to.equal(true);
+        expect(isUpToDate("^2.0.0-beta.1", "1.9.0")).to.equal(true);
+        expect(isUpToDate("2.0.0-beta.1", "2.0.0")).to.equal(false);
+      });
+
       it("treats dist-tags as always up to date since the loader floats them", () => {
         expect(isUpToDate("latest", "1.0.0")).to.equal(true);
         expect(isUpToDate("next", "2.0.0")).to.equal(true);

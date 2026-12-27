@@ -1,5 +1,6 @@
 import type { ModuleSourceGit } from "@antelopejs/interface-core/config";
 import { Logging } from "@antelopejs/interface-core/logging";
+import { createHash } from "node:crypto";
 import * as path from "node:path";
 
 import type { IFileSystem } from "../../types";
@@ -15,6 +16,7 @@ import type { DownloaderRegistry } from "./registry";
 import type { CommandResult, CommandRunner } from "./types";
 import {
   hasInstalledDependencies,
+  normalizeCommands,
   readDeclaredDependencies,
   runInstallCommands,
   underDownloadLock,
@@ -25,6 +27,7 @@ const Logger = new Logging.Channel("loader.git");
 const GIT_DIR = ".git";
 const NODE_MODULES = "node_modules";
 const SAFE_GIT_ARGUMENT = /^[A-Za-z0-9._:/@~-]+$/;
+const HASH_LENGTH = 12;
 
 export interface GitDownloaderDeps {
   fs?: IFileSystem;
@@ -107,21 +110,57 @@ async function mainBranch(cwd: string, exec: CommandRunner): Promise<string> {
   return assertSafeGitArgument(branch, "branch");
 }
 
-interface RepoUpdateResult {
-  newVersion: string;
-  shouldInstallDependencies: boolean;
+/**
+ * The ref and the commit a clone has checked out, and the hash of the install
+ * commands that ran in it, if any. The manifest lists a clone as
+ * `git:<ref>:<commit>`, with `:<hash>` added when install commands ran.
+ */
+interface RepoVersion {
+  ref: string;
+  commit: string;
+  installHash?: string;
 }
 
-/** The cache version of the repository checked out in `folder`: `git:<branch>:<commit>`. */
-async function describeRepo(
-  source: ModuleSourceGit,
-  folder: string,
-  exec: CommandRunner,
-): Promise<string> {
-  const activeCommit = await commitAt("HEAD", folder, exec);
-  const branch =
-    source.commit || source.branch || (await mainBranch(folder, exec));
-  return `git:${branch}:${activeCommit}`;
+function parseRepoVersion(
+  version: string | undefined,
+): RepoVersion | undefined {
+  if (version === undefined || !version.startsWith("git:")) {
+    return undefined;
+  }
+  const [, ref, commit, installHash] = version.split(":");
+  return { ref, commit, installHash };
+}
+
+function formatRepoVersion(version: RepoVersion): string {
+  const { ref, commit, installHash } = version;
+  return ["git", ref, commit, installHash]
+    .filter((part) => part !== undefined)
+    .join(":");
+}
+
+function shortHash(value: string): string {
+  return createHash("sha256").update(value).digest("hex").slice(0, HASH_LENGTH);
+}
+
+function hashInstallCommands(source: ModuleSourceGit): string | undefined {
+  const commands = normalizeCommands(source.installCommand);
+  return commands.length === 0
+    ? undefined
+    : shortHash(JSON.stringify(commands));
+}
+
+/**
+ * The cache entry of the clone of `source`. A configured module has its own
+ * clone, so that two modules of one remote can ask for different refs. Its ID
+ * goes in the hash of the name and not after it, since git for Windows fails
+ * on a path of 260 characters.
+ */
+function cloneName(source: ModuleSourceGit): string {
+  const { id, remote } = source;
+  return remoteFolderName(
+    remote,
+    id === undefined ? remote : JSON.stringify([remote, id]),
+  );
 }
 
 async function cloneRepo(
@@ -130,8 +169,8 @@ async function cloneRepo(
   exec: CommandRunner,
   name: string,
   folder: string,
-): Promise<RepoUpdateResult> {
-  const branch = source.commit || source.branch;
+): Promise<RepoVersion> {
+  const ref = source.commit || source.branch;
   await runTask(
     `Cloning ${source.remote}`,
     async () => {
@@ -141,68 +180,14 @@ async function cloneRepo(
         cache.path,
         exec,
       );
-      if (branch) {
-        await runGitCommand(`git checkout ${branch}`, folder, exec);
+      if (ref) {
+        await runGitCommand(`git checkout ${ref} --`, folder, exec);
       }
     },
     { done: `Cloned ${source.remote}` },
   );
-  return {
-    newVersion: await describeRepo(source, folder, exec),
-    shouldInstallDependencies: true,
-  };
-}
-
-const UNCHANGED_REPO: RepoUpdateResult = {
-  newVersion: "",
-  shouldInstallDependencies: false,
-};
-
-interface RepoUpdateRequest {
-  source: ModuleSourceGit;
-  exec: CommandRunner;
-  folder: string;
-  cacheVersion: string;
-}
-
-async function syncRepo(
-  request: RepoUpdateRequest,
-  task: TaskHandle,
-): Promise<RepoUpdateResult> {
-  const { source, exec, folder } = request;
-  const branch = source.commit || source.branch;
-  const [, prevBranch, prevCommit] = request.cacheVersion.split(":");
-  const fetchResult = await execToResult(exec, "git fetch", folder);
-  if (fetchResult.code !== 0) {
-    task.warn(`Could not fetch ${source.remote}, using cached copy`);
-    return UNCHANGED_REPO;
-  }
-  const newBranch = branch ?? (await mainBranch(folder, exec));
-  if (prevBranch !== newBranch) {
-    await runGitCommand(`git checkout ${newBranch}`, folder, exec);
-  }
-  if (!source.commit) {
-    const originCommit = await commitAt(`origin/${newBranch}`, folder, exec);
-    if (originCommit !== prevCommit) {
-      await runGitCommand(`git reset --hard origin/${newBranch}`, folder, exec);
-    }
-  }
-  const newActiveCommit = await commitAt("HEAD", folder, exec);
-  if (newActiveCommit === prevCommit) {
-    return UNCHANGED_REPO;
-  }
-  return {
-    newVersion: `git:${newBranch}:${newActiveCommit}`,
-    shouldInstallDependencies: true,
-  };
-}
-
-function updateRepo(request: RepoUpdateRequest): Promise<RepoUpdateResult> {
-  return runTask(
-    `Updating ${request.source.remote}`,
-    (task) => syncRepo(request, task),
-    { done: `Updated ${request.source.remote}` },
-  );
+  const commit = await commitAt("HEAD", folder, exec);
+  return { ref: ref || (await mainBranch(folder, exec)), commit };
 }
 
 interface GitLoad {
@@ -211,6 +196,83 @@ interface GitLoad {
   exec: CommandRunner;
   fs: IFileSystem;
   name: string;
+}
+
+/**
+ * Fetches the clone of `load` in `folder`, and the default branch of its
+ * remote when the source names no ref. When the fetch fails, the clone serves
+ * the ref it has checked out, or one it fetched before.
+ *
+ * @throws the failure of the fetch when the clone does not know the ref.
+ */
+async function fetchRepo(
+  load: GitLoad,
+  folder: string,
+  listed: RepoVersion,
+  task: TaskHandle,
+): Promise<void> {
+  const { source, exec } = load;
+  const command = source.commit ? "git fetch --tags --force" : "git fetch";
+  const fetched = await execToResult(exec, command, folder);
+  if (fetched.code === 0) {
+    if (!source.commit && !source.branch) {
+      await execToResult(exec, "git remote set-head origin --auto", folder);
+    }
+    return;
+  }
+  const ref = source.commit || source.branch;
+  const target = source.commit || `origin/${source.branch}`;
+  if (
+    ref &&
+    ref !== listed.ref &&
+    (await resolveCommit(target, folder, exec)) === undefined
+  ) {
+    throw new ExecError({ ...fetched, command });
+  }
+  task.warn(`Could not fetch ${source.remote}, using cached copy`);
+}
+
+/**
+ * Brings the listed clone of `load` to the commit its source asks for. The
+ * clone leaves the manifest before a git command changes its files, so that a
+ * switch or an install that stops halfway is never taken for the version the
+ * manifest listed.
+ */
+async function syncRepo(
+  load: GitLoad,
+  folder: string,
+  listed: RepoVersion,
+  task: TaskHandle,
+): Promise<RepoVersion> {
+  const { cache, source, exec, name } = load;
+  await fetchRepo(load, folder, listed, task);
+  const ref =
+    source.commit || source.branch || (await mainBranch(folder, exec));
+  const wanted = source.commit
+    ? await resolveCommit(source.commit, folder, exec)
+    : await commitAt(`origin/${ref}`, folder, exec);
+  const head = await commitAt("HEAD", folder, exec);
+  if (wanted === listed.commit && head === listed.commit) {
+    return listed;
+  }
+  await cache.clearVersion(name);
+  await runGitCommand(`git checkout --force ${ref} --`, folder, exec);
+  if (!source.commit) {
+    await runGitCommand(`git reset --hard origin/${ref}`, folder, exec);
+  }
+  return { ref, commit: await commitAt("HEAD", folder, exec) };
+}
+
+function updateRepo(
+  load: GitLoad,
+  folder: string,
+  listed: RepoVersion,
+): Promise<RepoVersion> {
+  return runTask(
+    `Updating ${load.source.remote}`,
+    (task) => syncRepo(load, folder, listed, task),
+    { done: `Updated ${load.source.remote}` },
+  );
 }
 
 /**
@@ -301,16 +363,16 @@ async function hasDeclaredDependencies(
  * switched, when it has the requested commit checked out; otherwise the load
  * fails. A clone the manifest does not list is never adopted, since its
  * clone or install may have stopped halfway. Else it fetches the clone the
- * manifest lists, or clones the repository.
+ * manifest lists, or clones the repository. It returns the version the clone
+ * is at, or `undefined` when another run uses it.
  */
 async function cloneOrFetchRepo(
   load: GitLoad,
   folder: string,
-): Promise<RepoUpdateResult> {
+): Promise<RepoVersion | undefined> {
   const { cache, source, exec, fs, name } = load;
   await cache.load();
-  const cached = cache.getVersion(name);
-  const listed = cached?.startsWith("git:") ? cached : undefined;
+  const listed = parseRepoVersion(cache.getVersion(name));
   const repoPresent = await fs.exists(path.join(folder, GIT_DIR));
   const holder =
     repoPresent && listed !== undefined
@@ -318,7 +380,7 @@ async function cloneOrFetchRepo(
       : undefined;
   if (holder === undefined) {
     if (!source.ignoreCache && listed !== undefined && repoPresent) {
-      return updateRepo({ source, exec, folder, cacheVersion: listed });
+      return updateRepo(load, folder, listed);
     }
     return cloneRepo(cache, source, exec, name, folder);
   }
@@ -327,30 +389,38 @@ async function cloneOrFetchRepo(
     `${name} is in use by the run with pid ${holder.pid} on ${holder.host} (lease ${holder.file}); keeping its clone as it is instead of fetching or cloning it`,
   );
   cache.markKeptInUse(name);
-  return { newVersion: "", shouldInstallDependencies: false };
+  return undefined;
 }
 
 /**
  * Loads the repository of `load`, installs it, and lists its version, under
- * its download lock. A clone that another live run does not use and that
- * lacks a dependency its `package.json` declares, as
- * {@link hasDeclaredDependencies} checks, has its install commands run again,
- * though its commit did not change.
+ * its download lock. A clone that another live run does not use has its
+ * install commands run again, though its commit did not change, when they are
+ * not the ones that ran in it, or when it lacks a dependency its
+ * `package.json` declares, as {@link hasDeclaredDependencies} checks.
  */
 async function loadRepo(load: GitLoad): Promise<string> {
   const { cache, source, exec, fs, name } = load;
   const folder = await cache.getFolder(name, true, true);
-  const updateResult = await cloneOrFetchRepo(load, folder);
-  const reinstall =
-    !cache.wasKeptInUse(name) && !(await hasDeclaredDependencies(folder, fs));
-  if (updateResult.shouldInstallDependencies || reinstall) {
+  const version = await cloneOrFetchRepo(load, folder);
+  if (version === undefined) {
+    return folder;
+  }
+  const installHash = hashInstallCommands(source);
+  const isInstalled =
+    cache.getVersion(name) !== undefined &&
+    (installHash === undefined || installHash === version.installHash) &&
+    (await hasDeclaredDependencies(folder, fs));
+  if (!isInstalled) {
     Logger.Debug(`Running install commands for ${name}`);
+    await cache.clearVersion(name);
     await runInstallCommands(exec, Logger, name, folder, source.installCommand);
+    await cache.commitVersion(
+      name,
+      formatRepoVersion({ ...version, installHash }),
+    );
   }
   Logger.Trace(`Git module load completed for ${name}`);
-  if (updateResult.newVersion) {
-    await cache.commitVersion(name, updateResult.newVersion);
-  }
   return folder;
 }
 
@@ -367,7 +437,7 @@ export function registerGitDownloader(
     async (cache: ModuleCache, source: ModuleSourceGit) => {
       Logger.Debug(`Git loader called for ${source.remote}`);
       validateSource(source);
-      const name = remoteFolderName(source.remote);
+      const name = cloneName(source);
       Logger.Trace(`Starting Git module load for ${name}`);
       const folder = await cache.withDownloadLock(name, () =>
         loadRepo({

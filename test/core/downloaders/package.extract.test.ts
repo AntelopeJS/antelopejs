@@ -195,6 +195,23 @@ describe("PackageDownloader unpacking a tarball pnpm packed", function () {
     ]);
   });
 
+  it("unpacks a tarball whose top folder is not named package, and leaves no temporary folder", async () => {
+    const pack = path.join(root, "pack");
+    mkdirSync(pack, { recursive: true });
+    writeTarball(path.join(pack, TARBALL), {
+      "fixture-1.0.0/package.json": MANIFEST,
+      "fixture-1.0.0/index.js": "index\n",
+    });
+
+    const [loaded] = await loadPack(root, pack);
+
+    expect(describeTree(loaded.folder)).to.deep.equal([
+      "file index.js index\n",
+      `file package.json ${MANIFEST}`,
+    ]);
+    expect(existsSync(pack)).to.equal(false);
+  });
+
   for (const [name, entry, files] of HOSTILE_TARBALLS) {
     it(`refuses a tarball with ${name}, naming the entry and the package, and keeps nothing`, async () => {
       const pack = path.join(root, "pack");

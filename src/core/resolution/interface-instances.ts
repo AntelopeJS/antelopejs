@@ -5,8 +5,8 @@ import { createLoadedFileMatcher, evictCachedFiles } from "../../utils";
 import type { BindingGraph, InstanceDescriptor } from "./binding-graph-types";
 import {
   createInstanceCopy,
+  InstanceFolders,
   nextInstanceCopyPath,
-  pruneStaleInstanceCopies,
   removeInstanceCopy,
 } from "./instance-copies";
 
@@ -66,7 +66,8 @@ function relocate(
  * first bound, uses the package's canonical copy, and keeps it. Every other
  * instance gets an instance copy of it, created when it is first needed next
  * to the canonical copy's `node_modules`, so the package's own third-party
- * dependencies still resolve, shared, from there.
+ * dependencies still resolve, shared, from there. An install that may not be
+ * written gets its copies in a temporary folder that resolves them alike.
  */
 export class InterfaceInstances {
   private descriptors = new Map<string, InstanceDescriptor>();
@@ -75,7 +76,7 @@ export class InterfaceInstances {
   private fixedRoots = new Map<string, string>();
   private readonly canonicalOwners = new Map<string, string>();
   private readonly copies = new Map<string, InstanceCopy>();
-  private readonly prunedAnchors = new Set<string>();
+  private readonly folders = new InstanceFolders();
 
   /**
    * `onDispose` runs for each instance no binding reaches any more, once its
@@ -243,6 +244,7 @@ export class InterfaceInstances {
       evictFolder(generation);
       removeInstanceCopy(generation);
     }
+    this.folders.release();
     this.copies.clear();
     this.canonicalOwners.clear();
     this.onRootsChanged();
@@ -256,11 +258,19 @@ export class InterfaceInstances {
     const anchor =
       nearestNodeModules(canonical.realRoot) ??
       path.dirname(canonical.realRoot);
-    const instancesFolder = path.join(anchor, INSTANCES_FOLDER);
-    if (!this.prunedAnchors.has(instancesFolder)) {
-      pruneStaleInstanceCopies(instancesFolder);
-      this.prunedAnchors.add(instancesFolder);
-    }
+    return this.folders.place(
+      canonical.realRoot,
+      path.join(anchor, INSTANCES_FOLDER),
+      (folder) => this.placeCopy(key, descriptor, canonical, folder),
+    );
+  }
+
+  private placeCopy(
+    key: string,
+    descriptor: InstanceDescriptor,
+    canonical: CanonicalPackage,
+    instancesFolder: string,
+  ): string {
     const base = path.join(instancesFolder, hashKey(key));
     const generation = nextInstanceCopyPath(base);
     const root = path.join(

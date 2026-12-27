@@ -2,7 +2,7 @@ import { ModuleContextInvalidatedError } from "@antelopejs/interface-core";
 import { Logging } from "@antelopejs/interface-core/logging";
 import { expect } from "chai";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import EventEmitter from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -433,3 +433,38 @@ function installedBy(register: () => void): BootstrapHandlers {
     registerRuntimeRuntimeBootstrap.call(this);
   });
 }
+
+describe("a process whose failures the runtime handles", () => {
+  it("lets the process go on when the reader of its output is gone", async function () {
+    this.timeout(0);
+    const child = spawn(
+      process.execPath,
+      [
+        "-r",
+        "ts-node/register",
+        "-e",
+        `
+          require(process.argv[1]).setupProcessHandlers();
+          let lines = 0;
+          setInterval(() => {
+            console.log("line", lines);
+            lines += 1;
+            if (lines === 20) process.exit(7);
+          }, 20);
+        `,
+        require.resolve("../../../src/core/runtime"),
+      ],
+      {
+        stdio: ["ignore", "pipe", "ignore"],
+        env: { ...process.env, TS_NODE_TRANSPILE_ONLY: "true" },
+      },
+    );
+    child.stdout.once("data", () => child.stdout.destroy());
+
+    const exitCode = await new Promise((resolve) => {
+      child.once("exit", resolve);
+    });
+
+    expect(exitCode).to.equal(7);
+  });
+});

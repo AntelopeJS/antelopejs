@@ -169,27 +169,29 @@ export class ModuleLockStore {
   }
 
   /**
-   * Stages the record next to its folder and renames it into place, so a
-   * failed write leaves the previous record as it was.
+   * Stages the lockfile next to the folder of the record, renames it over the
+   * previous one, then removes a lockfile of another name. A failed write, or
+   * a process killed at any point, leaves the previous record or the new one.
    */
-  private async replaceRecordFolder(record: ModuleLockRecord): Promise<void> {
+  private async replaceLockfile(record: ModuleLockRecord): Promise<void> {
     const folder = this.recordFolder(record);
-    const staging = path.join(
-      path.dirname(folder),
+    const parent = path.dirname(folder);
+    const staged = path.join(
+      parent,
       `.${path.basename(folder)}.${process.pid}.tmp`,
     );
-    const discard = { recursive: true, force: true };
     try {
-      await this.fs.rm(staging, discard);
-      await this.fs.mkdir(staging, { recursive: true });
-      await this.fs.writeFile(
-        path.join(staging, record.lockfile),
-        record.content,
-      );
-      await this.fs.rm(folder, discard);
-      await this.fs.rename(staging, folder);
+      await this.fs.mkdir(parent, { recursive: true });
+      await this.fs.writeFile(staged, record.content);
+      await this.fs.mkdir(folder, { recursive: true });
+      await this.fs.rename(staged, path.join(folder, record.lockfile));
     } finally {
-      await this.fs.rm(staging, discard);
+      await this.fs.rm(staged, { recursive: true, force: true });
+    }
+    for (const name of MODULE_LOCKFILE_NAMES) {
+      if (name !== record.lockfile) {
+        await this.fs.rm(path.join(folder, name), { force: true });
+      }
     }
   }
 
@@ -201,7 +203,7 @@ export class ModuleLockStore {
     ) {
       return "unchanged";
     }
-    await this.replaceRecordFolder(record);
+    await this.replaceLockfile(record);
     this.recorded.set(recordName(record), normalizeKey(record));
     return previous ? "changed" : "added";
   }

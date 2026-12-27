@@ -54,6 +54,23 @@ describe("neutralizeInterfaceAsyncProxies", () => {
     expect(rejected).to.equal(true);
   });
 
+  it("reaches the calls that an exported class holds", async () => {
+    class Client {
+      static readonly fetch = InterfaceFunction<() => number>();
+    }
+    neutralizeInterfaceAsyncProxies({ exports: { Client } }, "class-iface");
+
+    await assert.rejects(Client.fetch(), /no provider/);
+  });
+
+  it("leaves a call of another interface to the provider that answers it", async () => {
+    const provided = new AsyncProxy<() => string>();
+    provided.onCall(() => "provided", true);
+    neutralizeInterfaceAsyncProxies({ exports: { provided } }, "test-iface");
+
+    expect(await provided.call()).to.equal("provided");
+  });
+
   it("makes RegisteringProxy.register() a no-op in test stub mode", () => {
     const reg = new RegisteringProxy<(id: string) => void>();
     const iface = { reg };

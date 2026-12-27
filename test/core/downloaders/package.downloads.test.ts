@@ -1,6 +1,7 @@
 import type { ModuleSourcePackage } from "@antelopejs/interface-core/config";
 import { expect } from "chai";
 import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 import {
   DownloaderRegistry,
@@ -301,8 +302,10 @@ describe("PackageDownloader", () => {
 describe("PackageDownloader", () => {
   it("uses the default extractor when no custom extract is provided", async () => {
     const folder = makeTempDir("package-extractor-");
+    const pack = path.join(folder, "pack");
+    mkdirSync(pack);
     try {
-      writeTarball(path.join(folder, "pkg-1.0.0.tgz"), {
+      writeTarball(path.join(pack, "pkg-1.0.0.tgz"), {
         "package/package.json": JSON.stringify({
           name: "pkg",
           version: "1.0.0",
@@ -322,7 +325,7 @@ describe("PackageDownloader", () => {
       registerPackageDownloader(registry, {
         fs,
         exec,
-        getTemp: async () => folder,
+        getTemp: async () => pack,
         getInstallCommand: async () => "npm install",
       });
 

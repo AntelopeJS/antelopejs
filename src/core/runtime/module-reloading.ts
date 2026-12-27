@@ -1,6 +1,7 @@
 import type { ModuleSource } from "@antelopejs/interface-core/config";
 
 import { ModuleState } from "../../types";
+import { createLimiter } from "../../utils";
 import type { ManagedModule, ModuleManager } from "../modules";
 import { Module, ModuleManifest, unpackErrors } from "../modules";
 import type { LoaderContext } from "./runtime-types";
@@ -37,7 +38,38 @@ function ensureReloadedModuleId(module: Module, moduleId: string): void {
   }
 }
 
-export async function reloadLoadedModuleFromSource(
+type TurnsByModule = Map<string, ReturnType<typeof createLimiter>>;
+
+const replacements = new WeakMap<ModuleManager, TurnsByModule>();
+
+/**
+ * Runs `replace`, which loads or reloads the module `moduleId`, after the
+ * loads and reloads of that module already under way. Two at once would each
+ * start a generation, and the manager holds, and so stops, only the last one.
+ */
+export function replaceInTurn<Result>(
+  manager: ModuleManager,
+  moduleId: string,
+  replace: () => Promise<Result>,
+): Promise<Result> {
+  const turns: TurnsByModule = replacements.get(manager) ?? new Map();
+  replacements.set(manager, turns);
+  const takeTurn = turns.get(moduleId) ?? createLimiter(1);
+  turns.set(moduleId, takeTurn);
+  return takeTurn(replace);
+}
+
+export function reloadLoadedModuleFromSource(
+  manager: ModuleManager,
+  loaderContext: LoaderContext,
+  moduleId: string,
+): Promise<void> {
+  return replaceInTurn(manager, moduleId, () =>
+    replaceGeneration(manager, loaderContext, moduleId),
+  );
+}
+
+async function replaceGeneration(
   manager: ModuleManager,
   loaderContext: LoaderContext,
   moduleId: string,
@@ -65,6 +97,7 @@ export async function reloadLoadedModuleFromSource(
     manager.discardPlacedModule(manifest);
     throw error;
   }
+  await previous.settled();
   const previousWasActive = previous.state === ModuleState.Active;
   try {
     await previous.destroy();

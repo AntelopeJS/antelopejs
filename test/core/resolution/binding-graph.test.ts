@@ -1,110 +1,15 @@
 import { expect } from "chai";
 
-import type {
-  BindingConnection,
-  BindingGraph,
-  BindingInterface,
-  BindingModule,
-} from "../../../src/core/resolution";
-import { buildBindingGraph } from "../../../src/core/resolution";
-
-const DB = "database";
-const API = "data-api";
-const DEC = "decorators";
-const HTTP = "api";
-const DMS = "interface-dms";
-
-interface ModuleSpec {
-  implements?: string[];
-  disabled?: string[];
-  uses?: string[];
-  pins?: Record<string, string>;
-  connections?: Record<string, BindingConnection[]>;
-  exportPriority?: Record<string, number>;
-}
-
-const INTERFACES = {
-  [DB]: [],
-  [HTTP]: [],
-  [DEC]: [HTTP, DB],
-  [API]: [HTTP, DB, DEC],
-  [DMS]: [DB, DEC],
-  interface1: [],
-  interface2: [],
-  "iface-m": [],
-  "iface-n": [],
-  logs: [],
-  i1: [],
-  i2: [],
-  "cycle-a": ["cycle-b"],
-  "cycle-b": ["cycle-a"],
-} satisfies Record<string, string[]>;
-
-function interfaces(): Map<string, BindingInterface> {
-  return new Map(
-    Object.entries(INTERFACES).map(([name, dependencies]) => [
-      name,
-      { name, dependencies },
-    ]),
-  );
-}
-
-function toConnections(spec: ModuleSpec): Map<string, BindingConnection[]> {
-  const connections = new Map<string, BindingConnection[]>();
-  for (const [name, source] of Object.entries(spec.pins ?? {})) {
-    connections.set(name, [{ source }]);
-  }
-  for (const [name, entries] of Object.entries(spec.connections ?? {})) {
-    connections.set(name, [...(connections.get(name) ?? []), ...entries]);
-  }
-  return connections;
-}
-
-function modules(
-  specs: Record<string, ModuleSpec>,
-): Map<string, BindingModule> {
-  return new Map(
-    Object.entries(specs).map(([id, spec]) => [
-      id,
-      {
-        id,
-        implements: spec.implements ?? [],
-        disabledExports: new Set(spec.disabled),
-        uses: spec.uses ?? [],
-        connections: toConnections(spec),
-        exportPriority: new Map(Object.entries(spec.exportPriority ?? {})),
-      },
-    ]),
-  );
-}
-
-function resolve(
-  specs: ProjectSpec,
-  running?: Record<string, Record<string, string>>,
-): BindingGraph {
-  return buildBindingGraph({
-    interfaces: interfaces(),
-    modules: modules(specs),
-    running: running
-      ? new Map(
-          Object.entries(running).map(([id, bindings]) => [
-            id,
-            new Map(Object.entries(bindings)),
-          ]),
-        )
-      : undefined,
-  });
-}
-
-function providerOf(graph: BindingGraph, moduleId: string, name: string) {
-  return graph.modules.get(moduleId)?.scope.get(name)?.provider;
-}
-
-function keyOf(graph: BindingGraph, moduleId: string, name: string) {
-  return graph.modules.get(moduleId)?.keys.get(name);
-}
-
-type ProjectSpec = Record<string, ModuleSpec>;
+import {
+  DB,
+  API,
+  DEC,
+  HTTP,
+  DMS,
+  resolve,
+  providerOf,
+  keyOf,
+} from "../../helpers/binding-graphs";
 
 function databasePriority(priority?: number): Record<string, number> {
   return priority === undefined ? {} : { [DB]: priority };
@@ -342,6 +247,29 @@ describe("buildBindingGraph: pin propagation", () => {
     );
   });
 
+  it("carries a pin past a cycle whatever the modules in it are named", () => {
+    const cycle = (consumer: string, pinning: string) =>
+      resolve({
+        mongo: { implements: [DB] },
+        pg: { implements: [DB] },
+        [consumer]: {
+          implements: ["interface1"],
+          uses: ["interface2", "iface-n", DB],
+        },
+        [pinning]: {
+          implements: ["interface2"],
+          uses: ["interface1"],
+          pins: { [DB]: "pg" },
+        },
+        n: { implements: ["iface-n"], uses: [DB] },
+      });
+
+    for (const graph of [cycle("m2", "m1"), cycle("m1", "m2")]) {
+      expect(graph.errors).to.deep.equal([]);
+      expect(providerOf(graph, "n", DB)).to.equal("pg");
+    }
+  });
+
   it("never carries a pin back up a cycle", () => {
     const graph = resolve({
       mongo: { implements: [DB] },
@@ -451,6 +379,18 @@ describe("buildBindingGraph: defaults", () => {
     expect(graph.warnings).to.deep.equal([]);
   });
 
+  it("names the module itself to pin when no module stands above its cycle", () => {
+    const graph = resolve({
+      mongo: { implements: [DB] },
+      pg: { implements: [DB] },
+      a: { implements: ["interface1"], uses: ["interface2", DB] },
+      b: { implements: ["interface2"], uses: ["interface1"] },
+    });
+
+    expect(graph.warnings).to.have.length(1);
+    expect(graph.warnings[0]).to.match(/Pin database on a\b/);
+  });
+
   it("warns on a tie at the top priority, listing each provider's priority", () => {
     const graph = resolve(branch({ mongodb: 1, legacy: 1 }));
 
@@ -540,6 +480,19 @@ describe("buildBindingGraph: modules loaded while others run", () => {
     const graph = resolve(dms({ [DB]: "mongodb" }), running);
 
     expect(graph.errors).to.deep.equal([]);
+  });
+
+  it("does not call a pin unused because the module it decided for is running", () => {
+    const project = {
+      mongo: { implements: [DB] },
+      pg: { implements: [DB] },
+      a: { implements: ["interface1"], uses: [DB] },
+      top: { uses: ["interface1"], pins: { [DB]: "pg" } },
+    };
+
+    const graph = resolve(project, { a: { [DB]: "pg" }, top: { [DB]: "pg" } });
+
+    expect(graph.warnings).to.deep.equal([]);
   });
 
   it("keeps running bindings when a new provider changes the default, and says the next startup differs", () => {

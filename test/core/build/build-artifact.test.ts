@@ -329,6 +329,30 @@ describe("toStableJson", () => {
   });
 });
 
+describe("toStableJson keys", () => {
+  it("sorts them the same way in every locale: by code unit", () => {
+    const source: ModuleSourcePackage & Record<string, string> = {
+      type: "package",
+      package: "p",
+      version: "1",
+      Zeta: "",
+      alpha: "",
+      ä: "",
+    };
+
+    const keys = [...toStableJson(source).matchAll(/"([^"]+)":/g)];
+
+    expect(keys.map(([, key]) => key)).to.deep.equal([
+      "Zeta",
+      "alpha",
+      "package",
+      "type",
+      "version",
+      "ä",
+    ]);
+  });
+});
+
 describe("loadBuildConfig", () => {
   afterEach(() => {
     sinon.restore();

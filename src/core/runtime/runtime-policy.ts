@@ -27,9 +27,15 @@ export const EMBEDDED_RUNTIME_POLICY: Readonly<RuntimePolicy> = Object.freeze({
   logging: false,
 });
 
+/** `base` with the fields that `overrides` sets; one set to `undefined` counts as unset. */
 export function resolveRuntimePolicy(
   overrides: Partial<RuntimePolicy> = {},
   base: Readonly<RuntimePolicy> = DEFAULT_RUNTIME_POLICY,
 ): RuntimePolicy {
-  return { ...base, ...overrides };
+  return {
+    processHandlers: overrides.processHandlers ?? base.processHandlers,
+    signals: overrides.signals ?? base.signals,
+    terminal: overrides.terminal ?? base.terminal,
+    logging: overrides.logging ?? base.logging,
+  };
 }

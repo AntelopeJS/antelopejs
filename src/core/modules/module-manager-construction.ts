@@ -13,7 +13,10 @@ import {
   type ManagerContext,
   type ProvidePhaseResult,
 } from "./module-manager-context";
-import { runModuleOperations } from "./module-manager-lifecycle";
+import {
+  destroyWithinDeadline,
+  runModuleOperations,
+} from "./module-manager-lifecycle";
 import { Logger } from "./module-manager-logger";
 
 export async function constructAll(this: ManagerContext): Promise<void> {
@@ -48,12 +51,12 @@ export async function constructAll(this: ManagerContext): Promise<void> {
     return;
   }
 
-  const cleanupCandidates = modules.filter(
+  const cleanupCandidates = this.getReverseLifecycleModules().filter(
     ({ module }) => module.state !== ModuleState.Loaded,
   );
   const cleanupErrors = await runModuleOperations(
-    cleanupCandidates.reverse(),
-    (module) => module.destroy(),
+    cleanupCandidates,
+    destroyWithinDeadline,
   );
   if (leaseAcquired) {
     cleanupErrors.push(...this.releaseRuntimeState());

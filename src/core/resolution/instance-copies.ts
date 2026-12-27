@@ -4,12 +4,14 @@ import {
   linkSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   realpathSync,
   rmSync,
   statSync,
   symlinkSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { clearPathResolutionCache } from "../../utils";
@@ -30,9 +32,15 @@ type SymbolicLinker = (
 ) => void;
 
 /** How an instance copy places files and links; both default to the filesystem. */
-interface InstanceCopyLinkers {
+interface InstanceCopyOptions {
   link?: FileLinker;
   symlink?: SymbolicLinker;
+  /**
+   * A folder left out of the copy: the one that holds the copies, when it
+   * lies inside the copied folder, as the cache of a project whose root is a
+   * module does.
+   */
+  skippedFolder?: string;
 }
 
 /** What an instance copy could not keep inside itself. */
@@ -50,11 +58,19 @@ interface CopyContext {
   ancestors: Set<string>;
   sourceRoot: string;
   destinationRoot: string;
+  skippedFolder?: string;
   followedLinks: string[];
 }
 
 let nextGeneration = 1;
 const GENERATION_PATTERN = /^(\d+)-\d+$/;
+const NODE_MODULES = "node_modules";
+const UNWRITABLE_CODES = new Set(["EACCES", "EPERM", "EROFS"]);
+
+function isUnwritableError(error: Error): boolean {
+  const systemError: NodeJS.ErrnoException = error;
+  return UNWRITABLE_CODES.has(systemError.code ?? "");
+}
 
 function realDirectory(folder: string): string | undefined {
   try {
@@ -136,7 +152,7 @@ function copyDirectory(
   context: CopyContext,
 ): void {
   const real = realDirectory(source);
-  if (!real || context.ancestors.has(real)) {
+  if (!real || context.ancestors.has(real) || real === context.skippedFolder) {
     return;
   }
   context.ancestors.add(real);
@@ -198,9 +214,14 @@ function copyEntry(
 export function createInstanceCopy(
   source: string,
   destination: string,
-  { link = linkSync, symlink = symlinkSync }: InstanceCopyLinkers = {},
+  {
+    link = linkSync,
+    symlink = symlinkSync,
+    skippedFolder,
+  }: InstanceCopyOptions = {},
 ): InstanceCopyReport {
   rmSync(destination, { recursive: true, force: true });
+  mkdirSync(destination, { recursive: true });
   const followedLinks: string[] = [];
   copyDirectory(source, destination, {
     link,
@@ -208,6 +229,7 @@ export function createInstanceCopy(
     ancestors: new Set(),
     sourceRoot: realDirectory(source) ?? path.resolve(source),
     destinationRoot: destination,
+    skippedFolder: skippedFolder && realDirectory(skippedFolder),
     followedLinks,
   });
   clearPathResolutionCache();
@@ -229,6 +251,47 @@ export function nextInstanceCopyPath(base: string): string {
   const generation = nextGeneration;
   nextGeneration += 1;
   return path.join(base, `${process.pid}-${generation}`);
+}
+
+/** Where the copies of a package go when its own install may not be written. */
+interface TemporaryInstances {
+  /** The folder to delete once no copy is loaded any more. */
+  root: string;
+  /** The folder to place the copies in. */
+  copies: string;
+}
+
+/**
+ * Creates a private temporary folder for copies of the package in `folder`,
+ * whose own install may not be written. Every `node_modules` a file of the
+ * package looks into is linked above `copies`, in the same order, so a copy
+ * placed there resolves the same dependencies.
+ */
+function createTemporaryInstances(folder: string): TemporaryInstances {
+  const root = realpathSync.native(
+    mkdtempSync(path.join(tmpdir(), "ajs-instance-copies-")),
+  );
+  const installs: string[] = [];
+  for (
+    let holder = path.dirname(realDirectory(folder) ?? folder);
+    holder !== path.dirname(holder);
+    holder = path.dirname(holder)
+  ) {
+    const install =
+      path.basename(holder) === NODE_MODULES
+        ? holder
+        : path.join(holder, NODE_MODULES);
+    if (!installs.includes(install) && existsSync(install)) {
+      installs.push(install);
+    }
+  }
+  let copies = root;
+  for (const install of installs.reverse()) {
+    symlinkSync(install, path.join(copies, NODE_MODULES), "junction");
+    copies = path.join(copies, "inner");
+    mkdirSync(copies);
+  }
+  return { root, copies };
 }
 
 function isRunning(pid: number): boolean {
@@ -266,5 +329,47 @@ export function pruneStaleInstanceCopies(root: string): void {
     if (entry.isDirectory()) {
       pruneGenerations(path.join(root, entry.name));
     }
+  }
+}
+
+/** The folders that instance copies are placed in. */
+export class InstanceFolders {
+  private readonly pruned = new Set<string>();
+  private readonly temporary = new Map<string, TemporaryInstances>();
+
+  /**
+   * Calls `create` with `preferred`, cleared of the copies that ended
+   * processes left. When it may not be written, as in a read-only image, it
+   * calls `create` with a temporary folder instead, from which a copy of
+   * `source` resolves the same dependencies.
+   */
+  place<Copy>(
+    source: string,
+    preferred: string,
+    create: (folder: string) => Copy,
+  ): Copy {
+    try {
+      if (!this.pruned.has(preferred)) {
+        pruneStaleInstanceCopies(preferred);
+        this.pruned.add(preferred);
+      }
+      return create(preferred);
+    } catch (error) {
+      if (!(error instanceof Error && isUnwritableError(error))) {
+        throw error;
+      }
+    }
+    const temporary =
+      this.temporary.get(source) ?? createTemporaryInstances(source);
+    this.temporary.set(source, temporary);
+    return create(temporary.copies);
+  }
+
+  /** Deletes the temporary folders, once no copy in them is loaded any more. */
+  release(): void {
+    for (const { root } of this.temporary.values()) {
+      removeInstanceCopy(root);
+    }
+    this.temporary.clear();
   }
 }

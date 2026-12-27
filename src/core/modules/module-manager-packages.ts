@@ -15,6 +15,7 @@ import {
 } from "../output";
 import type { UnresolvedInterface } from "../resolution";
 import {
+  compareModuleIds,
   logStubInterfaceWarningOnce,
   neutralizeInterfacePackage,
 } from "../resolution";
@@ -26,10 +27,6 @@ import {
   type ManagerContext,
 } from "./module-manager-context";
 import { Logger } from "./module-manager-logger";
-
-function compareModuleIds(left: string, right: string): number {
-  return left.localeCompare(right);
-}
 
 function hasRunningConsumer(
   manager: ManagerContext,

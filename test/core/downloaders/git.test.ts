@@ -69,8 +69,9 @@ describe("GitDownloader", () => {
     expect(result).to.have.length(1);
     expect(result[0].manifest.name).to.equal("repo");
 
-    const cacheKey = sanitize(source.remote);
-    expect(cache.getVersion(cacheKey)).to.equal("git:main:abcdef");
+    expect(cache.entries().map(([, version]) => version)).to.deep.equal([
+      "git:main:abcdef",
+    ]);
     expect(
       execCalls.some((call) => call.command.startsWith("git clone")),
     ).to.equal(true);
@@ -114,7 +115,7 @@ describe("GitDownloader", () => {
 
     await registry.load("/project", cache, source);
 
-    expect(execCalls).to.include("git checkout dev");
+    expect(execCalls).to.include("git checkout dev --");
   });
 });
 
@@ -141,7 +142,7 @@ describe("GitDownloader", () => {
       if (command === "git fetch") {
         return { stdout: "", stderr: "", code: 0 };
       }
-      if (command === "git checkout develop") {
+      if (command === "git checkout --force develop --") {
         return { stdout: "", stderr: "", code: 0 };
       }
       if (command.startsWith("git rev-parse origin/develop")) {
@@ -170,9 +171,9 @@ describe("GitDownloader", () => {
     const result = await registry.load("/project", cache, source);
 
     expect(result).to.have.length(1);
-    expect(cache.getVersion(cacheKey)).to.equal("git:develop:newcommit");
+    expect(cache.getVersion(cacheKey)).to.match(/^git:develop:newcommit:/);
     expect(execCalls).to.include("git fetch");
-    expect(execCalls).to.include("git checkout develop");
+    expect(execCalls).to.include("git checkout --force develop --");
     expect(execCalls).to.include("git reset --hard origin/develop");
     expect(execCalls).to.include("npm install");
   });
@@ -198,7 +199,8 @@ describe("GitDownloader", () => {
       if (command === "git fetch") {
         throw new Error("network error");
       }
-      return { stdout: "", stderr: "", code: 0 };
+      const stdout = command.startsWith("git rev-parse") ? "oldcommit" : "";
+      return { stdout, stderr: "", code: 0 };
     };
 
     const registry = new DownloaderRegistry();

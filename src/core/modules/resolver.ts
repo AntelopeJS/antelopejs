@@ -11,6 +11,7 @@ import {
   type BindingGraph,
   type CanonicalPackage,
   InterfaceInstances,
+  neutralizeInterfaceAsyncProxies,
   ObservableMap,
   PathOwnerIndex,
   type PathOwnerRoot,
@@ -21,6 +22,8 @@ import type { PathMapper } from "./path-mapper";
 export interface ModuleRef {
   id: string;
   manifest: ModuleManifest;
+  /** The execution context of the module's running generation. */
+  contextOwner?: string;
 }
 
 interface ResolverParent {
@@ -138,6 +141,22 @@ export class Resolver {
     return this.instances.locate(result.instance, resolvedPath) ?? resolvedPath;
   }
 
+  /**
+   * Whether `parent` is a file of this project, or the code that runs is the
+   * generation of a module this project holds.
+   */
+  ownsImporter(parent?: ResolverParent): boolean {
+    if (parent?.filename && this.owners.findOwner(parent.filename)) {
+      return true;
+    }
+    const context = getModuleContext();
+    const module = context && this.modulesById.get(context.module);
+    return (
+      module?.contextOwner !== undefined &&
+      module.contextOwner === context?.owner
+    );
+  }
+
   ownsResolutionContext(_request: string, parent?: ResolverParent): boolean {
     if (this.contextOwner()) {
       return true;
@@ -192,6 +211,30 @@ export class Resolver {
       },
       load,
     );
+  }
+
+  /**
+   * Runs `load`, which loads the file `filePath` of the interface instance
+   * `instance`. When nothing provides the interface, a file loaded for the
+   * first time gets calls that reject, as the files loaded at startup did.
+   */
+  loadInstanceFile<T>(instance: string, filePath: string, load: () => T): T {
+    const isFirstLoad = !Object.hasOwn(require.cache, filePath);
+    const loaded = load();
+    const module = Object.hasOwn(require.cache, filePath)
+      ? require.cache[filePath]
+      : undefined;
+    const descriptor = this.instances.describe(instance);
+    if (
+      isFirstLoad &&
+      module &&
+      descriptor &&
+      !descriptor.provider &&
+      this.stubbedInterfacePackages.has(descriptor.interfaceName)
+    ) {
+      neutralizeInterfaceAsyncProxies(module, descriptor.interfaceName);
+    }
+    return loaded;
   }
 
   /**

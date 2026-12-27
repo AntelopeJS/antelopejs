@@ -74,16 +74,29 @@ export function restoreModules(
   this.rebuildAssociations();
 }
 
+/**
+ * Drops the modules `ids`, or keeps them all, destroyed, when the bindings of
+ * the others do not hold without them, as when one of them replaced the
+ * provider a running module is bound to. Every later load would then fail.
+ */
 export function discardModules(
   this: ManagerContext,
   ids: readonly string[],
 ): void {
+  const all = [...this.loaded];
+  ids.forEach((id) => this.loaded.delete(id));
+  try {
+    this.rebuildAssociations();
+  } catch {
+    this.loaded.clear();
+    all.forEach(([id, entry]) => this.loaded.set(id, entry));
+    this.rebuildAssociations();
+    return;
+  }
   for (const id of ids) {
     this.isolation.forget(id);
-    this.loaded.delete(id);
     this.registry.unregister(id);
   }
-  this.rebuildAssociations();
 }
 
 export function listModules(this: ManagerContext): string[] {

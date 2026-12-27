@@ -91,7 +91,9 @@ export async function hasInstalledDependencies(
   return installed.every(Boolean);
 }
 
-function normalizeCommands(installCommand?: ModuleInstallCommand): string[] {
+export function normalizeCommands(
+  installCommand?: ModuleInstallCommand,
+): string[] {
   if (!installCommand) {
     return [];
   }

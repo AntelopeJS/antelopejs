@@ -1,3 +1,4 @@
+import { Events } from "@antelopejs/interface-core/modules";
 import { expect } from "chai";
 import assert from "node:assert/strict";
 import sinon from "sinon";
@@ -58,6 +59,33 @@ describe("ModuleLifecycle", () => {
     expect(lifecycle.state).to.equal(ModuleState.Loaded);
 
     expect(calls).to.deep.equal(["construct", "start", "stop", "destroy"]);
+  });
+
+  it("announces each transition once the module is in its new state", async () => {
+    const lifecycle = new ModuleLifecycle(MODULE_ID, MODULE_VERSION);
+    lifecycle.setCallbacks({});
+    const states: ModuleState[] = [];
+    const record = () => states.push(lifecycle.state);
+    const events = [
+      Events.ModuleConstructed,
+      Events.ModuleStarted,
+      Events.ModuleStopped,
+      Events.ModuleDestroyed,
+    ];
+    events.forEach((event) => event.register(record));
+
+    await lifecycle.construct({});
+    await lifecycle.start();
+    await lifecycle.stop();
+    await lifecycle.destroy();
+    events.forEach((event) => event.unregister(record));
+
+    expect(states).to.deep.equal([
+      ModuleState.Constructed,
+      ModuleState.Active,
+      ModuleState.Constructed,
+      ModuleState.Loaded,
+    ]);
   });
 
   it("should ignore start/stop when in the wrong state", async () => {

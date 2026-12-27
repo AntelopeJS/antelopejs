@@ -428,6 +428,39 @@ describe("PackageDownloader", () => {
     expect(cache.entries()).to.deep.equal([["pkg@1.0.0", "1.0.0"]]);
   });
 
+  it("asks the registry again after a lookup that failed", async () => {
+    const fs = new InMemoryFileSystem();
+    await fs.writeFile(
+      "/cache/pkg@1.2.0/package.json",
+      JSON.stringify({ name: "pkg", version: "1.2.0" }),
+    );
+    const cache = new ModuleCache("/cache", fs);
+    await cache.load();
+    let isRegistryUp = false;
+    const registry = new DownloaderRegistry();
+    registerPackageDownloader(registry, {
+      fs,
+      exec: async () =>
+        isRegistryUp
+          ? { stdout: '"1.2.0"', stderr: "", code: 0 }
+          : { stdout: "", stderr: "ECONNREFUSED", code: 1 },
+    });
+    const source: ModuleSourcePackage = {
+      type: "package",
+      package: "pkg",
+      version: "^1.0.0",
+      id: "pkg",
+    };
+    await registry.load("/project", cache, source).catch(() => undefined);
+    isRegistryUp = true;
+    await cache.commitVersion("pkg@1.2.0", "1.2.0");
+    await cache.commitVersion("pkg@1.9.9", "1.9.9");
+
+    const [loaded] = await registry.load("/project", cache, source);
+
+    expect(loaded.manifest.version).to.equal("1.2.0");
+  });
+
   it("throws when the registry is unreachable and nothing satisfying is cached", async () => {
     const fs = new InMemoryFileSystem();
     const cache = new ModuleCache("/cache", fs);

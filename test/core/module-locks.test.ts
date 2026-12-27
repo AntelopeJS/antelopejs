@@ -174,6 +174,33 @@ describe("ModuleLockStore atomic write", () => {
     ).to.deep.equal(["api@1.5.0"]);
   });
 
+  it("holds the previous record or the new one at every step of a replacement", async () => {
+    const steps: (string | undefined)[] = [];
+    class ObservedFileSystem extends NodeFileSystem {
+      private async observe(): Promise<void> {
+        steps.push((await new ModuleLockStore(project).read(API))?.content);
+      }
+
+      override async rm(...args: Parameters<NodeFileSystem["rm"]>) {
+        await super.rm(...args);
+        await this.observe();
+      }
+
+      override async rename(from: string, to: string) {
+        await super.rename(from, to);
+        await this.observe();
+      }
+    }
+    await new ModuleLockStore(project).write(lockRecord("1.5.0", "lock: a"));
+
+    await new ModuleLockStore(project, new ObservedFileSystem()).write(
+      lockRecord("1.5.0", "lock: b"),
+    );
+
+    expect(steps).to.not.include(undefined);
+    expect(steps.at(-1)).to.equal("lock: b");
+  });
+
   it("replaces a record whose lockfile name changed", async () => {
     const store = new ModuleLockStore(project);
     await store.write(lockRecord("1.5.0", "lock: a"));

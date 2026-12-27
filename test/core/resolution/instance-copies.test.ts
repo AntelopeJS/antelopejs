@@ -18,7 +18,7 @@ import {
   removeInstanceCopy,
 } from "../../../src/core/resolution";
 import { isNumber, isObject } from "../../../src/utils";
-import { readText } from "../../helpers/temp";
+import { listDirectory, readText } from "../../helpers/temp";
 
 interface StatefulModule {
   state: { id: number };
@@ -167,6 +167,21 @@ describe("instance copies", () => {
     expect(load(copy).dependency).to.not.equal(load(original).dependency);
     expect(report.followedLinks).to.deep.equal([
       path.join("node_modules", "dependency"),
+    ]);
+  });
+
+  it("leaves the folder of the copies out of a copy made inside the original", () => {
+    const original = path.join(root, "module");
+    writeStatefulPackage(original);
+    const copies = path.join(original, "cache");
+    const copy = path.join(copies, "copy");
+
+    createInstanceCopy(original, copy, { skippedFolder: copies });
+
+    expect(listDirectory(copy).sort()).to.deep.equal([
+      "index.js",
+      "package.json",
+      "state.js",
     ]);
   });
 
