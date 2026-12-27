@@ -29,6 +29,32 @@ import * as tsConfigFile from "./ts-config-file";
 
 export type { LoadedConfig } from "./config-fields";
 
+/**
+ * `config` with each version-string module that `environment` gives an object
+ * for as an object too, so that merging keeps its version.
+ */
+function withMergeableModules(
+  config: AntelopeConfig,
+  environment: Partial<AntelopeConfig>,
+): AntelopeConfig {
+  const { modules } = config;
+  const changes = new Map(Object.entries(environment.modules ?? {}));
+  if (!modules) {
+    return config;
+  }
+  return {
+    ...config,
+    modules: Object.fromEntries(
+      Object.entries(modules).map(([name, entry]) => [
+        name,
+        isString(entry) && isObject(changes.get(name))
+          ? { version: entry }
+          : entry,
+      ]),
+    ),
+  };
+}
+
 export class ConfigLoader {
   private parser = new ConfigParser();
 
@@ -58,7 +84,10 @@ export class ConfigLoader {
         ? rawConfig.environments[environment]
         : undefined;
     if (environmentConfig) {
-      config = mergeDeep(config, environmentConfig);
+      config = mergeDeep(
+        withMergeableModules(config, environmentConfig),
+        environmentConfig,
+      );
     }
 
     config.cacheFolder = config.cacheFolder ?? DEFAULT_CACHE_DIR;
