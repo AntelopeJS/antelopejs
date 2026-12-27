@@ -73,6 +73,21 @@ function countOccurrences(output: string, needle: string): number {
         expect(output.stdout).to.equal("");
       });
 
+      it("keeps the token a module prints, and hides one in a command core runs", () => {
+        setupAntelopeProjectLogging({ enabled: true });
+        const address = "http://localhost:3001/onboarding?token=";
+
+        const output = captureOutput(() => {
+          Logging.Warn(`open ${address}module-token`);
+          new Logging.Channel("loader.git").Warn(`clone ${address}git-token`);
+          new Logging.Channel("cli.command").Warn(`run ${address}cli-token`);
+        });
+
+        expect(output.stdout).to.contain(`open ${address}module-token`);
+        expect(output.stdout).to.contain(`clone ${address}***`);
+        expect(output.stdout).to.contain(`run ${address}***`);
+      });
+
       it("should keep each level on its stream while a task is running", () => {
         setupAntelopeProjectLogging({ enabled: true });
         const tasks = getProcessTasks();

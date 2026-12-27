@@ -18,6 +18,8 @@ const DEFAULT_DATE_FORMAT = "yyyy-MM-dd HH:mm:ss";
 const CORE_MODULE_NAME = "core";
 const DEFAULT_FORMATTER_KEY = "default";
 const DEFAULT_LEVEL_NAME = "LOG";
+/** The channels on which core logs the commands and remotes it handles. */
+const COMMAND_CHANNEL = /^(?:loader|cli)(?:\.|$)/;
 const LOG_SUFFIX = "{{chalk.reset}}{{chalk.dim}} {{chalk.reset}} {{ARGS}}";
 
 export const levelNames = new Map([
@@ -200,8 +202,15 @@ function logChannel(levelId: number): OutputChannel {
   return levelId >= levelMap.error ? route.error : route.standard;
 }
 
+/**
+ * Writes one log line. Only core's own command lines are redacted: a module
+ * may print a token on purpose, as the DMS does with its setup address.
+ */
 function writeLogLine(log: Log, module?: string): void {
-  const message = redactSecrets(formatLogLine(log, module));
+  const line = formatLogLine(log, module);
+  const message = COMMAND_CHANNEL.test(log.channel)
+    ? redactSecrets(line)
+    : line;
   const stream = processStreams()[logChannel(log.levelId)];
   getProcessTasks().write(stream, `${message}\n`);
 }
