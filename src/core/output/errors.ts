@@ -63,7 +63,7 @@ export function describeMissingInput(input: MissingInput): CliProblem {
   const answers = input.flags.length > 1 ? "answers" : "an answer";
   return {
     title: NEEDS_INPUT_TITLE,
-    reason: `${input.command} needs ${answers} it cannot ask for when stdin is not a terminal or CI is set.`,
+    reason: `${input.command} needs ${answers} it cannot ask for when stdin or stderr is not a terminal, or CI is set.`,
     fixes: input.fixes ?? defaultFixes(input),
     exitCode: USAGE_EXIT_CODE,
   };
