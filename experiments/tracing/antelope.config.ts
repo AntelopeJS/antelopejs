@@ -42,7 +42,7 @@ export default defineConfig({
     api: {
       source: moduleSource(
         "api",
-        "experiment/ant-4096-opentelemetry-sdk",
+        "experiment/ant-4096-tracing-demo",
         process.env.DEMO_API,
       ),
       config: {
