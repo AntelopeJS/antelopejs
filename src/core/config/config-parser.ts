@@ -117,22 +117,31 @@ export class ConfigParser {
     return this.processObject(config, flatValues);
   }
 
+  /**
+   * The text of each value by its full path, and by its bare key too when it
+   * is outside every list.
+   */
   private flattenConfig(
     value: ConfigValue,
     prefix = "",
     result = new Map<string, string>(),
+    isInList = false,
   ): Map<string, string> {
-    if (!isObject(value)) {
+    if (!isObject(value) && !Array.isArray(value)) {
       return result;
     }
-    for (const [key, item] of Object.entries(value)) {
+    const isListed = isInList || Array.isArray(value);
+    const entries: [string, unknown][] = Object.entries(value);
+    for (const [key, item] of entries) {
       const fullKey = prefix ? `${prefix}.${key}` : key;
 
       if (isString(item) || isNumber(item) || isBoolean(item)) {
-        result.set(key, String(item));
+        if (!isListed) {
+          result.set(key, String(item));
+        }
         result.set(fullKey, String(item));
-      } else if (isObject(item)) {
-        this.flattenConfig(item, fullKey, result);
+      } else {
+        this.flattenConfig(item, fullKey, result, isListed);
       }
     }
 

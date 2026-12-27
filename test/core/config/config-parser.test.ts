@@ -566,3 +566,17 @@ describe("ConfigParser templates that reference a template", () => {
     ).to.have.property("url", "http://${@api.HOST}/x");
   });
 });
+
+describe("ConfigParser templates that reach into a list", () => {
+  it("reads an entry by its index and leaves bare keys to values outside lists", () => {
+    expect(
+      new ConfigParser().processTemplates({
+        port: 1,
+        issuers: [{ audience: "web", port: 2 }, "plain"],
+        audience: "${issuers.0.audience}",
+        second: "${issuers.1}",
+        barePort: "${port}",
+      }),
+    ).to.deep.include({ audience: "web", second: "plain", barePort: 1 });
+  });
+});
