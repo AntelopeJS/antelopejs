@@ -155,6 +155,11 @@ export class Module {
     return this.lifecycle.state;
   }
 
+  /** What tells this generation of the module from every other one in the process. */
+  get contextOwner(): string | undefined {
+    return this.executionContext.owner;
+  }
+
   private diagnosticsContext(): ModuleDiagnosticsContext {
     return moduleDiagnosticsContext(this.id, this.version);
   }

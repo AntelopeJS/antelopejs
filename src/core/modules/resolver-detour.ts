@@ -193,17 +193,27 @@ class ResolverDetourCoordinator {
     };
   }
 
+  /**
+   * The resolver of the project a request comes from. With several projects,
+   * the one that owns the importing file or the running module generation
+   * wins, since two projects can hold modules of the same id.
+   */
   private findResolver(
     request: string,
     parent: ResolveParent,
   ): Resolver | undefined {
-    for (let index = this.leases.length - 1; index >= 0; index -= 1) {
-      const resolver = this.leases[index].resolver;
-      if (resolver.ownsResolutionContext(request, parent ?? undefined)) {
-        return resolver;
-      }
+    if (this.leases.length <= 1) {
+      return this.leases.at(0)?.resolver;
     }
-    return this.leases.at(-1)?.resolver;
+    const importer = parent ?? undefined;
+    const newestFirst = this.leases.map(({ resolver }) => resolver).reverse();
+    return (
+      newestFirst.find((resolver) => resolver.ownsImporter(importer)) ??
+      newestFirst.find((resolver) =>
+        resolver.ownsResolutionContext(request, importer),
+      ) ??
+      newestFirst[0]
+    );
   }
 
   private releaseHooks(): void {

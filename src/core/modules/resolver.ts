@@ -21,6 +21,8 @@ import type { PathMapper } from "./path-mapper";
 export interface ModuleRef {
   id: string;
   manifest: ModuleManifest;
+  /** The execution context of the module's running generation. */
+  contextOwner?: string;
 }
 
 interface ResolverParent {
@@ -136,6 +138,22 @@ export class Resolver {
       return resolvedPath;
     }
     return this.instances.locate(result.instance, resolvedPath) ?? resolvedPath;
+  }
+
+  /**
+   * Whether `parent` is a file of this project, or the code that runs is the
+   * generation of a module this project holds.
+   */
+  ownsImporter(parent?: ResolverParent): boolean {
+    if (parent?.filename && this.owners.findOwner(parent.filename)) {
+      return true;
+    }
+    const context = getModuleContext();
+    const module = context && this.modulesById.get(context.module);
+    return (
+      module?.contextOwner !== undefined &&
+      module.contextOwner === context?.owner
+    );
   }
 
   ownsResolutionContext(_request: string, parent?: ResolverParent): boolean {
