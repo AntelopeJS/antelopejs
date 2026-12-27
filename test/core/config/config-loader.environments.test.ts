@@ -107,4 +107,19 @@ describe("ConfigLoader on environments, overrides and module files", () => {
       (await load(config, undefined, { API: "false" })).modules,
     ).to.have.property("api");
   });
+
+  const plainConfig = { name: "app", modules: { api: "1.0.0" } };
+
+  it("names the file that is not valid JSON", async () => {
+    await fs.writeFile("/project/antelope.api.json", "{port: 1}");
+    await assert.rejects(load(plainConfig), /antelope\.api\.json/);
+  });
+
+  it("reads a file that starts with a byte order mark", async () => {
+    await fs.writeFile("/project/antelope.api.json", '\uFEFF{"port":1}');
+
+    expect((await load(plainConfig)).modules.api.config).to.deep.equal({
+      port: 1,
+    });
+  });
 });

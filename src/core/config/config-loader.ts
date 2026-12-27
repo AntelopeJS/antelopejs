@@ -29,6 +29,8 @@ import {
 } from "./config-paths";
 import * as tsConfigFile from "./ts-config-file";
 
+const BYTE_ORDER_MARK = /^\uFEFF/;
+
 export type { LoadedConfig } from "./config-fields";
 
 /**
@@ -103,6 +105,21 @@ function reachedPaths(
     );
   }
   return [];
+}
+
+function parseJsonFile(
+  filePath: string,
+  content: string,
+): ParsedJson | undefined {
+  try {
+    const parsed: unknown = JSON.parse(content.replace(BYTE_ORDER_MARK, ""));
+    return isParsedJson(parsed) ? parsed : undefined;
+  } catch (cause) {
+    throw new Error(
+      `${filePath} is not valid JSON: ${cause instanceof Error ? cause.message : String(cause)}`,
+      { cause },
+    );
+  }
 }
 
 export class ConfigLoader {
@@ -246,8 +263,8 @@ export class ConfigLoader {
     filePath: string,
   ): Promise<Record<string, ParsedJson>> {
     const content = await this.fs.readFileString(filePath);
-    const parsed: unknown = JSON.parse(content);
-    if (!isParsedJson(parsed)) {
+    const parsed = parseJsonFile(filePath, content);
+    if (parsed === undefined) {
       return {};
     }
     if (isObject(parsed)) {
