@@ -1,4 +1,4 @@
-import { access, constants } from "node:fs/promises";
+import { access, constants, stat } from "node:fs/promises";
 import { delimiter, dirname, join, resolve } from "node:path";
 
 import { WINDOWS_PLATFORM } from "../core/output";
@@ -52,7 +52,7 @@ function nodeExecutablePredicate(
   return async (target) => {
     try {
       await access(target, mode);
-      return true;
+      return (await stat(target)).isFile();
     } catch {
       return false;
     }
