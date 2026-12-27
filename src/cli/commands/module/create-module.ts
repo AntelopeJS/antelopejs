@@ -100,14 +100,18 @@ async function installDependencies(
   savePackageManagerToPackageJson(packageManager, moduleRoot);
   const installSpinner = new Spinner("Installing dependencies");
   await installSpinner.start();
-  const installCmd = await getInstallCommand(
-    moduleRoot,
-    false,
-    undefined,
-    "update",
-  );
-  await ExecuteCMD(installCmd, { cwd: moduleRoot });
-  await installSpinner.succeed("Dependencies installed");
+  try {
+    const installCmd = await getInstallCommand(
+      moduleRoot,
+      false,
+      undefined,
+      "update",
+    );
+    await ExecuteCMD(installCmd, { cwd: moduleRoot });
+    await installSpinner.succeed("Dependencies installed");
+  } finally {
+    await installSpinner.stop();
+  }
 }
 
 async function initializeGitRepository(modulePath: string): Promise<void> {
@@ -181,10 +185,14 @@ async function populateModule(
 ): Promise<void> {
   const copySpinner = new Spinner(`Creating module from template`);
   await copySpinner.start();
-  await copyTemplate(answers.template, modulePath);
-  await copySpinner.succeed(
-    `Module created successfully at ${getProcessPalette().dim(path.resolve(modulePath))}`,
-  );
+  try {
+    await copyTemplate(answers.template, modulePath);
+    await copySpinner.succeed(
+      `Module created successfully at ${getProcessPalette().dim(path.resolve(modulePath))}`,
+    );
+  } finally {
+    await copySpinner.stop();
+  }
   addInterfaceDependencies(modulePath, answers.interfaces);
   await installDependencies(
     modulePath,

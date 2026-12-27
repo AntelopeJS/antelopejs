@@ -7,6 +7,7 @@ import { commandsProjectInitCommand as cmdInit } from "../../../../../src/cli";
 import {
   CANCELLED_EXIT_CODE,
   commandModule as command,
+  getProcessTasks,
   runWithErrorBoundary,
 } from "../../../../../src/core/output";
 import { collectStderr } from "../../../../helpers/capture-output";
@@ -77,6 +78,7 @@ describe("project init interrupted while it installs", () => {
 
     expect(process.exitCode).to.equal(CANCELLED_EXIT_CODE);
     expect(existsSync(projectDir)).to.equal(false);
+    expect(getProcessTasks().hasRunningTasks()).to.equal(false);
     expect(feedback())
       .to.include("Cancelled")
       .and.not.include("npm was interrupted");
