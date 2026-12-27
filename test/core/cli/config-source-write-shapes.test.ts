@@ -102,6 +102,21 @@ describe("writeConfig on the shapes an antelope.config.ts takes", () => {
   }
 });
 
+describe("writeConfig on a value the same object sets again", () => {
+  const { refusedChange } = useConfigFile();
+
+  it("refuses to change a value before a computed key that may set it", async () => {
+    const { problem } = await refusedChange(
+      'export default { name: "old", [["na", "me"].join("")]: "shop" };\n',
+      (config) => {
+        config.name = "mail";
+      },
+    );
+
+    expect(problem.reason).to.include("computed");
+  });
+});
+
 describe("writeConfig on the comments around what it changes", () => {
   const { writeChange, refusedChange } = useConfigFile();
 

@@ -21,7 +21,7 @@ const UNSUPPORTED_EXPORT_REASON =
 const NOT_A_LITERAL_REASON =
   "The value there is not a plain literal, so the command cannot change it without replacing source code with evaluated values.";
 const SET_AGAIN_REASON =
-  "The same object holds the key twice, or a spread or computed key that may set it, so it could still be there once the command removed one entry.";
+  "The same object holds the key twice, or a spread or computed key that may set it, so the change could be without effect.";
 const HOLDS_COMMENTS_REASON =
   "The value there holds comments, which the command would delete by writing the value again.";
 
@@ -339,6 +339,10 @@ function editFor(
     string: isString(change.value) ? change.value : undefined,
   };
   if (property && ts.isPropertyAssignment(property)) {
+    const later = parent.properties.slice(parent.properties.indexOf(property));
+    if (later.slice(1).some((member) => maySet(ts, member, key))) {
+      throw refusal(context, change, SET_AGAIN_REASON);
+    }
     const node = unwrapExpression(ts, property.initializer);
     if (!isPlainLiteral(ts, node)) throw refusal(context, change);
     if (holdsComments(context, node)) {
