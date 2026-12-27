@@ -85,6 +85,7 @@ describe("Inherited process runner", () => {
     const result = runInheritedProcess("ajs-dms", [], {
       processRunner: runner,
       signalTarget,
+      isTerminalInput: false,
     });
     signalTarget.emit("SIGINT");
 
@@ -96,6 +97,26 @@ describe("Inherited process runner", () => {
     expect(await result).to.equal(130);
     expect(signalTarget.listenerCount("SIGINT")).to.equal(0);
     expect(signalTarget.listenerCount("SIGTERM")).to.equal(0);
+  });
+
+  it("leaves SIGINT to the terminal, which already sends it to the child", async () => {
+    const { runner, kills, close } = createControllableProcessRunner();
+    const signalTarget = createSignalTarget();
+
+    const result = runInheritedProcess("ajs-dms", [], {
+      processRunner: runner,
+      signalTarget,
+      isTerminalInput: true,
+    });
+    const interruptListeners = signalTarget.listenerCount("SIGINT");
+    signalTarget.emit("SIGINT");
+    signalTarget.emit("SIGTERM");
+    signalTarget.emit("SIGHUP");
+    close(130);
+
+    expect(await result).to.equal(130);
+    expect(interruptListeners).to.equal(1);
+    expect(kills).to.deep.equal(["SIGTERM", "SIGHUP"]);
   });
 
   it("rejects when the child cannot be spawned", async () => {
