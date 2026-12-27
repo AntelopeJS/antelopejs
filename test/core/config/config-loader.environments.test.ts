@@ -1,5 +1,9 @@
-import type { AntelopeConfig } from "@antelopejs/interface-core/config";
+import type {
+  AntelopeConfig,
+  AntelopeModuleConfig,
+} from "@antelopejs/interface-core/config";
 import { expect } from "chai";
+import assert from "node:assert/strict";
 import sinon from "sinon";
 
 import {
@@ -63,5 +67,44 @@ describe("ConfigLoader on environments, overrides and module files", () => {
     expect(
       (await load(config, "production", { DB_URL: "x" })).modules.db.config,
     ).to.deep.equal({ url: "x" });
+  });
+
+  const overridingApi = (
+    field: string,
+    module: string | AntelopeModuleConfig,
+  ) => ({
+    name: "app",
+    modules: { api: module },
+    envOverrides: { API: `modules.api.${field}` },
+  });
+
+  for (const module of ["1.0.0", { version: "1.0.0" }]) {
+    it(`sets the version of a module declared as ${JSON.stringify(module)}`, async () => {
+      const { modules } = await load(
+        overridingApi("version", module),
+        undefined,
+        {
+          API: "2.0.0",
+        },
+      );
+
+      expect(modules.api.source).to.deep.equal({
+        type: "package",
+        package: "api",
+        version: "2.0.0",
+      });
+    });
+  }
+
+  it("refuses to disable a module instead of loading it anyway", async () => {
+    const config = overridingApi("disabled", { version: "1.0.0" });
+    await assert.rejects(
+      load(config, undefined, { API: "true" }),
+      /cannot disable a module/,
+    );
+    sinon.restore();
+    expect(
+      (await load(config, undefined, { API: "false" })).modules,
+    ).to.have.property("api");
   });
 });

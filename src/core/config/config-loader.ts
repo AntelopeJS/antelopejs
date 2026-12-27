@@ -57,6 +57,9 @@ function withMergeableModules(
   };
 }
 
+/** The texts of a variable mapped to `disabled` that leave a module enabled. */
+const KEPT_ENABLED = new Set<string | undefined>([undefined, "false"]);
+
 interface OverrideScope {
   /** The modules of the selected environment, the disabled ones included. */
   modules: Record<string, string | ModuleEntryConfig>;
@@ -77,11 +80,17 @@ function reachedPaths(
   { modules, loaded, declaredNames, variables }: OverrideScope,
 ): string[] {
   const [root, id, field] = path.split(".");
-  if (
-    root !== "modules" ||
-    Object.hasOwn(loaded, id) ||
-    !declaredNames.has(id)
-  ) {
+  if (root === "modules" && Object.hasOwn(loaded, id)) {
+    if (field === "disabled" && !KEPT_ENABLED.has(variables(name, path))) {
+      throw new Error(
+        `Environment variable '${name}' overrides '${path}', but the environment cannot disable a module. Set 'disabled: true' in the configuration file.`,
+      );
+    }
+    const isPackageVersion =
+      path === `modules.${id}.version` && loaded[id].source?.type === "package";
+    return [isPackageVersion ? `modules.${id}.source.version` : path];
+  }
+  if (root !== "modules" || !declaredNames.has(id)) {
     return [path];
   }
   if (
