@@ -1,5 +1,5 @@
 import { access, constants } from "node:fs/promises";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 
 import { WINDOWS_PLATFORM } from "../core/output";
 
@@ -150,6 +150,26 @@ export async function findExecutable(
     searchDirectories(options.path ?? process.env.PATH ?? ""),
     lookupInputs(name, options),
   );
+}
+
+/**
+ * Resolves the executable installed outside the project: the one in `PATH`,
+ * without the `node_modules/.bin` directories of the project, which `npx` and
+ * package scripts add to it.
+ */
+export async function resolveGlobalExecutable(
+  name: string,
+  options: ExecutableLookupOptions = {},
+): Promise<ResolvedExecutable | undefined> {
+  const cwd = options.cwd ?? process.cwd();
+  const local = new Set(localBinDirectories(cwd));
+  const found = await findInDirectories(
+    searchDirectories(options.path ?? process.env.PATH ?? "").filter(
+      (directory) => !local.has(resolve(cwd, directory)),
+    ),
+    lookupInputs(name, options),
+  );
+  return found ? { path: found, source: PATH_EXECUTABLE_SOURCE } : undefined;
 }
 
 /**

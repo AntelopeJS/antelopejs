@@ -16,6 +16,7 @@ import {
   LOCAL_EXECUTABLE_SOURCE,
   PATH_EXECUTABLE_SOURCE,
   resolveExecutable,
+  resolveGlobalExecutable,
   type ExecutableLookup,
   type ExecutableSource,
 } from "./executable-lookup";
@@ -237,7 +238,10 @@ async function updatePackage(
 async function listGlobalUpdateTargets(
   dependencies: PluginManagementDependencies,
 ): Promise<string[]> {
-  const statuses = await getPluginStatuses(dependencies);
+  const statuses = await getPluginStatuses({
+    ...dependencies,
+    lookupExecutable: dependencies.lookupExecutable ?? resolveGlobalExecutable,
+  });
   return [
     CORE_PACKAGE_NAME,
     ...statuses
