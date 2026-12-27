@@ -78,6 +78,24 @@ async function tearDown(): Promise<void> {
   cleanupTempDir(root);
 }
 
+describe("a module replaced while the project runs", () => {
+  beforeEach(setUp);
+  afterEach(tearDown);
+
+  it("reloads a module that the host configured", async () => {
+    const versioned = (version: string) =>
+      moduleFiles("m", `exports.start = () => { ${LOG}.push("${version}"); };`);
+    await project("app", versioned("v1"), {
+      modules: { m: { path: "m" } },
+    }).start();
+    writeFiles(path.join(root, "app"), versioned("v2"));
+
+    await ReloadModule("m");
+
+    expect(log).to.deep.equal(["v1", "v2"]);
+  });
+});
+
 describe("two runtimes in one process", () => {
   beforeEach(setUp);
   afterEach(tearDown);

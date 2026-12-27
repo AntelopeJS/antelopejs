@@ -1,4 +1,7 @@
-import type { ModuleSource } from "@antelopejs/interface-core/config";
+import type {
+  ModuleSource,
+  ModuleSourceLocal,
+} from "@antelopejs/interface-core/config";
 import path from "node:path";
 
 import { resolvePackage } from "../../utils";
@@ -104,7 +107,11 @@ async function createEmbeddedEntries(
   const entries = await Promise.all(
     modules.map(async ([name, moduleConfig]) => {
       const folder = getModuleFolder(name, moduleConfig, projectFolder);
-      const source: ModuleSource = { type: "local", id: name };
+      const source: ModuleSourceLocal = {
+        type: "local",
+        id: name,
+        path: folder,
+      };
       const manifest = await ModuleManifest.create(folder, source, name, fs);
       return { manifest, config: buildEntryConfig(moduleConfig) };
     }),
