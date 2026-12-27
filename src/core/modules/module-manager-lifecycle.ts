@@ -162,6 +162,9 @@ export async function startModules(
   this: ManagerContext,
   modules: ManagedModule[],
 ): Promise<void> {
+  if (this.closed) {
+    return;
+  }
   modules.forEach(({ module }) => {
     this.trackModuleStart(module.id);
   });

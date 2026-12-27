@@ -203,6 +203,34 @@ exports.destroy = async () => { throw new Error("destroy"); };`;
     expect(log).to.deep.equal(["start", "start"]);
     expect((await GetModuleInfo("m")).status).to.equal("active");
   });
+
+  it("reports no started modules once the project is stopping", async () => {
+    const slowStop = (ms: number) =>
+      `exports.stop = () => new Promise((r) => setTimeout(r, ${ms}));`;
+    const runtime = project(
+      "app",
+      {
+        ...moduleFiles("m", slowStop(100)),
+        ...moduleFiles("db", slowStop(200)),
+      },
+      { modules: { db: { path: "db" } } },
+    );
+    await runtime.start();
+    await load("m");
+    const onStarted = () => log.push("started");
+    const onStopping = () => log.push("stopping");
+    Events.ModulesStarted.register(onStarted);
+    Events.ModulesStopping.register(onStopping);
+
+    const reload = ReloadModule("m");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await Promise.allSettled([runtime.stop(), reload]);
+    Events.ModulesStarted.unregister(onStarted);
+    Events.ModulesStopping.unregister(onStopping);
+
+    expect(log).to.include("stopping");
+    expect(log.slice(log.indexOf("stopping"))).to.not.include("started");
+  });
 });
 
 describe("a provider replaced while other modules use it", () => {
