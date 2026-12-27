@@ -33,7 +33,10 @@ import {
 } from "../../../../core/output";
 import { writeConfig } from "../../../common";
 import { scopedCommand } from "../../shared/next-steps";
-import { resolveProjectContext } from "../../shared/project-command";
+import {
+  type ProjectContext,
+  resolveProjectContext,
+} from "../../shared/project-command";
 import { isObject, isString } from "../../../../utils";
 import { createModuleRegistry, openModuleCache } from "./module-locks";
 
@@ -82,6 +85,8 @@ interface AddContext {
   registry: DownloaderRegistry;
   cache: ModuleCache;
   existingModules: LoadedConfig["modules"];
+  /** The entries of the configuration file, the disabled ones included. */
+  declaredModules: NonNullable<AntelopeConfig["modules"]>;
 }
 
 interface SourceReference {
@@ -100,8 +105,7 @@ function sourceReference(moduleConfig: ResolvedModuleConfig | string): string {
 
 async function createAddContext(
   options: AddOptions,
-  config: AntelopeConfig,
-  environment: string,
+  { config, environment, environmentConfig }: ProjectContext,
   locks: ModuleLockStore,
 ): Promise<AddContext> {
   const loader = new ConfigLoader(new NodeFileSystem());
@@ -111,6 +115,7 @@ async function createAddContext(
     registry: createModuleRegistry(locks, "record"),
     cache: await openModuleCache(options.project, config),
     existingModules: antelopeConfig.modules,
+    declaredModules: { ...config.modules, ...environmentConfig.modules },
   };
 }
 
@@ -154,6 +159,10 @@ async function addResolvedModule(
   const name = palette.bold(moduleName);
   if (Object.hasOwn(context.existingModules, moduleName)) {
     task.skip(`Skipped ${name}: already in the project`);
+    return { status: "skipped", moduleName };
+  }
+  if (Object.hasOwn(context.declaredModules, moduleName)) {
+    task.skip(`Skipped ${name}: already in the project, but disabled`);
     return { status: "skipped", moduleName };
   }
   task.update(`Downloading ${name}`);
@@ -205,14 +214,9 @@ export async function addModules(
   locks = new ModuleLockStore(path.resolve(options.project)),
 ): Promise<AddCommandResult> {
   const addOptions = { ...options, project: path.resolve(options.project) };
-  const { config, environment, environmentConfig } =
-    await resolveProjectContext(addOptions.project, options.env);
-  const context = await createAddContext(
-    addOptions,
-    config,
-    environment,
-    locks,
-  );
+  const project = await resolveProjectContext(addOptions.project, options.env);
+  const { config, environmentConfig } = project;
+  const context = await createAddContext(addOptions, project, locks);
   const outcomes = await Promise.all(
     modules.map((module) => addModule(module, context)),
   );
