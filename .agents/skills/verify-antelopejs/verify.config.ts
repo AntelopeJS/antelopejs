@@ -68,6 +68,7 @@ const config: VerifyConfig = {
       globs: [
         "src/index.ts",
         "src/core/cli/public.ts",
+        "src/core/embedded/**",
         "src/types/**",
         "src/cli/options.ts",
         "src/cli/commands/**/!(*-action|*-operations|*-usage|*-draft).ts",
