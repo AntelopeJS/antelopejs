@@ -1,17 +1,17 @@
 ---
 title: Get started
-description: Run your first module, understand its contract boundary, or embed AntelopeJS in an existing application.
+description: Run your first project, understand its contract boundary, or embed AntelopeJS in an existing application.
 mode: reference
 navigation: false
 ---
 
-AntelopeJS connects TypeScript modules through explicit interfaces. Start with a running local module, then add the capabilities your application needs.
+AntelopeJS connects TypeScript modules through explicit interfaces. Start with a running API, then replace or add the capabilities your application needs.
 
-## Run your first module
+## Run your first project
 
 1. [Install the CLI](/docs/get-started/installation) and check Node.js and Git.
-2. [Complete the quick start](/docs/get-started/quick-start) to see startup, shutdown, and a source reload.
-3. [Add an HTTP route](/docs/guides/api-routing) once you have a configured API provider.
+2. [Complete the quick start](/docs/get-started/quick-start) to run a todo API on PostgreSQL and read your rows with a token.
+3. [Add an HTTP route](/docs/guides/api-routing) to a project of your own.
 
 ## Understand the design
 
@@ -25,7 +25,7 @@ Install the AntelopeJS CLI and check your development environment.
 ::
 
 ::card{icon="i-ph-play" title="Quick start" to="/docs/get-started/quick-start"}
-Create a local module and see its lifecycle before you add external services.
+Create a todo API with PostgreSQL and token authentication, and call it.
 ::
 
 ::card{icon="i-ph-blueprint" title="Architecture" to="/docs/get-started/architecture"}

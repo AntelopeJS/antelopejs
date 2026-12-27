@@ -20,7 +20,7 @@ import {
   readBuildArtifactOrThrow,
   serializeModuleConfig,
 } from "./build-runtime";
-import { toModuleConfig } from "./module-loading";
+import { toModuleConfig } from "./module-config";
 import { isString } from "../../utils";
 
 const REBUILD_HINT = "Run 'ajs project build' to rebuild.";

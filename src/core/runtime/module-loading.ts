@@ -6,7 +6,7 @@ import { Logging } from "@antelopejs/interface-core/logging";
 
 import type { ExpandedModuleConfig } from "../config";
 import { NodeFileSystem } from "../filesystem";
-import type { ManagedModule, ModuleConfig, ModuleManager } from "../modules";
+import type { ManagedModule, ModuleManager } from "../modules";
 import {
   MissingModuleLockError,
   ModuleCache,
@@ -20,6 +20,7 @@ import {
   registerCoreInterfaces as registerInterfaces,
   registerCoreModuleInterface as registerModuleInterface,
 } from "./core-module-interface";
+import { toModuleConfig } from "./module-config";
 import {
   activateLoadedModules as activateModules,
   ensureGraphIsValid as validateGraph,
@@ -34,7 +35,6 @@ import type {
   LoaderContext,
   LoaderContextProvider,
   ModuleManifestEntry,
-  ModuleOverrideMap,
   NormalizedLoadedConfig,
 } from "./runtime-types";
 import type { InterfaceRangeConflict } from "../output";
@@ -97,35 +97,6 @@ export async function registerCoreInterfaces(
   manager: ModuleManager,
 ): Promise<ModuleManifest> {
   return registerInterfaces(manager);
-}
-
-export function buildModuleOverrides(
-  importOverrides?: ExpandedModuleConfig["importOverrides"],
-): ModuleOverrideMap {
-  const overrides: ModuleOverrideMap = new Map();
-  if (!importOverrides) {
-    return overrides;
-  }
-
-  importOverrides.forEach((override) => {
-    const existing = overrides.get(override.interface) ?? [];
-    existing.push({ module: override.source, id: override.id });
-    overrides.set(override.interface, existing);
-  });
-
-  return overrides;
-}
-
-export function toModuleConfig(
-  moduleConfig: ExpandedModuleConfig,
-): ModuleConfig {
-  return {
-    config: moduleConfig.config,
-    disabledExports: new Set<string>(moduleConfig.disabledExports ?? []),
-    importOverrides: buildModuleOverrides(moduleConfig.importOverrides),
-    exportPriority: new Map(Object.entries(moduleConfig.exportPriority ?? {})),
-    optional: moduleConfig.optional,
-  };
 }
 
 function buildManifestEntries(

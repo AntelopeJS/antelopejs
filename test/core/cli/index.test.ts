@@ -13,6 +13,7 @@ import {
   normalizeVerboseArguments,
   USAGE_EXIT_CODE,
 } from "../../../src/core/output";
+import * as logging from "../../../src/logging";
 import { expectInstanceOf, rejectionOf } from "./fixtures";
 
 const MAX_SUMMARY_LENGTH = 50;
@@ -179,6 +180,9 @@ async function parseDev(args: string[]): Promise<VerboseParse> {
 }
 
 describe("CLI --verbose parsing", () => {
+  beforeEach(() => sinon.stub(logging, "addChannelFilter"));
+  afterEach(() => sinon.restore());
+
   const MATRIX: [string[], string[]][] = [
     [["--verbose", "project", "dev"], ["*"]],
     [["project", "dev", "--verbose"], ["*"]],

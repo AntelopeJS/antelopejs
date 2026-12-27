@@ -10,7 +10,7 @@ import {
   ModuleManifest,
 } from "../modules";
 import type { TaskHandle } from "../output";
-import { ExecError, ExecuteCMD, runTask } from "../output";
+import { ExecError, ExecuteCMD, remoteFolderName, runTask } from "../output";
 import type { DownloaderRegistry } from "./registry";
 import type { CommandResult, CommandRunner } from "./types";
 import {
@@ -29,10 +29,6 @@ const SAFE_GIT_ARGUMENT = /^[A-Za-z0-9._:/@~-]+$/;
 export interface GitDownloaderDeps {
   fs?: IFileSystem;
   exec?: CommandRunner;
-}
-
-function urlToFile(url: string): string {
-  return url.replace(/[^a-zA-Z0-9_]/g, "_");
 }
 
 function assertSafeGitArgument(value: string, label: string): string {
@@ -371,7 +367,7 @@ export function registerGitDownloader(
     async (cache: ModuleCache, source: ModuleSourceGit) => {
       Logger.Debug(`Git loader called for ${source.remote}`);
       validateSource(source);
-      const name = urlToFile(source.remote);
+      const name = remoteFolderName(source.remote);
       Logger.Trace(`Starting Git module load for ${name}`);
       const folder = await cache.withDownloadLock(name, () =>
         loadRepo({

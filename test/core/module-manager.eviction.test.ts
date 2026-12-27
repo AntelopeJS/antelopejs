@@ -2,7 +2,7 @@ import { expect } from "chai";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { setImmediate as nextTask } from "node:timers/promises";
+import { setTimeout as pause } from "node:timers/promises";
 import v8 from "node:v8";
 import vm from "node:vm";
 import { ModuleManager } from "../../src/core/modules";
@@ -10,6 +10,25 @@ import { defined } from "../helpers/defined";
 import { manifestFixture, moduleFixture } from "../helpers/module-fixtures";
 
 v8.setFlagsFromString("--expose-gc");
+
+const COLLECTION_ATTEMPTS = 50;
+const COLLECTION_PAUSE_MS = 20;
+
+/**
+ * Whether forced collections free the object of `ref`. V8 optimizes hot
+ * functions on a background thread, and an optimization in progress holds the
+ * objects its function reached, so the first collections may keep them.
+ */
+async function isFreed(ref: WeakRef<object>): Promise<boolean> {
+  for (let attempt = 0; attempt < COLLECTION_ATTEMPTS; attempt++) {
+    await pause(COLLECTION_PAUSE_MS);
+    vm.runInNewContext("gc()");
+    if (ref.deref() === undefined) {
+      return true;
+    }
+  }
+  return false;
+}
 
 describe("ModuleManager eviction", () => {
   let root: string;
@@ -57,9 +76,7 @@ describe("ModuleManager eviction", () => {
     });
 
     manager.unrequireModuleFiles("reloaded");
-    await nextTask();
-    vm.runInNewContext("gc()");
 
-    expect(oldCopy.deref()).to.equal(undefined);
+    expect(await isFreed(oldCopy)).to.equal(true);
   });
 });

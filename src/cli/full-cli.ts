@@ -90,7 +90,8 @@ export function createCLI(version: string) {
     .addCommand(cmdUpdate())
     .addCommand(cmdPlugins())
     .addHelpText("before", describeVersion(version))
-    .addHelpText("after", describeHelpFooter);
+    .addHelpText("after", describeHelpFooter)
+    .hook("preAction", applyVerboseChannels);
   applyHelpConventions(program);
   return program;
 }
@@ -129,7 +130,6 @@ async function runProgram(program: Command): Promise<void> {
     normalizeVerboseArguments(process.argv.slice(USER_ARGUMENTS_START)),
     { from: "user" },
   );
-  applyVerboseChannels(program);
 }
 
 export const runCLI = async () => {

@@ -9,11 +9,13 @@ import path from "node:path";
 import type { ModuleDeclarationChanges } from "../config";
 import {
   listModuleDeclarations,
+  readExportPriority,
   removeModuleDeclaration,
   saveModuleDeclaration,
 } from "../config";
 import type { ModuleConfig, ModuleManager } from "../modules";
 import { ModuleManifest } from "../modules";
+import { buildModuleOverrides, listModuleOverrides } from "./module-config";
 import { activateLoadedModules } from "./module-interfaces";
 import { reloadLoadedModuleFromSource } from "./module-reloading";
 import type {
@@ -157,6 +159,8 @@ export function registerCoreModuleInterface(
           config: entry.config.config,
           disabledExports: [...(entry.config.disabledExports ?? new Set())],
           importOverrides: exportImportOverrides(entry.config.importOverrides),
+          connections: listModuleOverrides(entry.config.importOverrides),
+          exportPriority: Object.fromEntries(entry.config.exportPriority ?? []),
           localPath: entry.module.manifest.folder,
           status: getModuleStatus(entry.module),
         };
@@ -167,6 +171,18 @@ export function registerCoreModuleInterface(
         autostart = false,
       ) => {
         const source = toModuleSource(declaration.source);
+        const moduleConfig: ModuleConfig = {
+          config: declaration.config,
+          disabledExports: new Set(declaration.disabledExports ?? []),
+          importOverrides: declaration.connections
+            ? buildModuleOverrides(declaration.connections)
+            : mapImportOverrides(declaration.importOverrides),
+          exportPriority: new Map(
+            Object.entries(
+              readExportPriority(moduleId, declaration.exportPriority ?? {}),
+            ),
+          ),
+        };
         const loaderContext = await loadContext();
         const manifests = await loaderContext.registry.load(
           loaderContext.projectFolder,
@@ -179,12 +195,6 @@ export function registerCoreModuleInterface(
 
         await retireReplacedModules(manager, manifests);
         await onModulesRead?.(manifests);
-
-        const moduleConfig: ModuleConfig = {
-          config: declaration.config,
-          disabledExports: new Set(declaration.disabledExports ?? []),
-          importOverrides: mapImportOverrides(declaration.importOverrides),
-        };
 
         const created = manager.addModules(
           manifests.map((manifest) => ({ manifest, config: moduleConfig })),

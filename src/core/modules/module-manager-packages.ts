@@ -1,5 +1,6 @@
 import { compare, valid, validRange } from "semver";
 
+import { ModuleState } from "../../types";
 import {
   createLoadedFileMatcher,
   type ResolvedPackage,
@@ -30,11 +31,62 @@ function compareModuleIds(left: string, right: string): number {
   return left.localeCompare(right);
 }
 
+function hasRunningConsumer(
+  manager: ManagerContext,
+  packageName: string,
+): boolean {
+  return manager
+    .collectInterfacePackageConsumers(packageName)
+    .some(
+      ({ moduleId }) =>
+        manager.loaded.get(moduleId)?.module.state !== ModuleState.Loaded,
+    );
+}
+
+/**
+ * Forgets the stubs whose shared copy is no longer the one their consumers
+ * choose, with the instances evaluated from it.
+ */
+function dropOutdatedStubs(
+  manager: ManagerContext,
+  packageNames: string[],
+): void {
+  const outdated = packageNames.filter((packageName) => {
+    const stub = manager.stubbedInterfacePackages.get(packageName);
+    const chosen = chooseStubProvider(
+      manager.collectInterfacePackageConsumers(packageName),
+    );
+    return (
+      stub !== undefined &&
+      stub.canonicalPackage.realRoot !== chosen?.resolvedPackage.realRoot
+    );
+  });
+  if (outdated.length === 0) {
+    return;
+  }
+  for (const packageName of outdated) {
+    manager.stubbedInterfacePackages.delete(packageName);
+    manager.resolver.interfacePackages.delete(packageName);
+  }
+  manager.buildBindings();
+}
+
+/**
+ * Gives each stubbed interface package the copy its consumers share. A copy
+ * a running module already uses stays the shared one.
+ */
 export function registerStubbedInterfaces(
   this: ManagerContext,
   stubbed: UnresolvedInterface[],
 ): void {
-  const packageNames = new Set(stubbed.map((entry) => entry.interfacePackage));
+  const packageNames = [
+    ...new Set(stubbed.map((entry) => entry.interfacePackage)),
+  ].filter(
+    (packageName) =>
+      !this.stubbedInterfacePackages.has(packageName) ||
+      !hasRunningConsumer(this, packageName),
+  );
+  dropOutdatedStubs(this, packageNames);
   for (const packageName of packageNames) {
     const entries = stubbed.filter(
       (entry) => entry.interfacePackage === packageName,

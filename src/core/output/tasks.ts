@@ -5,6 +5,7 @@ import {
   processStreams,
 } from "./capabilities";
 import { createPalette, formatDuration, truncate } from "./format";
+import { redactSecrets } from "./redact";
 import { selectSymbols } from "./symbols";
 import type {
   MessageLevel,
@@ -316,7 +317,7 @@ export class TaskList {
     const frame = this.palette.cyan(this.symbols.spinner[this.frameIndex]);
     const lines = [...this.running].map(
       (task) =>
-        `${frame} ${truncate(task.label, width - 1, this.symbols.ellipsis)}`,
+        `${frame} ${truncate(redactSecrets(task.label), width - 1, this.symbols.ellipsis)}`,
     );
     this.writeRaw(this.feedback, `${lines.join(LINE_END)}${LINE_END}`);
     this.drawnLineCount = lines.length;

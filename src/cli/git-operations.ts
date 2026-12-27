@@ -3,7 +3,7 @@ import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { ExecError, ExecuteCMD } from "../core/output";
+import { ExecError, ExecuteCMD, remoteFolderName } from "../core/output";
 import {
   decodeGitManifest,
   decodeInterfaceManifest,
@@ -47,7 +47,7 @@ async function setupGit(
 }
 
 async function loadGit(git: string, branch?: string): Promise<string> {
-  const folderName = git.replace(/[^a-zA-Z0-9_]/g, "_");
+  const folderName = remoteFolderName(git);
   const cachePath = path.join(homedir(), ".antelopejs", "cache");
 
   if (!(await stat(cachePath).catch(() => false))) {
@@ -92,7 +92,7 @@ export function findTemplate(
 }
 
 export async function loadManifestFromGit(git: string): Promise<GitManifest> {
-  const releaseLock = await acquireLock(`git-${git}`);
+  const releaseLock = await acquireLock(`git-${remoteFolderName(git)}`);
   try {
     const folderPath = await loadGit(git);
     const manifestPath = path.join(folderPath, "manifest.json");
@@ -138,7 +138,7 @@ export async function loadInterfaceFromGit(
   git: string,
   interface_: string,
 ): Promise<InterfaceInfo | undefined> {
-  const releaseLock = await acquireLock(`git-${git}`);
+  const releaseLock = await acquireLock(`git-${remoteFolderName(git)}`);
   try {
     const folderPath = await loadGit(git);
 
@@ -161,7 +161,7 @@ export async function loadInterfacesFromGit(
   git: string,
   interfaces: string[],
 ): Promise<Record<string, InterfaceInfo>> {
-  const releaseLock = await acquireLock(`git-${git}`);
+  const releaseLock = await acquireLock(`git-${remoteFolderName(git)}`);
   try {
     const folderPath = await loadGit(git);
 

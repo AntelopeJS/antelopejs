@@ -221,7 +221,7 @@ async function refreshError(
         const refreshed = await refresh(config);
 
         expect(refreshed.modules.api.importOverrides).to.deep.equal([
-          { interface: "@example/cache", source: "database", id: undefined },
+          { interface: "@example/cache", source: "database" },
         ]);
         expect(refreshed.modules.api.disabledExports).to.deep.equal([
           "@example/metrics",

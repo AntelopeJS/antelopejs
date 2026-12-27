@@ -45,10 +45,14 @@ async function discardCreatedModules(
 }
 
 /**
- * Checks the interfaces of modules `LoadModule` just added, then constructs
- * and optionally starts them. When any of that fails, they are destroyed and
- * dropped again: a module left behind would still count as a consumer of its
- * interface packages, and every later load would fail its checks.
+ * Checks the interfaces of modules `LoadModule` just added, registers the
+ * standalone ones nothing implements as a launch does, then constructs and
+ * optionally starts the modules. An optional interface nothing implements is
+ * not stubbed: a provider loaded later still serves the calls made on it.
+ *
+ * When any of that fails, the modules are destroyed and dropped again: a
+ * module left behind would still count as a consumer of its interface
+ * packages, and every later load would fail its checks.
  */
 export async function activateLoadedModules(
   manager: ModuleManager,
@@ -56,7 +60,11 @@ export async function activateLoadedModules(
   autostart: boolean,
 ): Promise<void> {
   try {
-    ensureInterfacesResolved(manager, created);
+    const { stubbed } = ensureInterfacesResolved(manager, created);
+    registerStubs(
+      manager,
+      stubbed.filter(({ standalone }) => standalone),
+    );
     await manager.constructModules(created);
     if (autostart) {
       await manager.startModules(created);
