@@ -25,10 +25,12 @@ async function importConfigInput(
 ): Promise<ConfigInput> {
   const options: NonNullable<Parameters<typeof createJiti>[1]> = {
     alias: { [CORE_CONFIG_PACKAGE]: CORE_CONFIG_ENTRY },
-    tryNative: false,
   };
   if (fresh) {
     options.moduleCache = false;
+  }
+  if (process.versions.bun) {
+    options.tryNative = false;
   }
   const jiti = createJiti(configPath, options);
   const loaded = await jiti.import<ConfigInput & { default?: ConfigInput }>(
