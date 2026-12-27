@@ -235,6 +235,21 @@ function loadAsMain(file: string): () => void {
       });
     };
 
+  const checkSurvivesAClosedOutput: (this: Mocha.Suite) => void = function () {
+    for (const stream of [process.stdout, process.stderr]) {
+      it(`goes on when the reader of file descriptor ${stream.fd} closes it`, async () => {
+        stubRunCliDeps();
+        sinon.stub(fullCli, "runCLI").resolves();
+        await runMainUntilForcedExit();
+        const fail = (code: string) => () =>
+          stream.emit("error", Object.assign(new Error(code), { code }));
+
+        expect(fail("EPIPE")).to.not.throw();
+        expect(fail("EIO")).to.throw("EIO");
+      });
+    }
+  };
+
   registerCLIMainGuard = () => {
     cliPath = initializeCliPath();
 
@@ -244,6 +259,10 @@ function loadAsMain(file: string): () => void {
 
     describe("does not register its own SIGINT listener in module scope", function () {
       checkDoesNotRegisterItsOwn.call(this);
+    });
+
+    describe("writes to a closed output", function () {
+      checkSurvivesAClosedOutput.call(this);
     });
 
     describe("exits with the cancelled code when a prompt outside the commands is cancelled", function () {
