@@ -226,7 +226,10 @@ export async function executeDevCommand(
   options: DevCommandOptions,
 ): Promise<void> {
   const runOptions = withCommandVerbose(this, options);
-  const hasProject = await validateProjectExists(runOptions.project);
+  const hasProject = await validateProjectExists(
+    runOptions.project,
+    runOptions.env,
+  );
   if (!hasProject) {
     return;
   }

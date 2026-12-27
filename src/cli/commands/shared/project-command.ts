@@ -150,9 +150,10 @@ export async function findProject(
 
 export async function validateProjectExists(
   projectFolder: string,
+  environment?: string,
 ): Promise<boolean> {
   try {
-    await findProject(projectFolder);
+    await findProject(projectFolder, environment);
     return true;
   } catch (err) {
     if (!(err instanceof CliError)) {
