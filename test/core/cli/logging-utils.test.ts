@@ -320,6 +320,19 @@ function setTTY(stdout: boolean, stderr: boolean, columns?: number) {
         );
       });
 
+      it("should serialize errors, maps and sets an object holds", () => {
+        const text = serializeLogValue({
+          error: Object.assign(new Error("disk full"), { code: "ENOSPC" }),
+          users: new Map([["ada", 1]]),
+          tags: new Set(["urgent"]),
+          a: { b: { c: { d: "deep" } } },
+        });
+
+        for (const part of ["disk full", "ENOSPC", "ada", "urgent", "deep"]) {
+          expect(text).to.include(part);
+        }
+      });
+
       it("should serialize values JSON has no text for", () => {
         function onReady(): void {}
         expect(
