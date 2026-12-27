@@ -51,8 +51,17 @@ interface ResolutionTarget {
   report: (problem: string) => void;
 }
 
-function carriedKey(carried: CarriedBinding): string {
-  return [carried.value, carried.source ?? "", ...carried.path].join("\0");
+/**
+ * Whether two carried bindings bind alike and were set by the same module. A
+ * module keeps the first of those it receives: one per origin, since the
+ * paths from an origin multiply with every module between them.
+ */
+function isSameCarried(left: CarriedBinding, right: CarriedBinding): boolean {
+  return (
+    left.value === right.value &&
+    left.source === right.source &&
+    left.path[0] === right.path[0]
+  );
 }
 
 class BindingGraphBuilder {
@@ -207,11 +216,15 @@ class BindingGraphBuilder {
     return nodes;
   }
 
+  /** Changes whenever a round does: a module's carried bindings only grow. */
   private snapshot(component: readonly string[]): string {
     return JSON.stringify(
       component.map((id) => [
         [...(this.scopes.get(id) ?? [])],
-        [...(this.carried.get(id) ?? [])],
+        [...(this.carried.get(id) ?? [])].map(([name, list]) => [
+          name,
+          list.length,
+        ]),
       ]),
     );
   }
@@ -468,9 +481,7 @@ class BindingGraphBuilder {
     const received =
       this.carried.get(moduleId) ?? new Map<string, CarriedBinding[]>();
     const list = received.get(interfaceName) ?? [];
-    if (
-      !list.some((existing) => carriedKey(existing) === carriedKey(carried))
-    ) {
+    if (!list.some((existing) => isSameCarried(existing, carried))) {
       list.push(carried);
     }
     received.set(interfaceName, list);
