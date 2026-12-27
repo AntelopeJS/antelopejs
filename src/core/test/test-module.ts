@@ -27,7 +27,12 @@ import {
   type LoadedConfig,
 } from "../config";
 import { NodeFileSystem } from "../filesystem";
-import { ModuleManager } from "../modules";
+import {
+  hasErrorCode,
+  INSTANCES_FOLDER,
+  type Module,
+  ModuleManager,
+} from "../modules";
 import { CliError } from "../output";
 import {
   constructAndStartModules,
@@ -44,6 +49,11 @@ const DEFAULT_TEST_FOLDER = "test";
 const TEST_FILE_PATTERN = /\.(test|spec)\.(js|ts)$/;
 const STUB_INTERFACE_PATH = path.resolve(__dirname, "stub-interface");
 const TEST_MODULE_ID = "__antelope_test__";
+const BROKEN_LINK_CODES = ["ENOENT", "ELOOP"];
+const UNRESOLVED_PACKAGE_CODES = [
+  "MODULE_NOT_FOUND",
+  "ERR_PACKAGE_PATH_NOT_EXPORTED",
+];
 const MOCHA_INSTALL_COMMAND = "npm install --save-dev mocha";
 
 interface LoadedTestConfig {
@@ -62,24 +72,37 @@ async function collectTestFiles(
     const entries = await fs.readdir(dir);
     for (const entry of entries) {
       const fullPath = path.join(dir, entry);
-      const stats = await fs.stat(fullPath);
-      if (stats.isDirectory()) {
+      const stats = await statUnlessBroken(fullPath, fs);
+      if (stats?.isDirectory()) {
         await scanDir(fullPath);
         continue;
       }
-      if (pattern.test(entry)) {
+      if (stats && pattern.test(entry)) {
         files.push(fullPath);
       }
     }
   }
 
-  try {
+  if (await fs.exists(folder)) {
     await scanDir(folder);
-  } catch {
-    return files;
   }
-
   return files;
+}
+
+/** The stats of `file`, or nothing for a link that leads nowhere, such as an Emacs lock file. */
+async function statUnlessBroken(file: string, fs: IFileSystem) {
+  try {
+    return await fs.stat(file);
+  } catch (error) {
+    if (error instanceof Error && hasAnyCode(error, BROKEN_LINK_CODES)) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+function hasAnyCode(error: Error, codes: string[]): boolean {
+  return codes.some((code) => hasErrorCode(error, code));
 }
 
 export async function loadTestConfig(
