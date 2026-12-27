@@ -11,10 +11,12 @@ export interface PathOwnerRoot<T> {
 
 interface IndexedRoot<T> extends PathOwnerRoot<T> {
   variants: string[];
+  /** Length of the real path of the root, so a link to it does not count as deeper. */
+  depth: number;
 }
 
 /**
- * Finds which root owns a file: the longest root containing it, the first
+ * Finds which root owns a file: the innermost root containing it, the first
  * listed root winning ties.
  *
  * Root path variants and per-file answers are cached until `invalidate` is
@@ -38,7 +40,7 @@ export class PathOwnerIndex<T> {
     if (this.ownerByFile.has(filePath)) {
       return this.ownerByFile.get(filePath);
     }
-    const owner = this.findLongestRoot(filePath)?.owner;
+    const owner = this.findInnermostRoot(filePath)?.owner;
     this.ownerByFile.set(filePath, owner);
     return owner;
   }
@@ -52,12 +54,12 @@ export class PathOwnerIndex<T> {
     this.invalidate();
   }
 
-  private findLongestRoot(filePath: string): IndexedRoot<T> | undefined {
+  private findInnermostRoot(filePath: string): IndexedRoot<T> | undefined {
     const fileVariants = getPathVariants(filePath);
     let match: IndexedRoot<T> | undefined;
     for (const candidate of this.getIndexedRoots()) {
       if (
-        candidate.root.length > (match?.root.length ?? 0) &&
+        candidate.depth > (match?.depth ?? 0) &&
         areVariantsWithin(fileVariants, candidate.variants)
       ) {
         match = candidate;
@@ -67,10 +69,10 @@ export class PathOwnerIndex<T> {
   }
 
   private getIndexedRoots(): IndexedRoot<T>[] {
-    this.indexedRoots ??= [...this.listRoots()].map((entry) => ({
-      ...entry,
-      variants: getPathVariants(entry.root),
-    }));
+    this.indexedRoots ??= [...this.listRoots()].map((entry) => {
+      const variants = getPathVariants(entry.root);
+      return { ...entry, variants, depth: variants.at(-1)?.length ?? 0 };
+    });
     return this.indexedRoots;
   }
 }

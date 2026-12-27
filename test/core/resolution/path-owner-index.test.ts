@@ -1,10 +1,13 @@
 import { expect } from "chai";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import path from "node:path";
 
 import {
   PathOwnerIndex,
   type PathOwnerRoot,
 } from "../../../src/core/resolution";
 import { clearPathResolutionCache } from "../../../src/utils";
+import { cleanupTempDir, makeTempDir } from "../../helpers/temp";
 
 function createIndex(roots: PathOwnerRoot<string>[]) {
   let listCount = 0;
@@ -34,6 +37,26 @@ describe("PathOwnerIndex", () => {
     ]);
 
     expect(index.findOwner("/modules/a/index.js")).to.equal("first");
+  });
+
+  it("returns the owner of an inner root when a longer link leads to the outer one", () => {
+    const folder = makeTempDir();
+    const inner = path.join(folder, "o", "inner");
+    mkdirSync(inner, { recursive: true });
+    writeFileSync(path.join(inner, "index.js"), "");
+    const link = path.join(folder, "a-long-link-to-the-outer-root");
+    symlinkSync(path.join(folder, "o"), link, "junction");
+    const { index } = createIndex([
+      { root: link, owner: "outer" },
+      { root: inner, owner: "inner" },
+    ]);
+
+    const owners = [inner, path.join(link, "inner")].map((root) =>
+      index.findOwner(path.join(root, "index.js")),
+    );
+    cleanupTempDir(folder);
+
+    expect(owners).to.deep.equal(["inner", "inner"]);
   });
 
   it("respects path boundaries", () => {
