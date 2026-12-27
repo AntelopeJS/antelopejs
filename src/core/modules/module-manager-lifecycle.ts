@@ -99,7 +99,7 @@ async function drainModules(modules: ManagedModule[]): Promise<void> {
   });
 }
 
-function destroyWithinDeadline(module: Module): Promise<void> {
+export function destroyWithinDeadline(module: Module): Promise<void> {
   const timers: NodeJS.Timeout[] = [];
   const deadline = new Promise<never>((_, reject) => {
     timers.push(

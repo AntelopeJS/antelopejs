@@ -147,6 +147,32 @@ exports.construct = () => { Created.register((event) => ${LOG}.push(event)); };`
   });
 });
 
+describe("a provider replaced while other modules use it", () => {
+  beforeEach(setUp);
+  afterEach(tearDown);
+
+  it("is destroyed after the consumer that calls it from its destroy when a launch fails", async () => {
+    const consumer = `const ping = require("${PING_INTERFACE}");
+exports.destroy = async () => { ${LOG}.push(await ping.Ping()); };`;
+    const failing = `exports.construct = async () => { throw new Error("late"); };`;
+    const runtime = project(
+      "app",
+      {
+        ...moduleFiles("c", consumer, USES_PING),
+        ...pingProvider("p", "flushed"),
+        ...moduleFiles("z", failing),
+      },
+      {
+        modules: { c: { path: "c" }, p: { path: "p" }, z: { path: "z" } },
+      },
+    );
+
+    await assert.rejects(runtime.start());
+
+    expect(log).to.deep.equal(["flushed"]);
+  });
+});
+
 describe("two runtimes in one process", () => {
   beforeEach(setUp);
   afterEach(tearDown);

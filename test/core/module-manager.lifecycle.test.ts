@@ -319,6 +319,41 @@ describe("ModuleManager", () => {
     expect(manager.resolver.modulesById.size).to.equal(0);
   });
 
+  it("reports a failed construct though another module never finishes its destroy", async () => {
+    const clock = sinon.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout"],
+    });
+    const manager = new ModuleManager();
+    const add = (id: string, fields: Parameters<typeof moduleFixture>[0]) =>
+      manager["loaded"].set(id, {
+        module: moduleFixture({
+          id,
+          state: ModuleState.Constructed,
+          manifest: manifestFixture({ name: id, folder: `/${id}` }),
+          ...fields,
+        }),
+        config: {},
+      });
+    add("hanging", { destroy: () => new Promise<void>(() => undefined) });
+    add("failing", {
+      construct: sinon.stub().rejects(new Error("construct failed")),
+    });
+
+    let thrown: unknown;
+    const constructing = manager.constructAll().catch((error: unknown) => {
+      thrown = error;
+    });
+    await clock.tickAsync(10_000);
+    clock.restore();
+
+    assert.ok(thrown instanceof AggregateError);
+    expect(thrown.errors.map(String)).to.deep.equal([
+      "Error: construct failed",
+      "Error: Module 'hanging' did not stop within 10 s",
+    ]);
+    await constructing;
+  });
+
   it("privately retains failed cleanup and retries it after clearing state", async () => {
     const calls: string[] = [];
     const manager = new ModuleManager();
