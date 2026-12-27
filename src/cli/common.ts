@@ -25,9 +25,10 @@ const DEFINE_CONFIG_IMPORT_LINE =
   'import { defineConfig } from "@antelopejs/interface-core/config";';
 
 /**
- * Detects the indentation character from a file
+ * Detects one level of indentation of a file, from its first indented line
+ * that is not inside a block comment.
  * @param filePath Path to the file
- * @returns The detected indentation character or default (2 spaces)
+ * @returns A tab, the spaces of that line, or the default (2 spaces)
  */
 export async function detectIndentation(
   filePath: string,
@@ -35,11 +36,10 @@ export async function detectIndentation(
 ): Promise<string> {
   try {
     const content = await fileSystem.readFileString(filePath);
-    const match = content.match(/\n([\t ]+)/);
+    const indentation = content.match(/\n([\t ]+)[^\s*]/)?.[1];
 
-    if (match?.[1]) {
-      const firstChar = match[1][0];
-      return firstChar === "\t" ? "\t" : "  ";
+    if (indentation) {
+      return indentation.startsWith("\t") ? "\t" : indentation;
     }
   } catch {}
   return DEFAULT_INDENTATION;

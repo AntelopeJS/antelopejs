@@ -32,6 +32,18 @@ import { cleanupTempDir, makeTempDir } from "../../helpers/temp";
         expect(indent).to.equal("  ");
       });
 
+      it("detects 4-space indentation below a block comment", async () => {
+        const fs = new InMemoryFileSystem();
+        await fs.writeFile(
+          "/antelope.config.ts",
+          '/**\n * The shop.\n */\nexport default {\n    name: "shop",\n    modules: {\n        api: "1.0.0",\n    },\n};\n',
+        );
+
+        const indent = await detectIndentation("/antelope.config.ts", fs);
+
+        expect(indent).to.equal("    ");
+      });
+
       it("should detect tab indentation", async () => {
         const fs = new InMemoryFileSystem();
         await fs.writeFile("/test.json", '{\n\t"a": 1\n}');
