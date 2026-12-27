@@ -334,11 +334,25 @@ class BindingGraphBuilder {
     return this.bindCarried(moduleId, interfaceName);
   }
 
+  /**
+   * What the consumers of a module carry to it for an interface. In a cycle, a
+   * module can pass its default on in one round and receive a pin in the next,
+   * so a default counts only while the module it comes from carries no pin.
+   */
+  private carriedTo(moduleId: string, interfaceName: string): CarriedBinding[] {
+    const received = (id: string) =>
+      this.carried.get(id)?.get(interfaceName) ?? [];
+    return received(moduleId).filter(
+      ({ source, path: [origin] }) =>
+        source || !received(origin).some((carried) => carried.source),
+    );
+  }
+
   private bindCarried(
     moduleId: string,
     interfaceName: string,
   ): InterfaceBinding {
-    const carried = this.carried.get(moduleId)?.get(interfaceName) ?? [];
+    const carried = this.carriedTo(moduleId, interfaceName);
     if (carried.length === 0) {
       return this.bindDefault(interfaceName);
     }
@@ -380,7 +394,7 @@ class BindingGraphBuilder {
         describeRunningProviderGone(moduleId, interfaceName, running),
       );
     }
-    const carried = this.carried.get(moduleId)?.get(interfaceName) ?? [];
+    const carried = this.carriedTo(moduleId, interfaceName);
     const conflicting = carried.find(({ value }) => value !== running);
     if (conflicting) {
       this.addModuleError(

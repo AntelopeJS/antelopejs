@@ -247,6 +247,29 @@ describe("buildBindingGraph: pin propagation", () => {
     );
   });
 
+  it("carries a pin past a cycle whatever the modules in it are named", () => {
+    const cycle = (consumer: string, pinning: string) =>
+      resolve({
+        mongo: { implements: [DB] },
+        pg: { implements: [DB] },
+        [consumer]: {
+          implements: ["interface1"],
+          uses: ["interface2", "iface-n", DB],
+        },
+        [pinning]: {
+          implements: ["interface2"],
+          uses: ["interface1"],
+          pins: { [DB]: "pg" },
+        },
+        n: { implements: ["iface-n"], uses: [DB] },
+      });
+
+    for (const graph of [cycle("m2", "m1"), cycle("m1", "m2")]) {
+      expect(graph.errors).to.deep.equal([]);
+      expect(providerOf(graph, "n", DB)).to.equal("pg");
+    }
+  });
+
   it("never carries a pin back up a cycle", () => {
     const graph = resolve({
       mongo: { implements: [DB] },
