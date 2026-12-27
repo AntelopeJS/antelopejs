@@ -1,4 +1,9 @@
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import {
+  type ChildProcess,
+  execFile,
+  spawn,
+  spawnSync,
+} from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -19,8 +24,6 @@ const env: NodeJS.ProcessEnv = {
   ...process.env,
   AJS_NO_UPDATE_CHECK: "1",
   CI: "1",
-  HOME: temp,
-  USERPROFILE: temp,
 };
 const WATCH_MARKER = "cliSmokeReload";
 const WATCH_SETTLE_MS = 10_000;
@@ -29,48 +32,60 @@ const POLL_MS = 500;
 const OUTPUT_LIMIT_BYTES = 64 * 1024 * 1024;
 const STEP_TIMEOUT_MS = 10 * 60 * 1000;
 
-function spawnInvocation(command: string, args: string[]) {
+function spawnInvocation(command: string, args: string[], home = temp) {
   const invocation = buildProcessInvocation(command, args);
   return {
     executable: invocation.executable,
     args: invocation.args,
     options: {
-      env,
+      env: { ...env, HOME: home, USERPROFILE: home },
       windowsVerbatimArguments: invocation.windowsVerbatimArguments,
     },
   };
 }
 
-function run(command: string, args: string[], cwd: string): void {
+function run(
+  command: string,
+  args: string[],
+  cwd: string,
+  home?: string,
+): Promise<void> {
   const {
     executable,
     args: spawnArgs,
     options,
-  } = spawnInvocation(command, args);
-  const result = spawnSync(executable, spawnArgs, {
-    ...options,
-    cwd,
-    encoding: "utf8",
-    maxBuffer: OUTPUT_LIMIT_BYTES,
-    stdio: ["ignore", "pipe", "pipe"],
-    timeout: STEP_TIMEOUT_MS,
+  } = spawnInvocation(command, args, home);
+  return new Promise((resolve, reject) => {
+    const child = execFile(
+      executable,
+      spawnArgs,
+      {
+        ...options,
+        cwd,
+        encoding: "utf8",
+        maxBuffer: OUTPUT_LIMIT_BYTES,
+        timeout: STEP_TIMEOUT_MS,
+      },
+      (error, stdout, stderr) => {
+        if (error) {
+          reject(
+            new Error(
+              `${path.basename(command)} ${args.join(" ")} failed with ${error.code ?? error.signal}\n${stdout}${stderr}`,
+            ),
+          );
+          return;
+        }
+        resolve();
+      },
+    );
+    child.stdin?.end();
   });
-  if (result.error) {
-    throw new Error(
-      `${path.basename(command)} ${args.join(" ")} failed: ${result.error.message}\n${result.stdout}${result.stderr}`,
-    );
-  }
-  if (result.status !== 0) {
-    throw new Error(
-      `${path.basename(command)} ${args.join(" ")} exited with ${result.status ?? result.signal}\n${result.stdout}${result.stderr}`,
-    );
-  }
 }
 
-function installPackedCli(): void {
+async function installPackedCli(): Promise<void> {
   const packFolder = path.join(temp, "pack");
   fs.mkdirSync(packFolder, { recursive: true });
-  run(
+  await run(
     pnpm,
     ["pack", "--config.ignore-scripts=true", "--pack-destination", packFolder],
     root,
@@ -81,7 +96,7 @@ function installPackedCli(): void {
   if (!tarball) {
     throw new Error("pnpm pack did not produce a tarball.");
   }
-  run(
+  await run(
     npm,
     [
       "install",
@@ -93,7 +108,7 @@ function installPackedCli(): void {
     ],
     temp,
   );
-  run(ajs, ["--version"], temp);
+  await run(ajs, ["--version"], temp);
 }
 
 function delay(ms: number): Promise<void> {
@@ -178,37 +193,54 @@ async function verifyWatchReload(app: string): Promise<void> {
   }
 }
 
-async function main(): Promise<void> {
-  if (!fs.existsSync(path.join(root, "dist", "index.js"))) {
-    throw new Error("Missing dist; run pnpm build first.");
-  }
-  installPackedCli();
+async function verifyProjectCommands(): Promise<void> {
   const app = path.join(temp, "app");
-  run(
+  await run(
     ajs,
     ["project", "init", "app", "--yes", "--pm", "pnpm", "--no-git-init"],
     temp,
   );
-  run(ajs, ["project", "dev"], app);
-  run(ajs, ["project", "build"], app);
-  run(ajs, ["project", "start"], app);
+  await run(ajs, ["project", "dev"], app);
+  await run(ajs, ["project", "build"], app);
+  await run(ajs, ["project", "start"], app);
   await verifyWatchReload(app);
-  run(ajs, ["project", "modules", "list"], app);
-  run(ajs, ["config", "show"], temp);
-  run(
+  await run(ajs, ["project", "modules", "list"], app);
+  await run(ajs, ["config", "show"], temp);
+  await run(
     ajs,
     ["config", "set", "git", "https://github.com/AntelopeJS/interfaces.git"],
     temp,
   );
-  run(ajs, ["config", "get", "git"], temp);
-  run(ajs, ["config", "reset", "--yes"], temp);
-  const mod = path.join(temp, "mod");
-  run(
+  await run(ajs, ["config", "get", "git"], temp);
+  await run(ajs, ["config", "reset", "--yes"], temp);
+}
+
+/** Runs in a home of its own: the project commands rewrite the user config of theirs. */
+async function verifyModuleCommands(): Promise<void> {
+  const home = path.join(temp, "module-home");
+  fs.mkdirSync(home);
+  await run(
     ajs,
     ["module", "init", "mod", "--yes", "--pm", "npm", "--no-git-init"],
-    temp,
+    home,
+    home,
   );
-  run(ajs, ["module", "test"], mod);
+  await run(ajs, ["module", "test"], path.join(home, "mod"), home);
+}
+
+async function main(): Promise<void> {
+  if (!fs.existsSync(path.join(root, "dist", "index.js"))) {
+    throw new Error("Missing dist; run pnpm build first.");
+  }
+  await installPackedCli();
+  const outcomes = await Promise.allSettled([
+    verifyProjectCommands(),
+    verifyModuleCommands(),
+  ]);
+  const failures = outcomes.filter((outcome) => outcome.status === "rejected");
+  if (failures.length > 0) {
+    throw new Error(failures.map(({ reason }) => String(reason)).join("\n"));
+  }
 }
 
 main()
