@@ -156,7 +156,10 @@ describe("Command Execution", () => {
 });
 
 describe("A command that fails without an exit code", () => {
-  it("names the signal that killed it", async () => {
+  it("names the signal that killed it", async function () {
+    if (process.platform === "win32") {
+      this.skip();
+    }
     const failure = await rejectionOf(ExecuteCMD("kill -KILL $$", {}));
 
     expectInstanceOf(failure, ExecError);
