@@ -193,18 +193,30 @@ export interface UserConfig {
  * @param where - The file named by a refusal.
  */
 export function decodeUserConfig(text: string, where: string): UserConfig {
-  const content: unknown = JSON.parse(text);
+  let content: unknown;
+  try {
+    content = JSON.parse(text);
+  } catch {
+    throw invalidUserConfig(where, "The file does not hold valid JSON.");
+  }
   if (content === null) {
     return getDefaultUserConfig();
   }
   if (!isObject(content) || !isString(content.git)) {
-    throw new CliError({
-      title: `Invalid CLI configuration in ${where}`,
-      reason: "The file must hold an object whose git value is a string.",
-      fixes: ["Run ajs config reset to write the default configuration"],
-    });
+    throw invalidUserConfig(
+      where,
+      "The file must hold an object whose git value is a string.",
+    );
   }
   return { ...content, git: content.git };
+}
+
+function invalidUserConfig(where: string, reason: string): CliError {
+  return new CliError({
+    title: `Invalid CLI configuration in ${where}`,
+    reason,
+    fixes: ["Run ajs config reset to write the default configuration"],
+  });
 }
 
 export function getDefaultUserConfig(): UserConfig {

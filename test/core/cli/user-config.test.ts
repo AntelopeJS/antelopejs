@@ -13,7 +13,7 @@ import { CliError } from "../../../src/core/output";
 import { collectStderr } from "../../helpers/capture-output";
 import { redirectHome } from "../../helpers/home";
 import { cleanupTempDir, makeTempDir } from "../../helpers/temp";
-import { rejectionOf } from "./fixtures";
+import { expectInstanceOf, rejectionOf } from "./fixtures";
 
 describe("the CLI configuration file", () => {
   let home: string;
@@ -38,6 +38,20 @@ describe("the CLI configuration file", () => {
     writeConfig("{}");
     const error = await rejectionOf(readUserConfig());
     expect(error).to.be.instanceOf(CliError);
+  });
+
+  it("names the file and the fix when it does not hold JSON", async () => {
+    writeConfig('{ "git": ');
+
+    const error = await rejectionOf(readUserConfig());
+
+    expectInstanceOf(error, CliError);
+    expect(error.problem.title).to.include(
+      path.join(home, ".antelopejs", "config.json"),
+    );
+    expect(error.problem.fixes).to.deep.equal([
+      "Run ajs config reset to write the default configuration",
+    ]);
   });
 
   it("keeps the other values it holds", async () => {

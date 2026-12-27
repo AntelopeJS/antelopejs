@@ -29,7 +29,7 @@ async function readCurrentConfig(): Promise<UserConfig | undefined> {
   try {
     return await readUserConfig();
   } catch (error) {
-    if (error instanceof CliError || error instanceof SyntaxError) {
+    if (error instanceof CliError) {
       return undefined;
     }
     throw error;
