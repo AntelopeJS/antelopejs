@@ -135,7 +135,7 @@ export interface ManagerMethods {
     shouldPreserveInterfaceGraph?: boolean,
   ): void;
   evictModuleFiles(
-    moduleId: string,
+    moduleIds: Iterable<string>,
     shouldPreserveInterfaceGraph: boolean,
   ): void;
   collectAvoidedFolders(
@@ -240,10 +240,7 @@ export interface ManagerMethods {
     packageName: string,
     plan: InterfacePackagePlan,
   ): InterfaceRangeConflict[];
-  findPreloadedCopies(
-    packageName: string,
-    plan: InterfacePackagePlan,
-  ): PreloadedInterfaceCopy[];
+  findPreloadedCopies(): PreloadedInterfaceCopy[];
   buildModuleAssociations(interfaceSources: Map<string, Module[]>): void;
   addDefaultAssociations(
     module: Module,

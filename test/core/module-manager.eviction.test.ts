@@ -79,4 +79,40 @@ describe("ModuleManager eviction", () => {
 
     expect(await isFreed(oldCopy)).to.equal(true);
   });
+
+  it("tears down a module nested in the node_modules another module keeps", async () => {
+    root = mkdtempSync(path.join(os.tmpdir(), "ajs-teardown-"));
+    dependencyFile = write("outer/node_modules/dep.js", "");
+    dataFile = path.join(root, "data.json");
+    const outerFile = write("outer/index.js", "");
+    const nestedFile = write("outer/node_modules/nested/index.js", "");
+    loaderFile = write(
+      "loader.js",
+      [outerFile, nestedFile, dependencyFile]
+        .map((file) => `require(${JSON.stringify(file)});`)
+        .join("\n"),
+    );
+    require(loaderFile);
+    const manager = new ModuleManager();
+    for (const [id, main] of [
+      ["outer", outerFile],
+      ["nested", nestedFile],
+    ]) {
+      manager["loaded"].set(id, {
+        module: moduleFixture({
+          id,
+          manifest: manifestFixture({ folder: path.dirname(main), main }),
+        }),
+        config: {},
+      });
+    }
+
+    await manager.destroyAll();
+
+    expect(
+      [outerFile, nestedFile, dependencyFile].filter(
+        (file) => require.cache[file],
+      ),
+    ).to.deep.equal([dependencyFile]);
+  });
 });

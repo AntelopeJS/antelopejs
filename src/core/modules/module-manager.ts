@@ -188,7 +188,7 @@ export class ModuleManager {
       findInterfaceRangeConflicts: (...args) =>
         manager.findInterfaceRangeConflicts(...args),
       findRangeConflicts: (...args) => manager.findRangeConflicts(...args),
-      findPreloadedCopies: (...args) => manager.findPreloadedCopies(...args),
+      findPreloadedCopies: () => manager.findPreloadedCopies(),
       buildModuleAssociations: (...args) =>
         manager.buildModuleAssociations(...args),
       addDefaultAssociations: (...args) =>
@@ -547,10 +547,8 @@ export class ModuleManager {
     return this.ops.findRangeConflicts(...args);
   }
 
-  private findPreloadedCopies(
-    ...args: Parameters<ManagerMethods["findPreloadedCopies"]>
-  ) {
-    return this.ops.findPreloadedCopies(...args);
+  private findPreloadedCopies() {
+    return this.ops.findPreloadedCopies();
   }
 
   private buildModuleAssociations(

@@ -2,7 +2,7 @@ import { compare, valid, validRange } from "semver";
 
 import { ModuleState } from "../../types";
 import {
-  createLoadedFileMatcher,
+  createLoadedFileLookup,
   type ResolvedPackage,
   resolvePackage,
   resolvePackageAtRoot,
@@ -343,11 +343,8 @@ export function findInterfaceBumps(this: ManagerContext): InterfaceBump[] {
 }
 
 export function validateInterfacePackages(this: ManagerContext): void {
-  const plans = [...this.interfacePackagePlans];
   const rangeConflicts = this.findInterfaceRangeConflicts();
-  const preloadedCopies = plans.flatMap(([name, plan]) =>
-    this.findPreloadedCopies(name, plan),
-  );
+  const preloadedCopies = this.findPreloadedCopies();
   if (rangeConflicts.length === 0 && preloadedCopies.length === 0) {
     return;
   }
@@ -378,29 +375,34 @@ export function findRangeConflicts(
   });
 }
 
+/**
+ * Lists the consumers whose own copy of a planned interface package is
+ * already loaded, each with the first file loaded from that copy.
+ */
 export function findPreloadedCopies(
   this: ManagerContext,
-  packageName: string,
-  plan: InterfacePackagePlan,
 ): PreloadedInterfaceCopy[] {
-  const canonicalRoot = plan.canonicalPackage.realRoot;
-  const loadedFiles = Object.keys(require.cache);
-  return plan.consumers.flatMap(({ moduleId, resolvedPackage: copy }) => {
-    if (!copy || copy.realRoot === canonicalRoot) {
-      return [];
+  const candidates = [...this.interfacePackagePlans].flatMap(
+    ([packageName, { canonicalPackage: canonical, consumers }]) =>
+      consumers.flatMap(({ moduleId, resolvedPackage: copy }) =>
+        copy && copy.realRoot !== canonical.realRoot
+          ? [{ moduleId, packageName, copy, canonical }]
+          : [],
+      ),
+  );
+  const findCandidates = createLoadedFileLookup(
+    candidates.map((candidate) => [candidate.copy.root, candidate]),
+  );
+  const loadedFiles = new Map<(typeof candidates)[number], string>();
+  for (const filePath of Object.keys(require.cache)) {
+    for (const candidate of findCandidates(filePath)) {
+      if (!loadedFiles.has(candidate)) {
+        loadedFiles.set(candidate, filePath);
+      }
     }
-    const isInCopy = createLoadedFileMatcher(copy.root);
-    const loadedFile = loadedFiles.find((filePath) => isInCopy(filePath));
-    return loadedFile
-      ? [
-          {
-            moduleId,
-            packageName,
-            copy,
-            canonical: plan.canonicalPackage,
-            loadedFile,
-          },
-        ]
-      : [];
+  }
+  return candidates.flatMap((candidate) => {
+    const loadedFile = loadedFiles.get(candidate);
+    return loadedFile ? [{ ...candidate, loadedFile }] : [];
   });
 }

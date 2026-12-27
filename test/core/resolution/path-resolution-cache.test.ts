@@ -143,6 +143,20 @@ describe("loaded file matcher", () => {
     expect(createLoadedFileMatcher(root)(file)).to.equal(true);
   });
 
+  it("matches every loaded file against the filesystem root", () => {
+    const [file] = fixture.files;
+
+    expect(createLoadedFileMatcher(path.parse(file).root)(file)).to.equal(true);
+  });
+
+  it("ignores the case of a folder only where path.relative does", () => {
+    const [file] = fixture.files;
+    const folder = path.join(fixture.dir, "STORE");
+    const ignoresCase = path.relative("a", "A") === "";
+
+    expect(createLoadedFileMatcher(folder)(file)).to.equal(ignoresCase);
+  });
+
   const realPathSettings: [string, string[]][] = [
     ["no flag", []],
     ["--preserve-symlinks-main", ["--preserve-symlinks-main"]],

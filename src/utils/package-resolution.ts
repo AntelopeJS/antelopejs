@@ -141,6 +141,18 @@ export function createPathWithinMatcher(folderPath: string): PathMatcher {
     areVariantsWithin(getPathVariants(filePath), folderVariants);
 }
 
+/**
+ * `resolvedPath` in the form under which a file lies in a folder exactly when
+ * it equals the folder or continues it with a separator: without the separator
+ * that ends a filesystem root, and in one case on Windows, where
+ * `path.relative` ignores case.
+ */
+function toPathKey(resolvedPath: string): string {
+  const key =
+    path.sep === POSIX_SEP ? resolvedPath : resolvedPath.toLowerCase();
+  return key.endsWith(path.sep) ? key.slice(0, -path.sep.length) : key;
+}
+
 const PRESERVE_SYMLINKS_FLAG = "--preserve-symlinks";
 
 function isPreserveSymlinksFlag(argument: string): boolean {
@@ -157,20 +169,52 @@ function loaderPreservesSymlinks(): boolean {
 }
 
 /**
- * {@link createPathWithinMatcher} for the keys of `require.cache`. The module
- * loader already names each loaded file by its real path, the one
- * `normalizeExistingPath` returns, so the file side is not resolved again:
- * a scan of the cache costs no filesystem call per loaded file. Under
- * `--preserve-symlinks` the loader keeps link paths, so each key is resolved
- * as {@link createPathWithinMatcher} does.
+ * Builds a lookup from a key of `require.cache` to the value of every folder
+ * in `entries` that holds the file, under the rule of
+ * {@link createPathWithinMatcher}. It looks up the folders above the file
+ * instead of comparing the file with each folder, so it costs about the same
+ * for one folder and for thousands. The module loader already names each
+ * loaded file by its real path, the one `normalizeExistingPath` returns, so
+ * the file side is not resolved again: a scan of the cache costs no filesystem
+ * call per loaded file. Under `--preserve-symlinks` the loader keeps link
+ * paths, so each key is resolved as {@link createPathWithinMatcher} does.
  */
-export function createLoadedFileMatcher(folderPath: string): PathMatcher {
-  if (loaderPreservesSymlinks()) {
-    return createPathWithinMatcher(folderPath);
+export function createLoadedFileLookup<T>(
+  entries: Iterable<readonly [folderPath: string, value: T]>,
+): (loadedFile: string) => T[] {
+  const valuesByFolder = new Map<string, T[]>();
+  for (const [folderPath, value] of entries) {
+    for (const folder of getPathVariants(folderPath).map(toPathKey)) {
+      const values = valuesByFolder.get(folder) ?? [];
+      values.push(value);
+      valuesByFolder.set(folder, values);
+    }
   }
-  const folderVariants = getPathVariants(folderPath);
-  return (loadedFile) =>
-    areVariantsWithin([path.resolve(loadedFile)], folderVariants);
+  const folderLengths = new Set(
+    [...valuesByFolder.keys()].map(({ length }) => length),
+  );
+  const listFileVariants = loaderPreservesSymlinks()
+    ? getPathVariants
+    : (loadedFile: string) => [path.resolve(loadedFile)];
+  return (loadedFile) => {
+    const found: T[] = [];
+    for (const file of listFileVariants(loadedFile).map(toPathKey)) {
+      for (const length of folderLengths) {
+        if (length === file.length || file[length] === path.sep) {
+          found.push(...(valuesByFolder.get(file.slice(0, length)) ?? []));
+        }
+      }
+    }
+    return found;
+  };
+}
+
+/** Tests whether a key of `require.cache` is a file inside one of `folderPaths`. */
+export function createLoadedFileMatcher(...folderPaths: string[]): PathMatcher {
+  const findFolders = createLoadedFileLookup(
+    folderPaths.map((folderPath) => [folderPath, folderPath]),
+  );
+  return (loadedFile) => findFolders(loadedFile).length > 0;
 }
 
 export function isPathWithin(filePath: string, folderPath: string): boolean {
