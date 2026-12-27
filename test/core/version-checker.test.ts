@@ -15,7 +15,6 @@ import {
   isUpToDate,
   toFloatingSpec,
   validateVersionSpec,
-  warnOutdatedModules,
 } from "../../src/core/modules";
 import {
   CliError,
@@ -510,28 +509,6 @@ import { useAsciiSymbols } from "../helpers/ascii-symbols";
     };
   }
 
-  let registerWarnOutdatedModules: (this: Mocha.Suite) => void;
-  {
-    registerWarnOutdatedModules = () => {
-      it("displays warning when modules are outdated", () => {
-        const warnStub = sinon.stub(cliUi, "warning");
-
-        warnOutdatedModules([{ name: "a", current: "1.0", latest: "2.0" }]);
-
-        expect(warnStub.calledOnce).to.equal(true);
-        expect(warnStub.firstCall.args[0]).to.include("1 module(s)");
-      });
-
-      it("does not display warning when array is empty", () => {
-        const warnStub = sinon.stub(cliUi, "warning");
-
-        warnOutdatedModules([]);
-
-        expect(warnStub.called).to.equal(false);
-      });
-    };
-  }
-
   registerVersionChecker = () => {
     afterEach(() => {
       sinon.restore();
@@ -556,9 +533,6 @@ import { useAsciiSymbols } from "../helpers/ascii-symbols";
     });
     describe("validateVersionSpec", function () {
       registerValidateVersionSpec.call(this);
-    });
-    describe("warnOutdatedModules", function () {
-      registerWarnOutdatedModules.call(this);
     });
   };
 

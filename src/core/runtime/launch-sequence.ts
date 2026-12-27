@@ -145,11 +145,10 @@ export const prepareFromConfig: ProjectPreparer = async (
     logging: normalizedConfig.logging,
     loadContext,
     verify: async (stopping) => {
-      const { checkOutdatedModules, warnOutdatedModules } =
-        await import("../modules").then((entry) => entry.versionCheckerModule);
-      warnOutdatedModules(
-        await checkOutdatedModules(normalizedConfig.modules, stopping),
+      const { warnOutdatedModules } = await import("../modules").then(
+        (entry) => entry.versionCheckerModule,
       );
+      await warnOutdatedModules(normalizedConfig.modules, stopping);
     },
     createEntries: async () => {
       const context = await loadContext();

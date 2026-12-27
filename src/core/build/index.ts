@@ -3,7 +3,6 @@ import type { ModuleSource } from "@antelopejs/interface-core/config";
 import { DEFAULT_ENV } from "../config";
 import {
   ModuleManager,
-  checkOutdatedModules,
   getBuildArtifactPath,
   warnOutdatedModules,
 } from "../modules";
@@ -89,10 +88,7 @@ export async function build(
     env,
     options,
   );
-  const outdated = await checkOutdatedModules(
-    runtimeConfig.normalizedConfig.modules,
-  );
-  warnOutdatedModules(outdated);
+  await warnOutdatedModules(runtimeConfig.normalizedConfig.modules);
 
   await withRaisedMaxListeners(async () => {
     const manager = new ModuleManager();
