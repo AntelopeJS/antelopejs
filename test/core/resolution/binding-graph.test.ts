@@ -379,6 +379,18 @@ describe("buildBindingGraph: defaults", () => {
     expect(graph.warnings).to.deep.equal([]);
   });
 
+  it("names the module itself to pin when no module stands above its cycle", () => {
+    const graph = resolve({
+      mongo: { implements: [DB] },
+      pg: { implements: [DB] },
+      a: { implements: ["interface1"], uses: ["interface2", DB] },
+      b: { implements: ["interface2"], uses: ["interface1"] },
+    });
+
+    expect(graph.warnings).to.have.length(1);
+    expect(graph.warnings[0]).to.match(/Pin database on a\b/);
+  });
+
   it("warns on a tie at the top priority, listing each provider's priority", () => {
     const graph = resolve(branch({ mongodb: 1, legacy: 1 }));
 

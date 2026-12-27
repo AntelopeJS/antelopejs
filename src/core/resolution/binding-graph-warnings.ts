@@ -15,6 +15,10 @@ export interface BindingWarningView {
   providers: ProviderTable;
 }
 
+/**
+ * The modules to pin for `moduleId`: the ones no module uses above it, or
+ * itself when only a cycle leads to it.
+ */
 function pinTargets(view: BindingWarningView, moduleId: string): string[] {
   const roots = new Set<string>();
   const seen = new Set<string>();
@@ -32,7 +36,7 @@ function pinTargets(view: BindingWarningView, moduleId: string): string[] {
     parents.forEach(climb);
   };
   climb(moduleId);
-  return [...roots].sort();
+  return roots.size > 0 ? [...roots].sort() : [moduleId];
 }
 
 function ambiguousDefault(
