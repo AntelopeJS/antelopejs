@@ -131,7 +131,7 @@ describe("project modules install behavior: checks interface ranges after adding
     expect(failure.conflicts.rangeConflicts).to.deep.equal([AUTH_CONFLICT]);
     expect(
       fixture.rangeCheck.getCalls().map((call) => call.args[1]),
-    ).to.deep.equal(["staging", "prod"]);
+    ).to.deep.equal(["default", "staging", "prod"]);
   });
 
   it("with --fix resolves the provider again and checks again before it finishes", async () => {

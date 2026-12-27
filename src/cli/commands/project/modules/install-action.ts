@@ -42,7 +42,10 @@ import {
 } from "../../../git-operations";
 import { requireCatalogMember } from "../../../catalog-manifest";
 import { scopedCommand } from "../../shared/next-steps";
-import { resolveProjectContext } from "../../shared/project-command";
+import {
+  listKnownEnvironments,
+  resolveProjectContext,
+} from "../../shared/project-command";
 import { addModules, type AddCommandResult } from "./add-action";
 import { ownVersion } from "./own-version";
 import { assertRunningCoreMatchesProject } from "./fix-core-guard";
@@ -263,12 +266,9 @@ function environmentsToAnalyze(
   baseConfig: AntelopeConfig,
   environment: string,
 ): string[] {
-  if (options.env) {
-    return [environment];
-  }
-  return baseConfig.environments
-    ? Object.keys(baseConfig.environments)
-    : [DEFAULT_ENVIRONMENT];
+  return options.env
+    ? [environment]
+    : [...new Set(listKnownEnvironments(baseConfig))];
 }
 
 async function analyzeEnvironment(
@@ -336,7 +336,11 @@ async function selectImplementation(
   );
   const [selected] = implementing;
   if (selected) {
-    if (!implementing.some((module) => module.env === env)) {
+    if (
+      !implementing.some((module) =>
+        [env, DEFAULT_ENVIRONMENT].includes(module.env),
+      )
+    ) {
       context.modulesToInstall.push({ ...selected, env });
     }
     return;
@@ -363,11 +367,31 @@ async function selectImplementation(
   });
 }
 
+type UnresolvedByEnvironment = Map<string, UnresolvedImport[]>;
+
+/**
+ * The analyzed environments that do not miss an interface the base
+ * configuration misses. They inherit the modules of the base configuration,
+ * so a module added there could compete with the one they already use.
+ */
+function environmentsWithout(
+  { interfacePackage }: UnresolvedImport,
+  unresolved: UnresolvedByEnvironment,
+): string[] {
+  return [...unresolved]
+    .filter(
+      ([, imports]) =>
+        !imports.some((imp) => imp.interfacePackage === interfacePackage),
+    )
+    .map(([env]) => env);
+}
+
 async function resolveEnvironment(
   context: InstallContext,
   env: string,
+  unresolved: UnresolvedByEnvironment,
 ): Promise<void> {
-  const unresolvedImports = await analyzeEnvironment(context, env);
+  const unresolvedImports = unresolved.get(env) ?? [];
   if (unresolvedImports.length === 0) {
     return;
   }
@@ -378,7 +402,16 @@ async function resolveEnvironment(
     { details: unresolvedImports.map(describeUnresolvedImport) },
   );
   for (const imp of unresolvedImports) {
-    await selectImplementation(context, env, imp);
+    const complete =
+      env === DEFAULT_ENVIRONMENT ? environmentsWithout(imp, unresolved) : [];
+    if (complete.length > 0) {
+      warning(
+        `${describeUnresolvedImport(imp)}: missing in ${env} but not in ${complete.join(", ")}, so no module was added to the base configuration. Run '${INSTALL_COMMAND} --env ${env}' to add one for every environment`,
+      );
+      context.unimplementedImportCount += 1;
+    } else {
+      await selectImplementation(context, env, imp);
+    }
   }
 }
 
@@ -455,8 +488,12 @@ export async function installModules(options: InstallOptions): Promise<void> {
   );
   const context = await createInstallContext(options, baseConfig);
   const environments = environmentsToAnalyze(options, baseConfig, environment);
+  const unresolved: UnresolvedByEnvironment = new Map();
   for (const env of environments) {
-    await resolveEnvironment(context, env);
+    unresolved.set(env, await analyzeEnvironment(context, env));
+  }
+  for (const env of environments) {
+    await resolveEnvironment(context, env, unresolved);
   }
   const outcome = await installSelectedModules(context);
   reportRecordedLocks(context.locks);

@@ -156,12 +156,12 @@ export function installFixture() {
     const output = stubTaskOutput();
     const infoStub = sinon.stub(cliUi, "info");
     sinon.stub(cliUi, "success");
-    sinon.stub(cliUi, "warning");
+    const warningStub = sinon.stub(cliUi, "warning");
     sinon.stub(cliUi, "error");
     const addStub = sinon
       .stub(projectModulesAddModule, "addModules")
       .resolves(ADDED_MOD_A);
-    return { addStub, configLoad, infoStub, output };
+    return { addStub, configLoad, infoStub, output, warningStub };
   }
   return {
     get tempModuleDir() {
