@@ -1,5 +1,5 @@
 import type { ModuleSourcePackage } from "@antelopejs/interface-core/config";
-import { satisfies, validRange } from "semver";
+import { gt, minVersion, satisfies, validRange } from "semver";
 
 import { createLimiter, isObject, isString } from "../../utils";
 import type { ExpandedModuleConfig } from "../config";
@@ -42,8 +42,9 @@ const BUMPABLE_SPEC_PATTERN =
 
 /**
  * Whether `modules update` leaves `currentSpec` as it is for `latest`: it
- * already accepts `latest`, or it is a range other than an exact, `^` or `~`
- * version, such as `>=0.20.2 <0.21.0` or the partial `1.2`, whose bound the
+ * already accepts `latest`, it starts above `latest`, as a pin to a
+ * prerelease does, or it is a range other than an exact, `^` or `~` version,
+ * such as `>=0.20.2 <0.21.0` or the partial `1.2`, whose bound the
  * configuration sets.
  */
 export function isUpToDate(currentSpec: string, latest: string): boolean {
@@ -54,7 +55,8 @@ export function isUpToDate(currentSpec: string, latest: string): boolean {
   if (range === null || !BUMPABLE_SPEC_PATTERN.test(currentSpec)) {
     return true;
   }
-  return satisfies(latest, range);
+  const lowest = minVersion(range);
+  return satisfies(latest, range) || (lowest !== null && gt(lowest, latest));
 }
 
 export function bumpVersionSpec(currentSpec: string, latest: string): string {
