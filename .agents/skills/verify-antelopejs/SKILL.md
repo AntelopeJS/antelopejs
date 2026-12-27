@@ -29,7 +29,7 @@ Run every row your diff touches, from the repository root. Each test command run
 | --- | --- |
 | A `src/**` file | Its tests: `pnpm exec mocha --require ts-node/register --require test/setup.ts <test files>`. Add `--grep <title>` for one test. Then run the journeys `plan` selects. |
 | A `test/**/*.test.ts` file | The same command on that file. |
-| Types or signatures, in any `.ts` or `.mts` file | `pnpm run typecheck` (about 17 s, all eight projects). It cannot be scoped and is fast enough to run whole. |
+| Types or signatures, in any `.ts` or `.mts` file | `pnpm run typecheck` (about 17 s, every TypeScript project of the repository). It cannot be scoped and is fast enough to run whole. |
 | Any file | `pnpm exec oxlint <files>` and `pnpm exec oxfmt <files>`. Add `pnpm run deps` (dependency-cruiser over `src` and `test`, about 1 s) when imports change. The commit hook runs the same lint and format on the staged files. |
 | `src/core/embedded/**`, `createRuntime` | `pnpm run test:embedded` (builds `dist`, then runs the one embedded suite). |
 | `package.json` `exports`, `files` or `bin`, `src/index.ts` | `pnpm run test:package-consumer` (builds and packs, then installs the package as a consumer). |
@@ -59,11 +59,11 @@ None. No test needs a database or a container, and the repository has no `.githu
 
 | Check | What it runs | When |
 | --- | --- | --- |
-| `ci / Node .nvmrc` | The documentation check (Vale, and the code blocks of `README.md` and `docs/` against `docs/tsconfig.json`). `pnpm run checks` without `test`: typecheck, lint, format, knip, size, suppressions, sync, lockfile and dependency checks. The skill eval when `skills/` changed. | Every pull request. The registry steps (`lockfile:module-peers`, `dependency:ranges`, `readme:version`, `published:types`) run only in the merge queue and nightly. |
+| `ci / Node .nvmrc` | The documentation check (Vale, and the code blocks of `README.md` and `docs/` against `docs/tsconfig.json`). `pnpm run checks` without `test`: typecheck, lint, format, knip, size, suppressions, sync, lockfile and dependency checks. The skill eval when `skills/` changed. | Every pull request. The registry steps (`lockfile:module-peers`, `dependency:ranges`, `readme:version`, `published:types`) run in no CI job, only under `pnpm exec antelopejs-checks --registry`. |
 | `ci / Test .nvmrc` | `pnpm run test`: the whole unit suite under c8 with the 90% gates, the build, `test/embedded`, `test/package-consumer` and `playground/`. | Every pull request that changes more than `README.md` and `docs/`. The merge queue reruns a failure once and marks a pass as flaky. |
 | `ci / Extra .nvmrc` | `pnpm run test:cli-smoke`. | Every pull request. |
-| The same three, `on Windows` | The same commands on Windows. | The merge queue and nightly. |
-| `ci / Stress` | The tests repeated beside busy loops on every CPU. | Nightly. |
+| The same three, `on Windows` | The same commands on Windows. | The merge queue and the Sunday (UTC) nightly run. |
+| `ci / Stress` | The tests repeated beside busy loops on every CPU. | The Sunday (UTC) nightly run. |
 | `verify-map` | `verify-ajs map` and every `bin/lib/*.test.mts`. | Every pull request. |
 | `formal-module-lifecycle`, `formal-module-cache-lock`, `formal-build-start`, `formal-project-env` | TLC on each model, through its skill's `check.mjs`. | Every pull request. |
 | `ci / checks`, `verdict` | The pull request title follows Conventional Commits, and every job above passed or was skipped. | Every pull request. |

@@ -5,7 +5,7 @@ description: Property checks of the interface binding graph over generated modul
 
 # Verify interface binding
 
-The checks use fast-check 4.10.2 to drive the real TypeScript implementation, not a separate model. They are bounded, generated testing, not an exhaustive proof over every module graph.
+The checks use fast-check to drive the real TypeScript implementation, not a separate model. They are bounded, generated testing, not an exhaustive proof over every module graph.
 
 ## Run the properties
 
@@ -58,13 +58,13 @@ Each fix was removed alone from a scratch copy of the code, then the properties 
 
 ## Bounds and exclusions
 
-The graph property runs 400 cases with default seed `20261116`. The launched-project property runs 120 cases with the same seed, and checks the refusal of a project before it runs any code. Both fix their seed and run count, so `next` never goes red on a new seed unless `FC_SEED` is set.
+The graph property runs 400 cases with default seed `20261116`. The launched-project property runs 120 cases with the same seed, and checks the refusal of a project before it runs any code. Both fix their seed and run count, so `main` never goes red on a new seed unless `FC_SEED` is set.
 
 The checks do not cover running-module rebinds (`running`), `exportPriority` beyond equal priorities in launched projects, pins carried through providers across several interfaces in launched projects, the diamond error text, optional modules, or interface version ranges (`formal-interface-ranges`).
 
 ## Coverage record
 
-Last synchronized product commit is `9ee148828dcaa93ae67e77e34d234e0f48e939f8`.
+Last synchronized product commit is `f398d36c21ef919329bb599b13575731c5ede9fc`.
 
 | File | What the checks exercise |
 | --- | --- |

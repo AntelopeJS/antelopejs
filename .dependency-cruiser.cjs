@@ -23,7 +23,7 @@ module.exports = {
     {
       name: "no-unresolved",
       severity: "error",
-      from: {},
+      from: { path: "\\.ts$" },
       to: { couldNotResolve: true },
     },
     {
@@ -74,7 +74,6 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: "node_modules" },
-    includeOnly: "^(?:src|test)/.*\\.ts$",
     tsPreCompilationDeps: true,
     tsConfig: { fileName: "tsconfig.json" },
     enhancedResolveOptions: {

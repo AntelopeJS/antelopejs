@@ -130,10 +130,14 @@ export function installFixture() {
     modules: gitOps.ModuleInterfaceInfo[],
     imported = ifaceName,
     catalog: Record<string, string> = { [ifaceName]: "test-iface" },
+    disabledExports: string[] = [],
     environments?: AntelopeConfig["environments"],
   ) {
     const appModules = {
-      app: { source: { type: "package", package: "app", version: "1.0.0" } },
+      app: {
+        source: { type: "package", package: "app", version: "1.0.0" },
+        disabledExports,
+      },
     } satisfies Record<string, AntelopeModuleConfig>;
     const config: AntelopeConfig = {
       name: "proj",
@@ -155,7 +159,7 @@ export function installFixture() {
     sinon.stub(DownloaderRegistry.prototype, "load").resolves([
       moduleManifest({
         manifest: { dependencies: { [imported]: "^1.0.0" } },
-        implements: [],
+        implements: disabledExports,
         folder: tempModuleDir,
       }),
     ]);

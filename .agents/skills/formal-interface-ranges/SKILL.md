@@ -21,7 +21,7 @@ Rerunning the same command with the failing seed reproduces the same generation 
 
 ## Judge the result
 
-The properties use fast-check 4.10.2 to drive the real TypeScript implementation, rather than a separate model.
+The properties use fast-check to drive the real TypeScript implementation, rather than a separate model.
 This is bounded, generated testing, not an exhaustive proof over every semver string.
 
 1. For each collected consumer, construction reports a range conflict exactly when `semver.validRange` accepts the range and the range does not admit the canonical version. A range admits a version that `semver.satisfies` accepts with default prerelease rules. It also admits a prerelease that it accepts with `includePrerelease` when it accepts the release that prerelease precedes too. So `>=0.5.1 <0.6.0` admits the preview `0.5.2-next.113.g5abe1f0` and refuses `0.6.0-next.1`.
@@ -67,7 +67,7 @@ The check does not cover multiple competing providers, stub-only canonical selec
 
 ## Coverage record
 
-Last synchronized product commit is `327b9628babfd0da43f05c5fb92fbb7ba5d525b9`.
+Last synchronized product commit is `7c5f5346eae30288cac03c14e1cfc7aa5cb3e825`.
 
 | File | Functions exercised |
 | --- | --- |

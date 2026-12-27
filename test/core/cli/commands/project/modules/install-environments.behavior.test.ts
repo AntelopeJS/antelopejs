@@ -119,6 +119,7 @@ describe("project modules install behavior: completes the environments that miss
       [MOD_A, MOD_B],
       fixture.ifaceName,
       { [fixture.ifaceName]: "test-iface" },
+      [],
       { staging: {}, prod: {} },
     );
     configLoad.withArgs(sinon.match.string, "default").resolves(loadedConfig());
@@ -145,6 +146,7 @@ describe("project modules install behavior: completes the environments that miss
       [MOD_A],
       fixture.ifaceName,
       { [fixture.ifaceName]: "test-iface" },
+      [],
       { staging: {}, prod: {} },
     );
 
@@ -166,6 +168,7 @@ describe("project modules install behavior: completes the environments that miss
         [MOD_A],
         fixture.ifaceName,
         { [fixture.ifaceName]: "test-iface" },
+        [],
         { staging: {}, prod: {} },
       );
     configLoad.withArgs(sinon.match.string, "prod").resolves(loadedConfig());
