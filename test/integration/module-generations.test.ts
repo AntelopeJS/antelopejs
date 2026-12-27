@@ -95,6 +95,18 @@ describe("a module replaced while the project runs", () => {
     expect(log).to.deep.equal(["v1", "v2"]);
   });
 
+  it("runs the fixed code of a module whose first load failed", async () => {
+    const fail = `exports.construct = () => { throw new Error("typo"); };`;
+    await project("app", moduleFiles("m", fail)).start();
+    await assert.rejects(load("m"), /typo/);
+    const fixed = `exports.construct = () => { ${LOG}.push("fixed"); };`;
+    writeFiles(path.join(root, "app"), moduleFiles("m", fixed));
+
+    await load("m");
+
+    expect(log).to.deep.equal(["fixed"]);
+  });
+
   it("shares the files its own interface imports with its new generation", async () => {
     const sources = {
       "interface/events.js": `const { EventProxy } = require("@antelopejs/interface-core");
@@ -150,6 +162,31 @@ exports.construct = () => { Created.register((event) => ${LOG}.push(event)); };`
 describe("a provider replaced while other modules use it", () => {
   beforeEach(setUp);
   afterEach(tearDown);
+
+  it("fails with its own error, and lets other modules load, when its new configuration is wrong", async () => {
+    await project(
+      "app",
+      {
+        ...pingProvider("p", "p"),
+        ...moduleFiles("c", "", USES_PING),
+        ...moduleFiles("other", ""),
+      },
+      {
+        modules: {
+          p: { path: "p" },
+          c: {
+            path: "c",
+            importOverrides: [{ interface: PING_INTERFACE, source: "p" }],
+          },
+        },
+      },
+    ).start();
+
+    await assert.rejects(load("p", { fails: true }), /bad provider config/);
+
+    expect(await load("other")).to.deep.equal(["other"]);
+    expect(await load("p", {})).to.deep.equal(["p"]);
+  });
 
   it("is destroyed after the consumer that calls it from its destroy when a launch fails", async () => {
     const consumer = `const ping = require("${PING_INTERFACE}");
