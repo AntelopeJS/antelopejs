@@ -1,6 +1,7 @@
 import "@antelopejs/interface-core/logging";
 
 import { setImmediate as nextCheckPhase } from "node:timers/promises";
+import { takeCoverage } from "node:v8";
 
 import { getProcessTasks } from "../src/core/output";
 import { countFsWatchHandles } from "./helpers/fs-watch-handles";
@@ -128,6 +129,22 @@ function createProcessTasksOnRealStreams(): void {
   getProcessTasks();
 }
 
+/**
+ * Writes the coverage gathered since the last call, once per test file in a
+ * parallel run.
+ *
+ * Mocha's pool kills a worker that has not exited one second after it was
+ * asked to, and a worker writes its coverage at exit. A slow exit, common on
+ * Windows, would lose everything the worker ran, and `c8` skips a missing or
+ * truncated file in silence. Bun has no `takeCoverage`, and never sets
+ * `NODE_V8_COVERAGE`.
+ */
+function saveCoverage(): void {
+  if (process.env.NODE_V8_COVERAGE) {
+    takeCoverage();
+  }
+}
+
 export const mochaHooks = {
   beforeAll(): void {
     runFinished = false;
@@ -144,5 +161,6 @@ export const mochaHooks = {
   },
   afterAll(): void {
     runFinished = true;
+    saveCoverage();
   },
 };
