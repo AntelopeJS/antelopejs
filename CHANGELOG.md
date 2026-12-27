@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.27.1
+
+[compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.27.0...v1.27.1)
+
+### 🩹 Fixes
+
+- **logging:** Keep the tokens a module prints on purpose ([#706](https://github.com/AntelopeJS/antelopejs/pull/706))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v1.27.0
 
 [compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.26.3...v1.27.0)
