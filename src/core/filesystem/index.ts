@@ -13,6 +13,8 @@ export const WRITE_TEMP_SUFFIX = ".ajs-write.tmp";
 
 /** Windows refuses a rename over a file that another process has open. */
 const BUSY_CODES = new Set(["EACCES", "EBUSY", "EPERM"]);
+/** What creating a file beside the target, or renaming one over it, fails with. */
+const IN_PLACE_CODES = new Set([...BUSY_CODES, "EROFS"]);
 const RENAME_ATTEMPTS = 10;
 const RENAME_DELAY_MS = 20;
 
@@ -50,7 +52,9 @@ export class NodeFileSystem implements IFileSystem {
   /**
    * Replaces the file in one rename, so that a read made meanwhile gets the
    * whole previous content or the whole new one. A symbolic link and the file
-   * mode stay, and a file that may not be written is refused.
+   * mode stay, and a file that may not be written is refused. A file that
+   * cannot be replaced, because its folder takes no new file or because it is
+   * a mount point, is written in place.
    */
   async writeFile(filePath: string, data: Buffer | string): Promise<void> {
     let target: string;
@@ -72,7 +76,10 @@ export class NodeFileSystem implements IFileSystem {
       await renameOnceFree(temp, target);
     } catch (error) {
       await fs.rm(temp, { force: true });
-      throw error;
+      if (!(error instanceof Error && IN_PLACE_CODES.has(errorCode(error)))) {
+        throw error;
+      }
+      await fs.writeFile(target, data);
     }
   }
 
