@@ -79,6 +79,31 @@ function selectedConnection(
   );
 }
 
+/**
+ * Throws when `replacement` no longer provides an interface that a connection
+ * of a loaded module names `moduleId` for. The binding graph binds only the
+ * selected connection, so it does not see the others.
+ */
+function assertConnectionsKept(
+  context: ManagerContext,
+  moduleId: string,
+  replacement: Module,
+): void {
+  const disabled = context.loaded.get(moduleId)?.config.disabledExports;
+  for (const { module, config } of context.loaded.values()) {
+    for (const [interfaceName, refs] of config.importOverrides ?? []) {
+      const isProvided =
+        replacement.manifest.implements.includes(interfaceName) &&
+        !disabled?.has(interfaceName);
+      if (!isProvided && refs.some((ref) => ref.module === moduleId)) {
+        throw new Error(
+          `Module '${module.id}' routes '${interfaceName}' to '${moduleId}', but the reloaded module does not provide the interface.`,
+        );
+      }
+    }
+  }
+}
+
 export function checkReplacement(
   this: ManagerContext,
   moduleId: string,
@@ -108,6 +133,7 @@ export function checkReplacement(
   if (graph.errors.length > 0) {
     throw new InterfaceBindingError(graph.errors);
   }
+  assertConnectionsKept(this, moduleId, replacement);
 }
 
 export function refreshAssociations(this: ManagerContext): void {

@@ -262,6 +262,33 @@ describe("a provider replaced while other modules use it", () => {
     expect(await load("p", {})).to.deep.equal(["p"]);
   });
 
+  it("keeps running when its new version drops an interface that only a second connection uses", async () => {
+    await project("app", {
+      ...pingProvider("p", "p"),
+      ...pingProvider("q", "q"),
+      ...moduleFiles("c", "", USES_PING),
+    }).start();
+    await load("q");
+    await load("p");
+    await LoadModule(
+      "c",
+      {
+        source: { type: "local", path: path.join(root, "app", "c") },
+        connections: ["q", "p"].map((source) => ({
+          interface: PING_INTERFACE,
+          source,
+          id: source,
+        })),
+      },
+      true,
+    );
+    writeFiles(path.join(root, "app"), moduleFiles("p", ""));
+
+    await assert.rejects(ReloadModule("p"), /routes '@fixture\/ping' to 'p'/);
+
+    expect((await GetModuleInfo("p")).status).to.equal("active");
+  });
+
   it("is destroyed after the consumer that calls it from its destroy when a launch fails", async () => {
     const consumer = `const ping = require("${PING_INTERFACE}");
 exports.destroy = async () => { ${LOG}.push(await ping.Ping()); };`;
