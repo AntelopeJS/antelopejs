@@ -8,9 +8,16 @@ import type { gitOperationsModule } from "../../src/cli";
 export const TEMPLATE_NAME = "Only In Custom Registry";
 export const UNREACHABLE_REGISTRY = "file:///nonexistent/registry.git";
 
+/** Where corepack keeps what it downloads during the tests, whatever home folder a test has. */
+const COREPACK_FOLDER = path.resolve(
+  __dirname,
+  "../../node_modules/.cache/corepack",
+);
+
 const ENVIRONMENT_KEYS = [
   "HOME",
   "USERPROFILE",
+  "COREPACK_HOME",
   "ANTELOPEJS_GIT",
   "npm_config_offline",
   "GIT_CONFIG_NOSYSTEM",
@@ -115,6 +122,7 @@ export function isolateHome(root: string): () => void {
   );
   process.env.HOME = home;
   process.env.USERPROFILE = home;
+  process.env.COREPACK_HOME = COREPACK_FOLDER;
   delete process.env.ANTELOPEJS_GIT;
   process.env.npm_config_offline = "true";
   process.env.GIT_CONFIG_NOSYSTEM = "1";
