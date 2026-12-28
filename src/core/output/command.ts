@@ -9,7 +9,7 @@ import type {
 import { loadChildProcess } from "./child-process";
 import { FAILURE_EXIT_CODE } from "./exit-codes";
 import { buildProcessInvocation } from "./windows-command-line";
-import { isNumber } from "../../utils";
+import { isFunction, isNumber } from "../../utils";
 
 let channel: Logging.Channel | undefined;
 
@@ -172,6 +172,24 @@ export function ExecuteCMD(
   });
 }
 
+export interface ExecuteFileOptions extends ExecFileOptions {
+  /**
+   * Lets this process exit while the executable still runs. The exit does not
+   * end the executable: abort `signal` for that.
+   */
+  unref?: boolean;
+}
+
+/** Stops `child` and the pipes of its output from keeping this process alive. */
+function unrefChild(child: ChildProcess): void {
+  child.unref();
+  for (const stream of [child.stdout, child.stderr]) {
+    if (stream && "unref" in stream && isFunction(stream.unref)) {
+      stream.unref();
+    }
+  }
+}
+
 /**
  * Runs an executable without a shell, like {@link ExecuteCMD} runs a command.
  *
@@ -182,7 +200,7 @@ export function ExecuteCMD(
 export function ExecuteFile(
   executable: string,
   args: string[],
-  options: ExecFileOptions,
+  { unref, ...options }: ExecuteFileOptions,
 ): Promise<CommandResult> {
   const command = [executable, ...args].join(" ");
   const invocation = buildProcessInvocation(executable, args);
@@ -200,5 +218,8 @@ export function ExecuteFile(
       settleCommand(command, resolve, reject),
     );
     closeStdin(child);
+    if (unref) {
+      unrefChild(child);
+    }
   });
 }

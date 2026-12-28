@@ -115,7 +115,7 @@ async function startWhileRebuilt(
   await pruning.printed("ready");
 
   const prepared = await prepare(project, "default");
-  const verified = prepared.verify(new AbortController().signal);
+  const verified = prepared.verify();
   await leased(cachePath, FIRST);
   await writeBuild(project, cachePath, REBUILT, rebuiltSource);
   openGate(gate);
@@ -214,7 +214,7 @@ describe("ajs project start while another build rewrites build.json", () => {
     await writeBuild(project, cachePath, FIRST);
     holdPruneLock(cachePath, { pid: process.pid });
     const prepared = await prepareFromArtifact(project, "default");
-    const verified = prepared.verify(new AbortController().signal);
+    const verified = prepared.verify();
 
     await leased(cachePath, FIRST);
     rmSync(path.dirname(getBuildArtifactPath(project)), { recursive: true });
@@ -234,7 +234,7 @@ describe("ajs project start while another build rewrites build.json", () => {
     const prepared = await prepareFromArtifact(project, "default");
 
     await writeBuild(project, otherCache, REBUILT);
-    await prepared.verify(new AbortController().signal);
+    await prepared.verify();
     const entries = await prepared.createEntries();
 
     expect(entries.map(({ manifest }) => manifest.folder)).to.deep.equal([

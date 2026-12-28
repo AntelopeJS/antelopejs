@@ -144,11 +144,12 @@ export const prepareFromConfig: ProjectPreparer = async (
     dev: true,
     logging: normalizedConfig.logging,
     loadContext,
-    verify: async (stopping) => {
-      const { warnOutdatedModules } = await import("../modules").then(
+    verify: async () => {},
+    startUpdateCheck: async (stopping) => {
+      const { startOutdatedModulesCheck } = await import("../modules").then(
         (entry) => entry.versionCheckerModule,
       );
-      await warnOutdatedModules(normalizedConfig.modules, stopping);
+      startOutdatedModulesCheck(normalizedConfig.modules, stopping);
     },
     createEntries: async () => {
       const context = await loadContext();
@@ -418,11 +419,8 @@ function setupLogging({ request, project }: ProjectLaunch): void {
   logProjectEnv(request.projectFolder);
 }
 
-function verifyProject({
-  project,
-  shutdownManager,
-}: ProjectLaunch): Promise<void> {
-  return project.verify(shutdownManager.stopping);
+function verifyProject({ project }: ProjectLaunch): Promise<void> {
+  return project.verify();
 }
 
 function registerRuntimeInterface({
@@ -529,6 +527,13 @@ function loadProjectModules(launch: ProjectLaunch): Promise<void> {
   );
 }
 
+async function startUpdateCheck({
+  project,
+  shutdownManager,
+}: ProjectLaunch): Promise<void> {
+  await project.startUpdateCheck?.(shutdownManager.stopping);
+}
+
 /**
  * What a launch does once the project is prepared, in order. The steps run
  * through {@link runLaunchSteps}, which stops the launch between any two of
@@ -539,6 +544,7 @@ const LAUNCH_STEPS: readonly LaunchStep<ProjectLaunch>[] = [
   verifyProject,
   registerRuntimeInterface,
   loadProjectModules,
+  startUpdateCheck,
 ];
 
 /**
