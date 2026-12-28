@@ -26,7 +26,7 @@ const Logger = new Logging.Channel("loader.git");
 
 const GIT_DIR = ".git";
 const NODE_MODULES = "node_modules";
-const SAFE_GIT_ARGUMENT = /^[A-Za-z0-9._:/@~-]+$/;
+const SAFE_GIT_ARGUMENT = /^[A-Za-z0-9._:/@~+-]+$/;
 const HASH_LENGTH = 12;
 
 export interface GitDownloaderDeps {
@@ -37,7 +37,7 @@ export interface GitDownloaderDeps {
 function assertSafeGitArgument(value: string, label: string): string {
   if (!SAFE_GIT_ARGUMENT.test(value)) {
     throw new Error(
-      `Unsafe characters in git ${label} '${value}'; only letters, digits and ._:/@~- are allowed`,
+      `Unsafe characters in git ${label} '${value}'; only letters, digits and ._:/@~+- are allowed`,
     );
   }
   return value;

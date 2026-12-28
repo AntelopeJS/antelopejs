@@ -18,6 +18,8 @@ const EXIT_CODE_ERROR = 1;
 const DEFAULT_MAX_EVENT_LISTENERS = 50;
 let processHandlersReady = false;
 let invalidatedWorkTolerance = 0;
+let raisedLimitRuns = 0;
+let originalMaxListeners = EventEmitter.defaultMaxListeners;
 const shutdownManagers: ShutdownManager[] = [];
 
 function shutdownProcess(exitCode: number): void {
@@ -135,19 +137,29 @@ export function releaseProcessShutdownManager(
   }
 }
 
+/**
+ * Runs `task` with the default listener limit raised, then sets the limit
+ * back once every overlapping run has ended.
+ */
 export async function withRaisedMaxListeners<T>(
   task: () => Promise<T>,
 ): Promise<T> {
-  const originalMaxListeners = EventEmitter.defaultMaxListeners;
-  EventEmitter.defaultMaxListeners = Math.max(
-    originalMaxListeners,
-    DEFAULT_MAX_EVENT_LISTENERS,
-  );
+  if (raisedLimitRuns === 0) {
+    originalMaxListeners = EventEmitter.defaultMaxListeners;
+    EventEmitter.defaultMaxListeners = Math.max(
+      originalMaxListeners,
+      DEFAULT_MAX_EVENT_LISTENERS,
+    );
+  }
+  raisedLimitRuns += 1;
 
   try {
     return await task();
   } finally {
-    EventEmitter.defaultMaxListeners = originalMaxListeners;
+    raisedLimitRuns -= 1;
+    if (raisedLimitRuns === 0) {
+      EventEmitter.defaultMaxListeners = originalMaxListeners;
+    }
   }
 }
 
