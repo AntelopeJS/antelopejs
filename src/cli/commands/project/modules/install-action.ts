@@ -34,11 +34,7 @@ import {
 } from "../../../../core/output";
 import { findUnresolvedInterfaces } from "../../../../core/resolution";
 import { displayNonDefaultGitWarning, resolveGit } from "../../../common";
-import {
-  loadManifestFromGit,
-  type GitManifest,
-  type ModuleInterfaceInfo,
-} from "../../../git-operations";
+import type { ModuleInterfaceInfo } from "../../../git-operations";
 import { scopedCommand } from "../../shared/next-steps";
 import {
   listKnownEnvironments,
@@ -235,7 +231,6 @@ interface InstallContext {
   options: InstallOptions;
   prompter: Prompter;
   git: string;
-  gitManifest: GitManifest;
   fs: NodeFileSystem;
   loader: ConfigLoader;
   registry: DownloaderRegistry;
@@ -257,7 +252,6 @@ async function createInstallContext(
 ): Promise<InstallContext> {
   const git = await resolveGit(options);
   displayNonDefaultGitWarning(git);
-  const gitManifest = await loadManifestFromGit(git);
   const fs = new NodeFileSystem();
   const locks = new ModuleLockStore(options.project, fs);
   return {
@@ -268,7 +262,6 @@ async function createInstallContext(
       defaultsFlag: YES_FLAG,
     }),
     git,
-    gitManifest,
     fs,
     loader: new ConfigLoader(fs),
     registry: createModuleRegistry(locks, "record", fs),
@@ -522,7 +515,6 @@ export async function installModules(options: InstallOptions): Promise<void> {
   const loadOnce = () =>
     (implementations ??= loadImplementations(
       context.git,
-      context.gitManifest,
       interfacesToImplement(unresolved),
     ));
   for (const env of environments) {

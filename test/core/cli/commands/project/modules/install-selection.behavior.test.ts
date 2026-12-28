@@ -7,7 +7,7 @@ import {
 } from "../../../../../../src/core/output";
 import { captureCliError } from "../../../../../helpers/cli-error";
 import { fakePrompts } from "../../../../../helpers/fake-prompts";
-import { moduleManifest } from "../../../fixtures";
+import { moduleManifest, rejectionOf } from "../../../fixtures";
 import { installFixture, MOD_A, MOD_B } from "./install-fixtures";
 
 describe("project modules install behavior: selects the only implementation without asking, even without a terminal", () => {
@@ -109,8 +109,21 @@ describe("project modules install behavior: an interface named like an Object.pr
 describe("project modules install behavior: several missing interfaces", () => {
   const fixture = installFixture();
 
+  it("fails with the error of the catalog and adds nothing when it cannot load it", async () => {
+    const { addStub, catalogLoad } = fixture.stubUnresolvedImport([MOD_A]);
+    const unreachable = new Error("the git host does not answer");
+    catalogLoad.rejects(unreachable);
+
+    const failure = await rejectionOf(
+      cmdInstall().parseAsync(["node", "test", "--project", "/tmp/project"]),
+    );
+
+    expect(failure).to.equal(unreachable);
+    expect(addStub.called).to.equal(false);
+  });
+
   it("loads the catalog once, not once per interface, module or environment", async () => {
-    const { addStub, interfacesLoad, moduleLoad } =
+    const { addStub, catalogLoad, interfacesLoad, moduleLoad } =
       fixture.stubUnresolvedImport(
         [MOD_A],
         fixture.ifaceName,
@@ -145,6 +158,7 @@ describe("project modules install behavior: several missing interfaces", () => {
       "/tmp/project",
     ]);
 
+    expect(catalogLoad.callCount).to.equal(1);
     expect(interfacesLoad.args.map(([, folders]) => folders)).to.deep.equal([
       ["test-iface", "test-iface2"],
     ]);

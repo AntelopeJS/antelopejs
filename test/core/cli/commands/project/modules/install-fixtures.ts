@@ -161,7 +161,7 @@ export function installFixture() {
       .stub(common, "readUserConfig")
       .resolves({ git: common.DEFAULT_GIT_REPO });
     sinon.stub(common, "displayNonDefaultGitWarning").returns();
-    sinon.stub(gitOps, "loadManifestFromGit").resolves({
+    const catalogLoad = sinon.stub(gitOps, "loadManifestFromGit").resolves({
       interfaces: catalog,
       starredInterfaces: [],
       templates: [],
@@ -194,6 +194,7 @@ export function installFixture() {
       .resolves(ADDED_MOD_A);
     return {
       addStub,
+      catalogLoad,
       configLoad,
       infoStub,
       interfacesLoad,

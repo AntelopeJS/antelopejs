@@ -1,6 +1,6 @@
 import { expect } from "chai";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { rmSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -15,18 +15,11 @@ describe("ajs --verbose", function () {
   this.timeout(120_000);
 
   let root: string;
-  let project: string;
   let restoreHome: () => void;
 
   beforeEach(() => {
     root = makeTempDir("verbose-trace");
     restoreHome = isolateHome(root);
-    project = path.join(root, "project");
-    mkdirSync(project);
-    writeFileSync(
-      path.join(project, "antelope.config.ts"),
-      "export default { name: 'demo', modules: {} };\n",
-    );
   });
 
   afterEach(() => {
@@ -34,7 +27,7 @@ describe("ajs --verbose", function () {
     rmSync(root, { recursive: true, force: true });
   });
 
-  function install(git: string, ...flags: string[]): string {
+  function initModule(git: string, ...flags: string[]): string {
     const { stdout, stderr } = spawnSync(
       process.execPath,
       [
@@ -42,11 +35,10 @@ describe("ajs --verbose", function () {
         COMPILE_ONCE,
         CLI,
         ...flags,
-        "project",
-        "modules",
-        "install",
-        "-p",
-        project,
+        "module",
+        "init",
+        path.join(root, "module"),
+        "--yes",
         "-g",
         git,
       ],
@@ -58,17 +50,17 @@ describe("ajs --verbose", function () {
   it("prints the TRACE lines of the command it runs, and only then", () => {
     const registry = pathToFileURL(buildRegistry(root)).href;
 
-    expect(install(registry, "--verbose")).to.contain(
+    expect(initModule(registry, "--verbose")).to.contain(
       "Executing command: git clone",
     );
     rmSync(path.join(root, "home", ".antelopejs", "cache"), {
       recursive: true,
     });
-    expect(install(registry)).to.not.contain("Executing command");
+    expect(initModule(registry)).to.not.contain("Executing command");
   });
 
   it("prints no password a git URL holds", () => {
-    const output = install(
+    const output = initModule(
       `http://user:${SECRET}@127.0.0.1:1/registry.git`,
       "--verbose",
     );

@@ -20,7 +20,7 @@ import { installFixture, stubTaskOutput } from "./install-fixtures";
 describe("project modules install behavior: completes when no unresolved imports are found", () => {
   const fixture = installFixture();
 
-  it("completes when no unresolved imports are found", async () => {
+  it("completes without the catalog when no unresolved imports are found", async () => {
     const baseConfig: AntelopeConfig = {
       name: "proj",
       modules: {
@@ -33,14 +33,9 @@ describe("project modules install behavior: completes when no unresolved imports
       .stub(common, "readUserConfig")
       .resolves({ git: common.DEFAULT_GIT_REPO });
     sinon.stub(common, "displayNonDefaultGitWarning").returns();
-    sinon.stub(gitOps, "loadManifestFromGit").resolves({
-      interfaces: {
-        [fixture.ifaceName]: "test-iface",
-        [fixture.ifaceName2]: "test-iface2",
-      },
-      starredInterfaces: [],
-      templates: [],
-    });
+    sinon
+      .stub(gitOps, "loadManifestFromGit")
+      .rejects(new Error("the git host does not answer"));
 
     stubLoadedConfig({
       modules: {
@@ -62,10 +57,9 @@ describe("project modules install behavior: completes when no unresolved imports
 
     sinon.stub(ModuleManifest, "create").rejects(new Error("skip core"));
 
-    const loadStub = sinon.stub(gitOps, "loadInterfacesFromGit").resolves({});
     const prompts = fakePrompts();
 
-    stubTaskOutput();
+    const output = stubTaskOutput();
 
     sinon.stub(cliUi, "info");
     sinon.stub(cliUi, "success");
@@ -75,7 +69,9 @@ describe("project modules install behavior: completes when no unresolved imports
     const cmd = cmdInstall();
     await cmd.parseAsync(["node", "test", "--project", "/tmp/project"]);
 
-    expect(loadStub.called).to.equal(false);
+    expect(output.summary.firstCall.args[0]).to.deep.include({
+      headline: "All interfaces are implemented",
+    });
     expect(prompts.asked).to.deep.equal([]);
   });
 });
