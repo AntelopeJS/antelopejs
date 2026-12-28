@@ -48,7 +48,7 @@ describe("version-checker concurrency", () => {
       }),
     );
 
-    const result = await checkOutdatedModules(modules);
+    const { outdated: result } = await checkOutdatedModules(modules);
 
     expect(mostRunning).to.equal(5);
     expect(result).to.deep.equal([

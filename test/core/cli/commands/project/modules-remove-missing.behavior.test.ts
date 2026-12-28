@@ -3,6 +3,7 @@ import { expect } from "chai";
 import sinon from "sinon";
 
 import {
+  commandsProjectModulesLocksModule as moduleLocks,
   commonModule as common,
   projectModulesRemoveCommand,
 } from "../../../../../src/cli";
@@ -103,5 +104,46 @@ describe("project modules behavior: remove-missing", () => {
       .and.include("Its modules come from the base configuration: db");
     expect(writeStub.called).to.equal(false);
     expect(process.exitCode).to.equal(FAILURE_EXIT_CODE);
+  });
+
+  async function removeInProduction(
+    modules: string[],
+    force: boolean,
+  ): Promise<{ text: string; writes: number }> {
+    sinon.stub(common, "readConfig").resolves({
+      name: "proj",
+      modules: { db: "1.0.0" },
+      environments: { production: { modules: { web: "1.0.0" } } },
+    });
+    stubLoadedConfig({ modules: { db: {}, web: {} } });
+    const writeStub = sinon.stub(common, "writeConfig").resolves();
+    sinon.stub(moduleLocks, "pruneModuleLocks").resolves([]);
+    const stderr = collectStderr();
+    await projectModulesRemoveCommand(modules, {
+      project: "/tmp/project",
+      env: "production",
+      force,
+    });
+    return { text: stderr(), writes: writeStub.callCount };
+  }
+
+  it("says that the base configuration declares a module the environment does not", async () => {
+    const { text, writes } = await removeInProduction(["db"], false);
+
+    expect(text)
+      .to.include("Environment production does not declare db")
+      .and.include("The base configuration does. Remove them there")
+      .and.not.include("None of the specified modules are installed");
+    expect(writes).to.equal(0);
+    expect(process.exitCode).to.equal(FAILURE_EXIT_CODE);
+  });
+
+  it("with --force skips the module of the base configuration and says where it is", async () => {
+    const { text, writes } = await removeInProduction(["web", "db"], true);
+
+    expect(text)
+      .to.include("Removed web")
+      .and.include("Skipped db: declared in the base configuration");
+    expect(writes).to.equal(1);
   });
 });

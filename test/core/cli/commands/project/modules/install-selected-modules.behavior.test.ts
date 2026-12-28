@@ -1,6 +1,8 @@
 import type {
   AntelopeConfig,
+  ModuleSource,
   ModuleSourceGit,
+  ModuleSourceLocalFolder,
 } from "@antelopejs/interface-core/config";
 import { expect } from "chai";
 import { execFileSync } from "node:child_process";
@@ -141,26 +143,11 @@ function writeProviderRepository(folder: string, ifaceName: string): string {
 describe("project modules install behavior: writes the source of the interface repository", () => {
   const fixture = installFixture();
   let root: string;
+  let project: string;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     root = makeTempDir("ajs-install-source-");
-  });
-
-  afterEach(() => {
-    cleanupTempDir(root);
-  });
-
-  it("keeps the branch and the install command of a git source", async () => {
-    const source = {
-      type: "git",
-      remote: writeProviderRepository(
-        path.join(root, "provider"),
-        fixture.ifaceName,
-      ),
-      branch: "v2",
-      installCommand: "node --version",
-    } satisfies ModuleSourceGit;
-    const project = path.join(root, "project");
+    project = path.join(root, "project");
     const app = path.join(project, "app");
     writeJson(path.join(app, "package.json"), {
       name: "app",
@@ -176,6 +163,13 @@ describe("project modules install behavior: writes the source of the interface r
       name: "proj",
       modules: { app: { source: { type: "local", path: "./app" } } },
     });
+  });
+
+  afterEach(() => {
+    cleanupTempDir(root);
+  });
+
+  async function installWithProvider(source: ModuleSource) {
     sinon
       .stub(gitOps, "loadManifestFromGit")
       .resolves({ interfaces: { [fixture.ifaceName]: "test-iface" } });
@@ -184,7 +178,7 @@ describe("project modules install behavior: writes the source of the interface r
         modules: [{ name: "provider", source: { ...source, id: undefined } }],
       }),
     });
-    stubTaskOutput();
+    const output = stubTaskOutput();
 
     await cmdInstall().parseAsync([
       "node",
@@ -196,6 +190,64 @@ describe("project modules install behavior: writes the source of the interface r
     ]);
 
     const written = await common.readConfig(project);
-    expect(written?.modules?.provider).to.deep.equal({ source });
+    return {
+      modules: written?.modules,
+      headline: output.summary.firstCall.args[0].headline,
+    };
+  }
+
+  it("keeps the branch and the install command of a git source", async () => {
+    const source = {
+      type: "git",
+      remote: writeProviderRepository(
+        path.join(root, "provider"),
+        fixture.ifaceName,
+      ),
+      branch: "v2",
+      installCommand: "node --version",
+    } satisfies ModuleSourceGit;
+
+    const { modules } = await installWithProvider(source);
+
+    expect(modules?.provider).to.deep.equal({ source });
+  });
+
+  it("adds the modules of a local-folder source", async () => {
+    const folder = path.join(root, "providers");
+    writeJson(path.join(folder, "provider", "package.json"), {
+      name: "provider",
+      version: "1.0.0",
+      antelopeJs: { implements: [fixture.ifaceName] },
+    });
+    const source = {
+      type: "local-folder",
+      path: folder,
+      installCommand: [],
+    } satisfies ModuleSourceLocalFolder;
+
+    const { modules, headline } = await installWithProvider(source);
+
+    expect(headline).to.equal("1 module added to antelope.config.ts");
+    expect(modules?.[`:${folder}`]).to.have.deep.nested.property(
+      "source.path",
+      folder,
+    );
+  });
+
+  it("warns and counts the import as unresolved when the source does not name its package", async () => {
+    const warning = sinon.stub(cliUi, "warning");
+    const source: ModuleSource & { version: string } = {
+      type: "package",
+      version: "1.0.0",
+    };
+
+    const { headline } = await installWithProvider(source);
+
+    expect(headline).to.equal(
+      "0 modules added to antelope.config.ts, 1 import still unresolved",
+    );
+    expect(warning.lastCall.args[0])
+      .to.include(`${fixture.ifaceName}@^1.0.0 (required by app)`)
+      .and.include("provider, its package source is incomplete");
   });
 });

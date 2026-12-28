@@ -84,7 +84,7 @@ describe("version-checker warnOutdatedModules", () => {
   it("keeps the lookup of `modules update` with AJS_NO_UPDATE_CHECK=1", async () => {
     stubLatestVersion("2.0.0", { AJS_NO_UPDATE_CHECK: "1" });
 
-    expect(await checkOutdatedModules(modules)).to.deep.equal([
+    expect((await checkOutdatedModules(modules)).outdated).to.deep.equal([
       { name: "a", current: "1.0.0", latest: "2.0.0" },
     ]);
   });

@@ -45,7 +45,7 @@ describe("version-checker cancellation", () => {
     const pending = checkOutdatedModules(packageModules(), controller.signal);
     controller.abort();
 
-    expect(await pending).to.deep.equal([]);
+    expect((await pending).outdated).to.deep.equal([]);
     expect(warnStub.called).to.equal(false);
   });
 
@@ -54,7 +54,7 @@ describe("version-checker cancellation", () => {
     const execStub = sinon.stub(command, "ExecuteFile");
     controller.abort();
 
-    const result = await checkOutdatedModules(
+    const { outdated: result } = await checkOutdatedModules(
       packageModules(),
       controller.signal,
     );
@@ -108,7 +108,7 @@ describe("version-checker cancellation", () => {
       const cancelledAt = Date.now();
       controller.abort();
 
-      expect(await pending).to.deep.equal([]);
+      expect((await pending).outdated).to.deep.equal([]);
       expect(Date.now() - cancelledAt).to.be.below(CANCELLED_CHECK_BUDGET_MS);
       const startedPid = lookupPid;
       await waitFor(async () => (isRunning(startedPid) ? undefined : true));

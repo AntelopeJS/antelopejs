@@ -1,3 +1,4 @@
+import type { AntelopeConfig } from "@antelopejs/interface-core/config";
 import { expect } from "chai";
 import sinon from "sinon";
 
@@ -9,6 +10,7 @@ import {
 import {
   cliUiModule as cliUi,
   commandModule as command,
+  FAILURE_EXIT_CODE,
   getProcessUi,
 } from "../../../../../src/core/output";
 import { stubInterfaceCheck, stubLoadedConfig } from "../../fixtures";
@@ -27,7 +29,7 @@ describe("project modules behavior: update-registry-failures", () => {
     sinon.stub(moduleLocks, "pruneModuleLocks").resolves([]);
   });
 
-  it("skips modules silently when npm view fails", async () => {
+  it("fails without calling the modules up to date when npm view fails", async () => {
     sinon.stub(common, "readConfig").resolves({
       name: "proj",
       modules: {
@@ -49,11 +51,12 @@ describe("project modules behavior: update-registry-failures", () => {
     await cmd.parseAsync(["node", "test", "--project", "/tmp/project", "pkg"]);
 
     expect(summaryStub.firstCall.args[0].headline).to.equal(
-      "Everything is up to date (1 npm module checked)",
+      "Could not check 1 npm module",
     );
+    expect(process.exitCode).to.equal(FAILURE_EXIT_CODE);
   });
 
-  it("skips modules silently when npm view throws", async () => {
+  it("fails without calling the modules up to date when npm view throws", async () => {
     sinon.stub(common, "readConfig").resolves({
       name: "proj",
       modules: {
@@ -73,7 +76,47 @@ describe("project modules behavior: update-registry-failures", () => {
     await cmd.parseAsync(["node", "test", "--project", "/tmp/project", "pkg"]);
 
     expect(summaryStub.firstCall.args[0].headline).to.equal(
-      "Everything is up to date (1 npm module checked)",
+      "Could not check 1 npm module",
     );
+    expect(process.exitCode).to.equal(FAILURE_EXIT_CODE);
   });
+
+  for (const [flags, latest, headline] of [
+    [
+      [],
+      "1.0.0",
+      "Versions up to date (1 npm module checked), 1 module not checked",
+    ],
+    [
+      ["--dry-run"],
+      "2.0.0",
+      "Dry run: 1 module can be updated, 1 module not checked · antelope.config.ts unchanged",
+    ],
+  ] as const) {
+    it(`counts the module npm did not answer for in "${headline}"`, async () => {
+      const modules = {
+        a: { source: { type: "package", package: "a", version: "1.0.0" } },
+        b: { source: { type: "package", package: "b", version: "1.0.0" } },
+      } satisfies AntelopeConfig["modules"];
+      sinon.stub(common, "readConfig").resolves({ name: "proj", modules });
+      stubLoadedConfig({ modules });
+      const lookup = sinon.stub(command, "ExecuteFile");
+      lookup.onFirstCall().resolves({ code: 0, stdout: latest, stderr: "" });
+      lookup.onSecondCall().resolves({ code: 1, stdout: "", stderr: "oops" });
+      sinon.stub(cliUi, "warning");
+      sinon.stub(getProcessUi(), "message");
+      const summary = sinon.stub(getProcessUi(), "summary");
+
+      await cmdUpdate().parseAsync([
+        "node",
+        "test",
+        "--project",
+        "/tmp/project",
+        ...flags,
+      ]);
+
+      expect(summary.firstCall.args[0].headline).to.equal(headline);
+      expect(process.exitCode).to.equal(FAILURE_EXIT_CODE);
+    });
+  }
 });

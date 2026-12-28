@@ -1,3 +1,4 @@
+import type { ModuleSourcePackage } from "@antelopejs/interface-core/config";
 import { expect } from "chai";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -170,5 +171,58 @@ describe("project modules install behavior: checks interface ranges after adding
     expect(output.summary.firstCall.args[0]).to.deep.include({
       headline: "All interfaces are implemented",
     });
+  });
+});
+
+describe("project modules install behavior: an npm module that only some environments must resolve again", () => {
+  const fixture = installFixture();
+
+  it("with --fix resolves every version of the provider that the environments pin", async () => {
+    stubEnvironments(fixture);
+    const older = RELOCK_AUTH_JWT.source;
+    const newer = { ...older, version: "2.0.0" };
+    const pinned = (env: string, source: ModuleSourcePackage) =>
+      fixture.rangeCheck
+        .withArgs(sinon.match.any, env)
+        .onFirstCall()
+        .resolves({
+          unresolved: [],
+          conflicts: [],
+          bumps: [{ ...RELOCK_AUTH_JWT, source }],
+        });
+    pinned("staging", older);
+    pinned("prod", newer);
+    const refresh = sinon.stub(moduleLocks, "refreshModuleLocks").resolves([]);
+
+    await cmdInstall().parseAsync([
+      "node",
+      "test",
+      "--project",
+      "/tmp/project",
+      "--fix",
+    ]);
+
+    expect(refresh.firstCall.args[2]).to.deep.equal([
+      { id: "auth-jwt", source: older },
+      { id: "auth-jwt", source: newer },
+    ]);
+  });
+
+  it("names the environment in the update of a module only that environment needs", async () => {
+    stubEnvironments(fixture);
+    fixture.rangeCheck.withArgs(sinon.match.any, "staging").resolves({
+      unresolved: [],
+      conflicts: [],
+      bumps: [RELOCK_AUTH_JWT],
+    });
+
+    const failure = await rejectionOf(
+      cmdInstall().parseAsync(["node", "test", "--project", "/tmp/project"]),
+    );
+
+    expect(describeFailure(failure, false).fixes).to.deep.equal([
+      `Run ajs project modules install --fix --project ${path.resolve("/tmp/project")} to apply the changes`,
+      `Or run ajs project modules update auth-jwt --project ${path.resolve("/tmp/project")} --env staging`,
+    ]);
   });
 });
