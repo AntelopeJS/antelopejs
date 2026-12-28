@@ -294,6 +294,32 @@ describe("buildBindingGraph: pin propagation", () => {
     expect(providerOf(graph, "hub", DB)).to.equal("mongo");
   });
 
+  it("settles a long cycle whichever way its modules use each other", () => {
+    const ring = Array.from({ length: 24 }, (_, index) => `ring-${10 + index}`);
+    const settle = (step: number) =>
+      resolve({
+        mongo: { implements: [DB] },
+        pg: { implements: [DB] },
+        ...Object.fromEntries(
+          ring.map((id, index) => [
+            id,
+            {
+              implements: [`iface-${id}`],
+              uses: [`iface-${ring.at((index + step) % ring.length)}`, DB],
+            },
+          ]),
+        ),
+        top: { uses: [`iface-${ring[0]}`], pins: { [DB]: "pg" } },
+      });
+
+    for (const graph of [settle(1), settle(-1)]) {
+      expect(graph.errors).to.deep.equal([]);
+      expect(ring.map((id) => providerOf(graph, id, DB))).to.deep.equal(
+        ring.map(() => "pg"),
+      );
+    }
+  });
+
   it("never carries a pin back up a cycle", () => {
     const graph = resolve({
       mongo: { implements: [DB] },
