@@ -39,9 +39,10 @@ await test("runLimited keeps starting tasks after one fails", async () => {
   );
 });
 
-await test("defaultJobs takes a quarter of the cores, between 2 and the maximum", () => {
+await test("defaultJobs takes every core, between 2 and the maximum", () => {
   assert.equal(defaultJobs(16), 4);
-  assert.equal(defaultJobs(4), 2);
+  assert.equal(defaultJobs(4), 4);
+  assert.equal(defaultJobs(3), 3);
   assert.equal(defaultJobs(1), 2);
   assert.equal(defaultJobs(1024), MAX_JOBS);
 });
