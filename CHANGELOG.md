@@ -1,5 +1,81 @@
 # Changelog
 
+## v1.27.2
+
+[compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.27.1...v1.27.2)
+
+### 🚀 Enhancements
+
+- **modules:** Pass the core test suite on Bun beside Node ([#699](https://github.com/AntelopeJS/antelopejs/pull/699))
+- **cli:** Skip the module version check with AJS_NO_UPDATE_CHECK ([#717](https://github.com/AntelopeJS/antelopejs/pull/717))
+
+### 🔥 Performance
+
+- **test:** Compile src once for the child processes of a test run ([#713](https://github.com/AntelopeJS/antelopejs/pull/713))
+- **test:** Run the project and module CLI smoke steps at the same time ([#712](https://github.com/AntelopeJS/antelopejs/pull/712))
+- **resolution:** Carry one binding per origin through the module graph ([#719](https://github.com/AntelopeJS/antelopejs/pull/719))
+- **modules:** Find the loaded files of all modules in one scan ([#720](https://github.com/AntelopeJS/antelopejs/pull/720))
+- **runtime:** Start the modules without waiting for the npm version check ([#723](https://github.com/AntelopeJS/antelopejs/pull/723))
+- **cli:** Fetch only the last commit of a template branch ([#729](https://github.com/AntelopeJS/antelopejs/pull/729))
+- **verify:** Run one journey per core by default ([#730](https://github.com/AntelopeJS/antelopejs/pull/730))
+- **test:** Keep what ts-node compiles between mocha runs ([#731](https://github.com/AntelopeJS/antelopejs/pull/731))
+- **test:** Edit until the smoke suite's watcher rebuilds ([#732](https://github.com/AntelopeJS/antelopejs/pull/732))
+- **cli:** Load the catalog once for all missing interfaces ([#733](https://github.com/AntelopeJS/antelopejs/pull/733))
+- **test:** Format the generated configs of a test in one oxfmt process ([#734](https://github.com/AntelopeJS/antelopejs/pull/734))
+- **test:** Share one corepack folder between the tests that isolate HOME ([#735](https://github.com/AntelopeJS/antelopejs/pull/735))
+- **test:** Install one small peer instead of 1,373 packages ([#736](https://github.com/AntelopeJS/antelopejs/pull/736))
+- **cache:** Copy the files of a downloaded module at the same time ([#745](https://github.com/AntelopeJS/antelopejs/pull/745))
+- **build:** Skip the npm version check in CI and without a terminal ([#738](https://github.com/AntelopeJS/antelopejs/pull/738))
+- **cli:** Run install commands once per environment in modules install ([#740](https://github.com/AntelopeJS/antelopejs/pull/740))
+- **cli:** Load the interface catalog only when an interface is missing ([#741](https://github.com/AntelopeJS/antelopejs/pull/741))
+- **watch:** Reload a module 250 ms after a save instead of 500 ([#739](https://github.com/AntelopeJS/antelopejs/pull/739))
+- **watch:** Start watched projects faster and keep edits made meanwhile ([#728](https://github.com/AntelopeJS/antelopejs/pull/728))
+- **downloaders:** Run the local tsc for npx tsc without starting npm ([#737](https://github.com/AntelopeJS/antelopejs/pull/737))
+
+### 🩹 Fixes
+
+- Make the guides run as written and the verification skill report real failures ([#716](https://github.com/AntelopeJS/antelopejs/pull/716))
+- Stop ajs from losing configuration, modules and command output ([#711](https://github.com/AntelopeJS/antelopejs/pull/711))
+- **downloaders:** Record module locks without devDependencies ([#715](https://github.com/AntelopeJS/antelopejs/pull/715))
+- **cli:** Clean up a failed init, keep locks in use and the type of templates ([#714](https://github.com/AntelopeJS/antelopejs/pull/714))
+- Keep dev running through bad edits and load modules at the commit they name ([#718](https://github.com/AntelopeJS/antelopejs/pull/718))
+- **watch:** Keep dev running and watching through edits made while it restarts ([#742](https://github.com/AntelopeJS/antelopejs/pull/742))
+- **runtime:** Run valid projects the runtime refused or left waiting ([#744](https://github.com/AntelopeJS/antelopejs/pull/744))
+- **cli:** Correct what the modules commands write and report ([#746](https://github.com/AntelopeJS/antelopejs/pull/746))
+- **cli:** Keep the flags, reasons and retries the commands lost ([#747](https://github.com/AntelopeJS/antelopejs/pull/747))
+- **output:** Follow the stream, the columns and the flags of a run ([#748](https://github.com/AntelopeJS/antelopejs/pull/748))
+- **verify:** Fail the journeys that passed whatever the CLI did ([#750](https://github.com/AntelopeJS/antelopejs/pull/750))
+- **modules:** Refuse antelopeJs.implements written as a string ([#752](https://github.com/AntelopeJS/antelopejs/pull/752))
+- Correct git, registry, config and output handling ([#754](https://github.com/AntelopeJS/antelopejs/pull/754))
+
+### 📖 Documentation
+
+- **tracing:** Trace requests with the OpenTelemetry SDK ([#708](https://github.com/AntelopeJS/antelopejs/pull/708))
+- **cli:** Correct three sentences, and clean up after three tests ([#749](https://github.com/AntelopeJS/antelopejs/pull/749))
+- **cli:** Clear npm's cache in the container image example ([#743](https://github.com/AntelopeJS/antelopejs/pull/743))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#707](https://github.com/AntelopeJS/antelopejs/pull/707))
+- **deps:** Update dependency @antelopejs/interface-api to v0.4.2 ([#721](https://github.com/AntelopeJS/antelopejs/pull/721))
+- **deps:** Update pnpm to v10.34.10 ([#724](https://github.com/AntelopeJS/antelopejs/pull/724))
+- **deps:** Update dependency @types/node to v24.19.5 ([#725](https://github.com/AntelopeJS/antelopejs/pull/725))
+- **deps:** Update non-major dependencies ([#722](https://github.com/AntelopeJS/antelopejs/pull/722))
+- **deps:** Update dependency tar to v8.2.1 ([#727](https://github.com/AntelopeJS/antelopejs/pull/727))
+
+### ✅ Tests
+
+- **verify:** Close open connections when a test server stops ([#726](https://github.com/AntelopeJS/antelopejs/pull/726))
+- Drop 115 tests another test covers and shorten the suite ([#753](https://github.com/AntelopeJS/antelopejs/pull/753))
+
+### 🤖 CI
+
+- **formal:** Save the TLC verdicts between runs ([#710](https://github.com/AntelopeJS/antelopejs/pull/710))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v1.27.1
 
 [compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.27.0...v1.27.1)
