@@ -77,12 +77,13 @@ describe("project modules install behavior: reuses selected modules for multiple
 
     sinon.stub(ModuleManifest, "create").rejects(new Error("skip core"));
 
-    sinon.stub(gitOps, "loadInterfaceFromGit").resolves(
-      interfaceInfo("iface", {
-        description: "iface",
-        modules: [MOD_A],
-      }),
-    );
+    const iface = interfaceInfo("iface", {
+      description: "iface",
+      modules: [MOD_A],
+    });
+    sinon
+      .stub(gitOps, "loadInterfacesFromGit")
+      .resolves({ "test-iface": iface, "test-iface2": iface });
 
     const addStub = sinon
       .stub(projectModulesAddModule, "addModules")

@@ -72,12 +72,12 @@ describe("project modules install behavior: sums up the added modules once", () 
       .returns("pkg:module");
     sinon.stub(ModuleManifest, "create").rejects(new Error("skip core"));
 
-    sinon.stub(gitOps, "loadInterfaceFromGit").resolves(
-      interfaceInfo("@antelopejs/interface-core", {
+    sinon.stub(gitOps, "loadInterfacesFromGit").resolves({
+      "test-iface": interfaceInfo("@antelopejs/interface-core", {
         description: "core",
         modules: [MOD_A],
       }),
-    );
+    });
 
     const addStub = sinon
       .stub(projectModulesAddModule, "addModules")

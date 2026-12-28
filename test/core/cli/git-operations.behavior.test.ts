@@ -74,14 +74,11 @@ import {
           const manifest = await gitOps.loadManifestFromGit(gitUrl);
           expect(manifest.templates).to.be.an("array");
 
-          const info = await gitOps.loadInterfaceFromGit(gitUrl, "foo");
-          expect(info?.name).to.equal("foo");
-
           const infos = await gitOps.loadInterfacesFromGit(gitUrl, [
             "foo",
             "missing",
           ]);
-          expect(infos.foo).to.not.equal(undefined);
+          expect(infos.foo.name).to.equal("foo");
           expect(infos.missing).to.equal(undefined);
         } finally {
           restoreHome();

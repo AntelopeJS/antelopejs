@@ -57,7 +57,7 @@ describe("project modules install behavior: warns when no modules are found for 
     sinon.stub(DownloaderRegistry.prototype, "load").resolves([fakeManifest]);
 
     sinon.stub(ModuleManifest, "create").rejects(new Error("skip core"));
-    sinon.stub(gitOps, "loadInterfaceFromGit").resolves(undefined);
+    sinon.stub(gitOps, "loadInterfacesFromGit").resolves({});
 
     const warnStub = sinon.stub(cliUi, "warning");
     sinon.stub(cliUi, "info");

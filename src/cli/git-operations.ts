@@ -171,29 +171,6 @@ async function getInterfaceInfo(
   };
 }
 
-export async function loadInterfaceFromGit(
-  git: string,
-  interface_: string,
-): Promise<InterfaceInfo | undefined> {
-  const releaseLock = await acquireLock(`git-${remoteFolderName(git)}`);
-  try {
-    const folderPath = await loadGit(git);
-
-    await ExecuteCMD(
-      `git sparse-checkout add interfaces/${interface_}/manifest.json --skip-checks`,
-      {
-        cwd: folderPath,
-      },
-    );
-
-    const interfaceInfo = await getInterfaceInfo(folderPath, interface_);
-
-    return interfaceInfo;
-  } finally {
-    await releaseLock();
-  }
-}
-
 export async function loadInterfacesFromGit(
   git: string,
   interfaces: string[],

@@ -62,9 +62,7 @@ describe("project modules install behavior: completes when no unresolved imports
 
     sinon.stub(ModuleManifest, "create").rejects(new Error("skip core"));
 
-    const loadStub = sinon
-      .stub(gitOps, "loadInterfaceFromGit")
-      .resolves(undefined);
+    const loadStub = sinon.stub(gitOps, "loadInterfacesFromGit").resolves({});
     const prompts = fakePrompts();
 
     stubTaskOutput();

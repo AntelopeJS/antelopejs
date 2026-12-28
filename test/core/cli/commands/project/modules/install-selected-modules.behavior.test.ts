@@ -84,12 +84,12 @@ describe("project modules install behavior: analyzes dependencies and installs s
 
     sinon.stub(ModuleManifest, "create").rejects(new Error("skip core"));
 
-    sinon.stub(gitOps, "loadInterfaceFromGit").resolves(
-      interfaceInfo("@antelopejs/interface-core", {
+    sinon.stub(gitOps, "loadInterfacesFromGit").resolves({
+      "test-iface": interfaceInfo("@antelopejs/interface-core", {
         description: "core interface",
         modules: [MOD_A],
       }),
-    );
+    });
 
     const addStub = sinon
       .stub(projectModulesAddModule, "addModules")
@@ -179,11 +179,11 @@ describe("project modules install behavior: writes the source of the interface r
     sinon
       .stub(gitOps, "loadManifestFromGit")
       .resolves({ interfaces: { [fixture.ifaceName]: "test-iface" } });
-    sinon.stub(gitOps, "loadInterfaceFromGit").resolves(
-      interfaceInfo(fixture.ifaceName, {
+    sinon.stub(gitOps, "loadInterfacesFromGit").resolves({
+      "test-iface": interfaceInfo(fixture.ifaceName, {
         modules: [{ name: "provider", source: { ...source, id: undefined } }],
       }),
-    );
+    });
     stubTaskOutput();
 
     await cmdInstall().parseAsync([

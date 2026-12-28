@@ -79,6 +79,18 @@ export const RELOCK_AUTH_JWT: RelockBump = {
   },
 };
 
+function interfaceInfos(
+  folders: string[],
+  modules: gitOps.ModuleInterfaceInfo[],
+): Record<string, gitOps.InterfaceInfo> {
+  return Object.fromEntries(
+    folders.map((folder) => [
+      folder,
+      interfaceInfo(folder, { description: "", modules }),
+    ]),
+  );
+}
+
 export function installFixture() {
   let tempModuleDir: string;
 
@@ -156,23 +168,22 @@ export function installFixture() {
     });
     const configLoad = stubLoadedConfig({ modules: appModules });
     sinon.stub(ModuleCache.prototype, "load").resolves();
-    sinon.stub(DownloaderRegistry.prototype, "load").resolves([
-      moduleManifest({
-        manifest: { dependencies: { [imported]: "^1.0.0" } },
-        implements: disabledExports,
-        folder: tempModuleDir,
-      }),
-    ]);
+    const moduleLoad = sinon
+      .stub(DownloaderRegistry.prototype, "load")
+      .resolves([
+        moduleManifest({
+          manifest: { dependencies: { [imported]: "^1.0.0" } },
+          implements: disabledExports,
+          folder: tempModuleDir,
+        }),
+      ]);
     sinon
       .stub(DownloaderRegistry.prototype, "getLoaderIdentifier")
       .callsFake((source: any) => `pkg:${source.package}`);
     sinon.stub(ModuleManifest, "create").rejects(new Error("skip core"));
-    sinon.stub(gitOps, "loadInterfaceFromGit").resolves(
-      interfaceInfo(ifaceName, {
-        description: "",
-        modules,
-      }),
-    );
+    const interfacesLoad = sinon
+      .stub(gitOps, "loadInterfacesFromGit")
+      .resolves(interfaceInfos(Object.values(catalog), modules));
     const output = stubTaskOutput();
     const infoStub = sinon.stub(cliUi, "info");
     sinon.stub(cliUi, "success");
@@ -181,7 +192,15 @@ export function installFixture() {
     const addStub = sinon
       .stub(projectModulesAddModule, "addModules")
       .resolves(ADDED_MOD_A);
-    return { addStub, configLoad, infoStub, output, warningStub };
+    return {
+      addStub,
+      configLoad,
+      infoStub,
+      interfacesLoad,
+      moduleLoad,
+      output,
+      warningStub,
+    };
   }
   return {
     get tempModuleDir() {

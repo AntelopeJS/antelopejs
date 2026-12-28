@@ -7,6 +7,7 @@ import {
 } from "../../../../../../src/core/output";
 import { captureCliError } from "../../../../../helpers/cli-error";
 import { fakePrompts } from "../../../../../helpers/fake-prompts";
+import { moduleManifest } from "../../../fixtures";
 import { installFixture, MOD_A, MOD_B } from "./install-fixtures";
 
 describe("project modules install behavior: selects the only implementation without asking, even without a terminal", () => {
@@ -85,8 +86,8 @@ describe("project modules install behavior: selects the only implementation with
 describe("project modules install behavior: an interface named like an Object.prototype member", () => {
   const fixture = installFixture();
 
-  it("adds no module for an interface the catalog does not list", async () => {
-    const { addStub } = fixture.stubUnresolvedImport(
+  it("adds no module and loads nothing for an interface the catalog does not list", async () => {
+    const { addStub, interfacesLoad } = fixture.stubUnresolvedImport(
       [MOD_A],
       fixture.prototypeIfaceName,
       {},
@@ -100,6 +101,55 @@ describe("project modules install behavior: an interface named like an Object.pr
       "/work/project",
     ]);
 
+    expect(interfacesLoad.called).to.equal(false);
     expect(addStub.called).to.equal(false);
+  });
+});
+
+describe("project modules install behavior: several missing interfaces", () => {
+  const fixture = installFixture();
+
+  it("loads the catalog once, not once per interface, module or environment", async () => {
+    const { addStub, interfacesLoad, moduleLoad } =
+      fixture.stubUnresolvedImport(
+        [MOD_A],
+        fixture.ifaceName,
+        {
+          [fixture.ifaceName]: "test-iface",
+          [fixture.ifaceName2]: "test-iface2",
+        },
+        [],
+        { staging: {} },
+      );
+    moduleLoad.resolves(
+      ["orders", "billing"].map((name) =>
+        moduleManifest({
+          name,
+          manifest: {
+            name,
+            dependencies: {
+              [fixture.ifaceName]: "^1.0.0",
+              [fixture.ifaceName2]: "^1.0.0",
+            },
+          },
+          implements: [],
+          folder: fixture.tempModuleDir,
+        }),
+      ),
+    );
+
+    await cmdInstall().parseAsync([
+      "node",
+      "test",
+      "--project",
+      "/tmp/project",
+    ]);
+
+    expect(interfacesLoad.args.map(([, folders]) => folders)).to.deep.equal([
+      ["test-iface", "test-iface2"],
+    ]);
+    expect(addStub.args.map(([modules]) => modules)).to.deep.equal([
+      ["pkg:modA@1.0.0"],
+    ]);
   });
 });
