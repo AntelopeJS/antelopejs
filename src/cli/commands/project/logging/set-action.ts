@@ -73,8 +73,9 @@ async function collectChanges(
   projectName: string,
   prompter: Prompter,
 ): Promise<OperationResult[]> {
+  const results = applySetOptions(logging, options);
   if (!isInteractiveRun(options)) {
-    return applySetOptions(logging, options);
+    return results;
   }
   await configureInteractively(
     logging,

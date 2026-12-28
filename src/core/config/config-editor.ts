@@ -8,6 +8,7 @@ import {
   isPlainObject,
   isString,
 } from "../../utils";
+import { exportedConfig } from "./exported-config";
 import type { ModuleDeclarationChanges } from "./module-entry";
 
 type TS = typeof TypeScript;
@@ -26,7 +27,6 @@ interface TextEdit {
 }
 
 const MODULES_KEY = "modules";
-const DEFINE_CONFIG = "defineConfig";
 const PACKAGE_SOURCE = "package";
 const NEWLINE = "\n";
 const CRLF = "\r\n";
@@ -51,19 +51,7 @@ function rootObject(
   file: TypeScript.SourceFile,
 ): TypeScript.ObjectLiteralExpression {
   const { ts } = context;
-  const assignment = file.statements.find(
-    (statement): statement is TypeScript.ExportAssignment =>
-      ts.isExportAssignment(statement) && !statement.isExportEquals,
-  );
-  let expression = assignment?.expression;
-  if (
-    expression &&
-    ts.isCallExpression(expression) &&
-    ts.isIdentifier(expression.expression) &&
-    expression.expression.text === DEFINE_CONFIG
-  ) {
-    expression = expression.arguments[0];
-  }
+  const expression = exportedConfig(ts, file);
   if (!expression || !ts.isObjectLiteralExpression(expression)) {
     throw new ConfigEditError(
       "The configuration's default export is not an object literal it can edit",

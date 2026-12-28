@@ -6,12 +6,14 @@ import path from "node:path";
 import { DEFAULT_ENV, withoutProjectEnv } from "../../../core/config";
 import { ModuleCache } from "../../../core/modules";
 import {
+  CliError,
   getProcessUi,
   info,
   isQuietRun,
   loadChildProcess,
   QUIET_ENVIRONMENT_VARIABLE,
   reportFailure,
+  VERBOSE_ENVIRONMENT_VARIABLE,
   warning,
 } from "../../../core/output";
 import { launch as startAntelope } from "../../../core/repl";
@@ -78,9 +80,10 @@ function showRunConfiguration(options: DevCommandOptions): void {
   );
 }
 
-function buildRunnerScript(entryPath: string): string {
+function buildRunnerScript(entryPath: string, outputPath: string): string {
   return `
     const entry = require(${JSON.stringify(entryPath)});
+    const { reportFailure } = require(${JSON.stringify(outputPath)});
     const start = entry.default ?? entry;
     if (typeof start !== 'function') {
       throw new TypeError('Antelope entrypoint is not a function');
@@ -94,8 +97,7 @@ function buildRunnerScript(entryPath: string): string {
         verbose: process.env.ANTELOPE_VERBOSE?.split(',') ?? undefined
       }
     ).catch(err => {
-      console.error('Error running AntelopeJS:', err instanceof Error ? err.message : String(err));
-      process.exit(1);
+      process.exit(reportFailure(err));
     });
   `;
 }
@@ -111,6 +113,9 @@ function buildRunnerEnv(options: DevCommandOptions): RunnerEnv {
   };
   if (isQuietRun()) {
     env[QUIET_ENVIRONMENT_VARIABLE] = "1";
+  }
+  if (options.verbose) {
+    env[VERBOSE_ENVIRONMENT_VARIABLE] = options.verbose.join(",");
   }
   return env;
 }
@@ -170,7 +175,10 @@ async function launchWithInspector(options: DevCommandOptions): Promise<void> {
       ? DEFAULT_INSPECTOR
       : `--inspect=${options.inspect}`;
   const entryPath = path.resolve(__dirname, "../../..");
-  const runnerScript = buildRunnerScript(entryPath);
+  const runnerScript = buildRunnerScript(
+    entryPath,
+    path.resolve(__dirname, "../../../core/output"),
+  );
   const tempDir = await ModuleCache.getTemp();
   const runnerPath = path.join(tempDir, `${RUNNER_PREFIX}${Date.now()}.js`);
   const shutdownManager = new ShutdownManager(RUNNER_SHUTDOWN_TIMEOUT_MS);
@@ -204,8 +212,17 @@ async function launchWithInspector(options: DevCommandOptions): Promise<void> {
   }, SHUTDOWN_PRIORITY_SIGNAL_CLEANUP);
   shutdownManager.setupSignalHandlers();
 
-  child.on("error", () => {
+  child.on("error", (error) => {
     childRunning = false;
+    reportFailure(
+      new CliError(
+        {
+          title: "The process of 'ajs project dev --inspect' failed",
+          reason: error.message,
+        },
+        { cause: error },
+      ),
+    );
     void shutdownManager.shutdown(1);
   });
   child.on("exit", (code) => {
