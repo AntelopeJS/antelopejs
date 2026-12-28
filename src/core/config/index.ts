@@ -14,6 +14,7 @@ export * from "./config-var-graph";
 export * from "./config-var-store";
 export * from "./config-vars";
 export * from "./config-writes";
+export * from "./exported-config";
 export * from "./module-declarations";
 export * from "./module-entry";
 export * from "./project-env";

@@ -53,6 +53,38 @@ describe("Global installation detection", () => {
     expect(installation?.packageManager).to.equal("npm");
   });
 
+  it("detects a Yarn Classic global installation on Windows", () => {
+    const installation = detectGlobalInstallation({
+      binaryPath:
+        "C:\\Users\\dev\\AppData\\Local\\Yarn\\Data\\global\\node_modules\\@antelopejs\\core\\dist\\core\\cli\\index.js",
+      resolvePath: identity,
+    });
+
+    expect(installation?.packageManager).to.equal("yarn");
+  });
+
+  for (const [cli, expected] of [
+    [
+      "c:\\nvm4w\\nodejs\\node_modules\\@antelopejs\\core\\dist\\core\\cli\\index.js",
+      "npm",
+    ],
+    [
+      "C:\\work\\app\\node_modules\\@antelopejs\\core\\dist\\core\\cli\\index.js",
+      undefined,
+    ],
+  ]) {
+    it(`detects ${expected ?? "no global installation"} for ${cli} when Node.js is in C:\\nvm4w\\nodejs`, () => {
+      const installation = detectGlobalInstallation({
+        binaryPath: cli,
+        nodePath: "C:\\nvm4w\\nodejs\\node.exe",
+        platform: "win32",
+        resolvePath: identity,
+      });
+
+      expect(installation?.packageManager).to.equal(expected);
+    });
+  }
+
   it("reports no global installation for a project dependency", () => {
     expect(
       detectGlobalInstallation({

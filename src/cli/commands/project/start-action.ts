@@ -1,18 +1,12 @@
 import type { Command } from "commander";
 
 import { DEFAULT_ENV } from "../../../core/config";
-import {
-  displayPath,
-  getProcessUi,
-  info,
-  reportFailure,
-} from "../../../core/output";
+import { reportFailure } from "../../../core/output";
 import type { BuildLaunchOptions } from "../../../types";
 import { startFailureExitCode, startFromBuild } from "../../production-start";
 import {
   type ProjectCommandOptions,
   resolveInheritedVerbose,
-  validateProjectExists,
 } from "../shared/project-command";
 
 interface StartCommandOptions
@@ -30,30 +24,11 @@ function normalizeOptions(
   };
 }
 
-function showStartConfiguration(options: StartCommandOptions): void {
-  const ui = getProcessUi();
-  ui.details(
-    [
-      { label: "Environment", value: options.env ?? DEFAULT_ENV },
-      { label: "Project", value: displayPath(options.project) },
-    ],
-    "feedback",
-  );
-}
-
 export async function runStart(
   this: Command,
   options: StartCommandOptions,
 ): Promise<void> {
   const commandOptions = normalizeOptions(this, options);
-  const hasProject = await validateProjectExists(commandOptions.project);
-  if (!hasProject) {
-    return;
-  }
-
-  showStartConfiguration(commandOptions);
-  info(`Starting AntelopeJS project from build artifact`);
-
   try {
     await startFromBuild({
       project: commandOptions.project,

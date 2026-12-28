@@ -1,7 +1,11 @@
 import { getProcessPalette, type CliProblem } from "../core/output";
 import { satisfiesRange } from "../version-ranges";
 import { CORE_PACKAGE_NAME } from "./core-version";
-import type { ResolvedExecutable } from "./executable-lookup";
+import {
+  LOCAL_EXECUTABLE_SOURCE,
+  type ExecutableSource,
+  type ResolvedExecutable,
+} from "./executable-lookup";
 import {
   resolvePluginPackage,
   type PluginPackage,
@@ -70,21 +74,27 @@ function formatUnknownPackageWarning(plugin: OfficialPlugin): string {
   return `Could not read the package.json of ${plugin.package}; skipping the compatibility check`;
 }
 
+/** How to update a plugin: `ajs update` never touches one the project installs. */
+function updateFix(plugin: OfficialPlugin, source: ExecutableSource): string {
+  const palette = getProcessPalette();
+  return source === LOCAL_EXECUTABLE_SOURCE
+    ? `Update ${plugin.package} in this project's package.json`
+    : `Run ${palette.cyan("ajs update")} to update both, or ${palette.cyan(`ajs update ${plugin.name}`)} to update the plugin only`;
+}
+
 function describeIncompatibility(
   plugin: OfficialPlugin,
   coreVersion: string,
   compatibility: IncompatiblePluginResult,
+  source: ExecutableSource,
 ): CliProblem {
   const pluginVersion = compatibility.pluginVersion
     ? `${plugin.package}@${compatibility.pluginVersion}`
     : plugin.package;
-  const palette = getProcessPalette();
   return {
     title: `The ${officialPluginLabel(plugin)} plugin is not compatible with this CLI`,
     reason: `${pluginVersion} requires ${CORE_PACKAGE_NAME}@${compatibility.requiredRange}, but ${CORE_PACKAGE_NAME}@${coreVersion} is installed.`,
-    fixes: [
-      `Run ${palette.cyan("ajs update")} to update both, or ${palette.cyan(`ajs update ${plugin.name}`)} to update the plugin only`,
-    ],
+    fixes: [updateFix(plugin, source)],
   };
 }
 
@@ -102,6 +112,7 @@ type CompatibilityReporter = (
   plugin: OfficialPlugin,
   coreVersion: string,
   compatibility: PluginCompatibility,
+  source: ExecutableSource,
 ) => CompatibilityReport;
 
 const COMPATIBILITY_REPORTERS: Record<
@@ -113,11 +124,16 @@ const COMPATIBILITY_REPORTERS: Record<
     canDelegate: true,
     warning: formatUnknownPackageWarning(plugin),
   }),
-  incompatible: (plugin, coreVersion, compatibility) =>
+  incompatible: (plugin, coreVersion, compatibility, source) =>
     compatibility.status === "incompatible"
       ? {
           canDelegate: false,
-          problem: describeIncompatibility(plugin, coreVersion, compatibility),
+          problem: describeIncompatibility(
+            plugin,
+            coreVersion,
+            compatibility,
+            source,
+          ),
         }
       : { canDelegate: true },
 };
@@ -126,10 +142,12 @@ export function reportCompatibility(
   plugin: OfficialPlugin,
   coreVersion: string,
   compatibility: PluginCompatibility,
+  source: ExecutableSource,
 ): CompatibilityReport {
   return COMPATIBILITY_REPORTERS[compatibility.status](
     plugin,
     coreVersion,
     compatibility,
+    source,
   );
 }

@@ -1,5 +1,11 @@
 import { once } from "node:events";
-import { lstatSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -53,6 +59,12 @@ function addInterfaceDependencies(
   modulePath: string,
   interfaces: InterfaceInfo[],
 ): void {
+  const unpublished = interfaces.filter((entry) => !entry.manifest.package);
+  if (unpublished.length > 0) {
+    warning(
+      `The interface repository names no npm package for ${unpublished.map(({ name }) => name).join(", ")}: not added to dependencies`,
+    );
+  }
   const packages = interfaces
     .map((entry) => entry.manifest.package)
     .filter((name): name is string => Boolean(name));
@@ -82,7 +94,7 @@ function addInterfaceDependencies(
       ),
     ),
   );
-  success(`Added ${interfaces.length} interface(s) to dependencies`);
+  success(`Added ${packages.length} interface(s) to dependencies`);
 }
 
 async function installDependencies(
@@ -233,10 +245,10 @@ async function untilInterrupted(work: () => Promise<void>): Promise<void> {
 }
 
 /**
- * Creates the module. A failure or a Ctrl+C after the directory was created
- * here removes it, so the command can run again; a directory that existed
- * before is left as it was found, because its other files are not ours to
- * delete.
+ * Creates the module. A failure or a Ctrl+C leaves the directory as it was
+ * found, so the command can run again: one created here is removed, and one
+ * that was empty is emptied. A directory that already held files keeps
+ * everything, because its other files are not ours to delete.
  */
 export async function createModule(
   modulePath: string,
@@ -245,12 +257,22 @@ export async function createModule(
   const target = path.resolve(modulePath);
   const isNewDirectory =
     lstatSync(target, { throwIfNoEntry: false }) === undefined;
+  const isEmptyDirectory = !isNewDirectory && readdirSync(target).length === 0;
   try {
     await untilInterrupted(() => populateModule(modulePath, answers));
   } catch (error) {
     if (isNewDirectory) {
       rmSync(target, { recursive: true, force: true, maxRetries: 5 });
       info(`Removed the incomplete directory ${displayPath(target)}`);
+    } else if (isEmptyDirectory) {
+      for (const entry of readdirSync(target)) {
+        rmSync(path.join(target, entry), {
+          recursive: true,
+          force: true,
+          maxRetries: 5,
+        });
+      }
+      info(`Removed the incomplete files of ${displayPath(target)}`);
     }
     throw error;
   }

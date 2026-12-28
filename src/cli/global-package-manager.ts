@@ -1,5 +1,5 @@
 import { realpathSync } from "node:fs";
-import { join } from "node:path";
+import { join, win32 } from "node:path";
 
 import {
   buildProcessInvocation,
@@ -29,6 +29,8 @@ type PathResolver = (target: string) => string;
 export interface GlobalInstallationDetection {
   binaryPath?: string;
   resolvePath?: PathResolver;
+  /** The Node.js executable: on Windows, npm installs globally next to it by default. */
+  nodePath?: string;
   platform?: NodeJS.Platform;
 }
 
@@ -63,7 +65,10 @@ const GLOBAL_ROOT_SEGMENTS: Record<PackageManagerName, string[]> = {
 
 const GLOBAL_LOCATION_MARKERS: GlobalLocationMarker[] = [
   { packageManager: "pnpm", pattern: /[\\/]pnpm[\\/]global[\\/]/i },
-  { packageManager: "yarn", pattern: /[\\/]\.?yarn[\\/]global[\\/]/i },
+  {
+    packageManager: "yarn",
+    pattern: /[\\/]\.?yarn[\\/](?:data[\\/])?global[\\/]/i,
+  },
   { packageManager: "npm", pattern: /[\\/]lib[\\/]node_modules[\\/]/i },
   { packageManager: "npm", pattern: /[\\/]npm[\\/]node_modules[\\/]/i },
 ];
@@ -79,6 +84,13 @@ function resolveBinaryPath(
   }
 }
 
+/** The folder of the global npm packages of the Windows Node.js at `nodePath`, in lower case. */
+function windowsNodeModules(nodePath: string): string {
+  return win32
+    .join(win32.dirname(nodePath), "node_modules", win32.sep)
+    .toLowerCase();
+}
+
 export function detectGlobalInstallation(
   detection: GlobalInstallationDetection = {},
 ): GlobalInstallation | undefined {
@@ -86,15 +98,23 @@ export function detectGlobalInstallation(
   if (!binaryPath) {
     return undefined;
   }
-  const resolved = resolveBinaryPath(
-    binaryPath,
-    detection.resolvePath ?? realpathSync,
-  );
+  const resolvePath = detection.resolvePath ?? realpathSync;
+  const resolved = resolveBinaryPath(binaryPath, resolvePath);
   const marker = GLOBAL_LOCATION_MARKERS.find(({ pattern }) =>
     pattern.test(resolved),
   );
-  return marker
-    ? { packageManager: marker.packageManager, binaryPath: resolved }
+  if (marker) {
+    return { packageManager: marker.packageManager, binaryPath: resolved };
+  }
+  const { nodePath = process.execPath, platform = process.platform } =
+    detection;
+  const isNextToNode =
+    platform === "win32" &&
+    resolved
+      .toLowerCase()
+      .startsWith(windowsNodeModules(resolveBinaryPath(nodePath, resolvePath)));
+  return isNextToNode
+    ? { packageManager: "npm", binaryPath: resolved }
     : undefined;
 }
 

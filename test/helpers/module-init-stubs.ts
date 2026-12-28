@@ -55,6 +55,7 @@ export interface ModuleInitStubs {
   exec: sinon.SinonStub;
   gitInit: sinon.SinonStub;
   spinnerFail: sinon.SinonStub;
+  success: sinon.SinonStub;
   warning: sinon.SinonStub;
   output(): string;
 }
@@ -93,7 +94,7 @@ export function stubModuleInit(
   const spinnerFail = sinon.stub(cliUi.Spinner.prototype, "fail").resolves();
   const output = collectStderr();
   sinon.stub(cliUi, "info");
-  sinon.stub(cliUi, "success");
+  const success = sinon.stub(cliUi, "success");
   const warning = sinon.stub(cliUi, "warning");
   sinon.stub(cliUi, "error");
   sinon.stub(console, "log");
@@ -105,6 +106,7 @@ export function stubModuleInit(
     exec,
     gitInit,
     spinnerFail,
+    success,
     warning,
     output,
   };

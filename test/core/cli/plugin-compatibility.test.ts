@@ -107,6 +107,28 @@ describe("Official plugin compatibility", () => {
     ]);
   });
 
+  it("points to the package.json of the project for a plugin the project installs", async () => {
+    const output = createOutput();
+
+    await delegateToPlugin(
+      ["dms"],
+      installedDependencies({
+        lookupExecutable: async () => ({
+          path: DMS_EXECUTABLE,
+          source: "local",
+        }),
+        packageLookup: {
+          reader: createInstalledReader({ peerRange: ">=2.0.0" }),
+        },
+        output,
+      }),
+    );
+
+    expect(output.problems.map(plainProblem)[0].fixes).to.deep.equal([
+      "Update @antelopejs/dms-frontend in this project's package.json",
+    ]);
+  });
+
   it("skips the check when the plugin declares no peer range", async () => {
     const output = createOutput();
     const { runner, calls } = createProcessRunner([0]);

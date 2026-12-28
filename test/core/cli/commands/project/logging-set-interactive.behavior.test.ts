@@ -34,6 +34,27 @@ describe("project logging set interactive behavior", () => {
     );
   });
 
+  it("keeps the settings given as flags, and offers them as the current ones", async () => {
+    const config: AntelopeConfig = { name: "test-project" };
+    const stubs = stubSetCommand(config);
+    prompts().enqueue(true, true, "blacklist", "", false, false);
+
+    await runSet(
+      "--interactive",
+      "--date-format",
+      "yyyy",
+      "--exclude-module",
+      "mod1",
+    );
+
+    expect(prompts().asked[2].options.initialValue).to.equal("blacklist");
+    expect(stubs.writeConfig.calledOnce).to.equal(true);
+    expect(config.logging).to.deep.equal({
+      dateFormat: "yyyy",
+      moduleTracking: { enabled: true, excludes: ["mod1"] },
+    });
+  });
+
   it("does not write when the answers keep every setting", async () => {
     const config: AntelopeConfig = { name: "test-project" };
     const stubs = stubSetCommand(config);

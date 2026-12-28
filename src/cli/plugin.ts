@@ -194,6 +194,7 @@ async function isCompatible(
     plugin,
     context.coreVersion,
     compatibility,
+    executable.source,
   );
   if (report.warning) {
     context.output.warn(report.warning);
