@@ -10,7 +10,7 @@
     "@types/node": "22.20.7",
     "typescript": "5.9.3"
   },
-  "packageManager": "pnpm@10.34.9",
+  "packageManager": "pnpm@10.34.10",
   "antelopeJs": {
     "test": "antelope.test.ts"
   }
