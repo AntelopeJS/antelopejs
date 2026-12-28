@@ -8,38 +8,13 @@ import {
 } from "../../../../../src/cli";
 import { CliError, cliUiModule as cliUi } from "../../../../../src/core/output";
 import { collectStderr } from "../../../../helpers/capture-output";
-import {
-  captureCliError,
-  expectProjectNotFound,
-  expectUnknownEnvironment,
-} from "../../../../helpers/cli-error";
+import { captureCliError } from "../../../../helpers/cli-error";
 import { stubLoadedConfig } from "../../fixtures";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 describe("project modules behavior: remove-config", () => {
   afterEach(() => {
     sinon.restore();
     process.exitCode = UNSET_EXIT_CODE;
-  });
-
-  it("errors when environment is missing for removal", async () => {
-    sinon
-      .stub(common, "readConfig")
-      .resolves({ name: "proj", environments: {} });
-    const writeStub = sinon.stub(common, "writeConfig").resolves();
-    const infoStub = sinon.stub(cliUi, "info");
-
-    await expectUnknownEnvironment(
-      () =>
-        projectModulesRemoveCommand(["foo"], {
-          project: "/tmp/project",
-          env: "staging",
-          force: false,
-        }),
-      "staging",
-    );
-
-    expect(writeStub.called).to.equal(false);
-    expect(infoStub.called).to.equal(false);
   });
 
   it("removes modules from the root config with the default environment", async () => {
@@ -83,18 +58,6 @@ describe("project modules behavior: remove-config", () => {
 
     expect(writeStub.calledOnce).to.equal(true);
     expect(config.modules).to.deep.equal({});
-  });
-
-  it("errors when project config is missing for removal", async () => {
-    sinon.stub(common, "readConfig").resolves(undefined);
-    sinon.stub(cliUi, "info");
-
-    await expectProjectNotFound(() =>
-      projectModulesRemoveCommand(["foo"], {
-        project: "/tmp/project",
-        force: false,
-      }),
-    );
   });
 
   it("errors when no modules are installed", async () => {

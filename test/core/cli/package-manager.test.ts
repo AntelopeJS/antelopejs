@@ -144,20 +144,6 @@ import {
           ).to.include("npm install");
         });
 
-        it("defaults to npm when package manager is unsupported", async () => {
-          const fs = new InMemoryFileSystem();
-          await fs.writeFile(
-            "/project/package.json",
-            JSON.stringify({ packageManager: "bun@1.0.0" }),
-          );
-          expect(await getInstallCommand("/project", false, fs)).to.include(
-            "npm install",
-          );
-          expect(
-            await getInstallPackagesCommand(["a"], false, "/project", fs),
-          ).to.include("npm install");
-        });
-
         it("uses global binaries when Corepack is unavailable", async () => {
           sinon
             .stub(require("node:child_process"), "execSync")

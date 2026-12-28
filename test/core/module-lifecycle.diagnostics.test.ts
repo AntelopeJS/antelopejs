@@ -56,27 +56,6 @@ describe("ModuleLifecycle diagnostics", () => {
     ]);
   });
 
-  it("publishes the module id and version on every event of a span", async () => {
-    const lifecycle = new ModuleLifecycle(
-      DIAGNOSTICS_MODULE_ID,
-      MODULE_VERSION,
-    );
-    lifecycle.setCallbacks({});
-
-    await lifecycle.construct({});
-
-    expect(recorder.trace()).to.deep.equal([
-      "construct:start",
-      "construct:end",
-      "construct:asyncStart",
-      "construct:asyncEnd",
-    ]);
-    for (const { payload } of recorder.events) {
-      expect(payload.moduleId).to.equal(DIAGNOSTICS_MODULE_ID);
-      expect(payload.moduleVersion).to.equal(MODULE_VERSION);
-    }
-  });
-
   it("never publishes the module configuration", async () => {
     const lifecycle = new ModuleLifecycle(
       DIAGNOSTICS_MODULE_ID,

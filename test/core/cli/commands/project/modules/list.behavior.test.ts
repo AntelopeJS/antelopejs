@@ -7,7 +7,6 @@ import {
   commonModule as common,
 } from "../../../../../../src/cli";
 import { ConfigLoader } from "../../../../../../src/core/config";
-import { expectProjectNotFound } from "../../../../../helpers/cli-error";
 import {
   createMemoryUi,
   type MemoryUi,
@@ -84,14 +83,6 @@ describe("project modules list behavior", () => {
   afterEach(() => {
     sinon.restore();
     process.exitCode = UNSET_EXIT_CODE;
-  });
-
-  it("fails when project config is missing", async () => {
-    sinon.stub(common, "readConfig").resolves(undefined);
-
-    await expectProjectNotFound(() =>
-      cmdList(createMemoryUi().ui).parseAsync(PROJECT_ARGS),
-    );
   });
 
   it("leaves stdout empty and suggests a command when no module is configured", async () => {

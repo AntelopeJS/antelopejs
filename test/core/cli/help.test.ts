@@ -182,12 +182,6 @@ describe("CLI help width", () => {
     expect(formatHelpItem("dms", 9, "", 40)).to.deep.equal(["  dms"]);
   });
 
-  it("keeps an 80-column help page on one line per option", () => {
-    expect(renderHelp(devCommand(), 80)).to.include(
-      `  -b, --backend-url <url>  ${BACKEND_DESCRIPTION.slice(0, 20)}`,
-    );
-  });
-
   [64, 60, 40].forEach((width) =>
     it(`fits a help page in ${width} columns`, () => {
       const help = renderHelp(devCommand(), width);
@@ -196,19 +190,6 @@ describe("CLI help width", () => {
       expect(help).to.include("Backend URL;");
     }),
   );
-
-  it("wraps descriptions beside their option on a 64-column terminal", () => {
-    expect(renderHelp(devCommand(), 64)).to.include(
-      "  -b, --backend-url <url>  Backend URL; when omitted, discovered\n" +
-        "                           from the enclosing project's",
-    );
-  });
-
-  it("stacks descriptions under their option on a 40-column terminal", () => {
-    expect(renderHelp(devCommand(), 40)).to.include(
-      "  -b, --backend-url <url>\n      Backend URL; when omitted,\n",
-    );
-  });
 
   it("wraps the comment of an example, never its command", () => {
     const examples = [

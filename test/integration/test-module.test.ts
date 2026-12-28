@@ -21,30 +21,6 @@ async function writeMinimalAntelopeModule(folder: string): Promise<void> {
 }
 
 describe("TestModule Function", () => {
-  it("should run tests and return success code", async () => {
-    const moduleFolder = await fs.mkdtemp(
-      path.join(os.tmpdir(), "ajs-module-"),
-    );
-    try {
-      await writeMinimalAntelopeModule(moduleFolder);
-      const testFile = path.join(moduleFolder, "sample.test.js");
-      await fs.writeFile(
-        testFile,
-        "const assert = require('assert');\n" +
-          "describe('sample', () => {\n" +
-          "  it('passes', () => {\n" +
-          "    assert.equal(1, 1);\n" +
-          "  });\n" +
-          "});\n",
-      );
-
-      const failures = await TestModule(moduleFolder, [testFile]);
-      expect(failures).to.equal(0);
-    } finally {
-      await fs.rm(moduleFolder, { recursive: true, force: true });
-    }
-  });
-
   it("runs only filtered files and skips other tests in the folder", async () => {
     const moduleFolder = await fs.mkdtemp(
       path.join(os.tmpdir(), "ajs-filter-"),

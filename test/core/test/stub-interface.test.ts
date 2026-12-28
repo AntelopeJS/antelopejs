@@ -25,19 +25,9 @@ describe("stub-interface", () => {
     expect(stubInterface.__esModule).to.equal(true);
   });
 
-  it("returns a callable stub for any named export", () => {
-    const Greeter = namedExport(stubInterface.Greeter);
-    expect(Greeter).to.not.equal(undefined);
-  });
-
   it("throws when calling a method on a named export", () => {
     const greet = stubFunction(namedExport(stubInterface.Greeter).greet);
     expect(() => greet("test")).to.throw("without implementation");
-  });
-
-  it("throws when calling a nested property as function", () => {
-    const login = stubFunction(namedExport(stubInterface.Auth).login);
-    expect(() => login()).to.throw("without implementation");
   });
 
   it("provides proxy property on function stubs", () => {

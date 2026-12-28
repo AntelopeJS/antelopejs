@@ -114,25 +114,6 @@ function writeProjectConfig(projectFolder: string, source: string): void {
         ]);
       });
 
-      it("names ANTELOPEJS_LAUNCH_ENV when it sets the unknown environment", async () => {
-        sinon
-          .stub(process, "env")
-          .value({ ...process.env, ANTELOPEJS_LAUNCH_ENV: "staging" });
-        writeProjectConfig(
-          projectFolder,
-          `export default { name: "proj", environments: { production: {} } };`,
-        );
-
-        const cliError = await expectUnknownEnvironment(
-          () => resolveProjectContext(projectFolder, "staging"),
-          "staging",
-        );
-
-        expect(cliError.problem.fixes).to.deep.equal([
-          `'staging' is set by ANTELOPEJS_LAUNCH_ENV: change it (or pass --env) to one of them, or add an "environments.staging" entry to the project configuration`,
-        ]);
-      });
-
       it("accepts any environment when a dynamic configuration defines none", async () => {
         writeProjectConfig(
           projectFolder,

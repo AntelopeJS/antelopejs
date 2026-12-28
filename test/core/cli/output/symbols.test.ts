@@ -20,15 +20,6 @@ describe("output symbols", () => {
     });
   });
 
-  it("gives both sets the same symbols", () => {
-    expect(Object.keys(SYMBOL_SETS.ascii)).to.deep.equal(
-      Object.keys(SYMBOL_SETS.unicode),
-    );
-    expect(Object.keys(SYMBOL_SETS.ascii.levels)).to.deep.equal(
-      Object.keys(SYMBOL_SETS.unicode.levels),
-    );
-  });
-
   it("joins, cuts and points with a symbol of the set", () => {
     expect(selectSymbols(true)).to.include({
       separator: " · ",

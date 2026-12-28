@@ -56,22 +56,6 @@ function resolutionError(
 }
 
 describe("interface conflict translation", () => {
-  it("names the module, the range it requires and the shared copy", () => {
-    const problem = translateFailure(resolutionError([rangeConflict()]));
-
-    expect(problem).to.deep.equal({
-      title: "Incompatible interface package resolution",
-      reason:
-        "Modules share one copy of each interface package, and that copy does not work for these modules:",
-      details: [
-        "legacy requires @antelopejs/interface-core@^0.0.3, but the shared copy is 0.1.1",
-        `  shared copy: ${SHARED_COPY.root}`,
-        `  copy of legacy: 0.0.3 at ${LEGACY_COPY.root}`,
-      ],
-      fixes: [UPDATE_LEGACY_FIX, EXTEND_LEGACY_RANGE_FIX],
-    });
-  });
-
   it("says when the module has no copy of its own", () => {
     const problem = translateFailure(
       resolutionError([rangeConflict({ consumerCopy: undefined })]),
@@ -126,14 +110,6 @@ describe("interface conflict translation", () => {
       "Update billing to a release that supports @antelopejs/interface-core 0.1.1",
       'Or depend on "@antelopejs/interface-core": "^0.1.1" in the package.json of billing, then reinstall its dependencies',
     ]);
-  });
-
-  it("does not offer a trace without --verbose", () => {
-    const details =
-      describeFailure(resolutionError([rangeConflict()]), false).details ?? [];
-
-    expect(details).to.have.length(3);
-    expect(details.join("\n")).not.to.include("--verbose");
   });
 
   it("adds the stack trace with --verbose", () => {

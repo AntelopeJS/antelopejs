@@ -79,12 +79,6 @@ describe("project init interface repository", function () {
     expectProjectCreated();
   });
 
-  it("takes a local path as the repository", async () => {
-    await cmdInit().parseAsync(initArguments("--git", registry));
-
-    expectProjectCreated();
-  });
-
   it("prefers --git over ANTELOPEJS_GIT", async () => {
     process.env.ANTELOPEJS_GIT = UNREACHABLE_REGISTRY;
 

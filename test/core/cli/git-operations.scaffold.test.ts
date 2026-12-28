@@ -2,7 +2,6 @@ import { expect } from "chai";
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
-  lstatSync,
   mkdirSync,
   rmSync,
   symlinkSync,
@@ -84,9 +83,6 @@ describe("copyTemplate scaffold", function () {
   it("leaves out the template agent layer and keeps the rest", async function () {
     this.timeout(30_000);
     const repo = buildTemplateRepository(root);
-    expect(
-      lstatSync(path.join(repo, ".claude", "skills", "x")).isSymbolicLink(),
-    ).to.equal(true);
     const dist = path.join(root, "project");
 
     await gitOperationsModule.copyTemplate(

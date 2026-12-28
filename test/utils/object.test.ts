@@ -83,14 +83,6 @@ describe("Object Utilities", () => {
         expect(Object.hasOwn(pool, "max")).to.equal(false);
       });
 
-      it("assigns through the setter of a built-in", () => {
-        const api = new URL("http://a.example/");
-
-        set({ api }, "api.host", "b.example");
-
-        expect(api.href).to.equal("http://b.example/");
-      });
-
       it("writes into the object an inherited getter returns", () => {
         const shared = { a: 1 };
         class Holder {

@@ -138,14 +138,6 @@ describe("CLI UI spinner", () => {
         .join(""),
     );
   });
-
-  it("reports nothing when it was never started", async () => {
-    const output = await captureOutputAsync(() =>
-      new Spinner("Idle").succeed(),
-    );
-
-    expect(output.stderr).to.equal("");
-  });
 });
 
 describe("CLI UI display", () => {

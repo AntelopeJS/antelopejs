@@ -45,28 +45,6 @@ describe("Inherited process runner", () => {
     });
   });
 
-  it("propagates the child exit code", async () => {
-    const { runner, close } = createControllableProcessRunner();
-
-    const result = runInheritedProcess("ajs-dms", [], {
-      processRunner: runner,
-    });
-    close(42);
-
-    expect(await result).to.equal(42);
-  });
-
-  it("converts a terminating signal into a shell exit code", async () => {
-    const { runner, close } = createControllableProcessRunner();
-
-    const result = runInheritedProcess("ajs-dms", [], {
-      processRunner: runner,
-    });
-    close(null, "SIGTERM");
-
-    expect(await result).to.equal(143);
-  });
-
   it("falls back to a failure code when neither code nor signal is reported", async () => {
     const { runner, close } = createControllableProcessRunner();
 

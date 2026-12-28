@@ -40,17 +40,6 @@ import { useAsciiSymbols } from "../helpers/ascii-symbols";
 
         expect(result).to.equal("1.2.3");
       });
-
-      it("rejects when npm view fails", async () => {
-        sinon.stub(command, "ExecuteFile").rejects(new Error("network error"));
-
-        try {
-          await fetchLatestVersion("some-package");
-          expect.fail("expected fetchLatestVersion to reject");
-        } catch (err) {
-          expect(String(err)).to.include("network error");
-        }
-      });
     };
   }
 

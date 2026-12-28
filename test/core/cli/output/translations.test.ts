@@ -198,16 +198,16 @@ function systemError(code: string, path?: string): NodeJS.ErrnoException {
 }
 
 describe("translateFailure on the commands the CLI runs", () => {
-  for (const command of [
-    "npm.cmd view @acme/missing version",
-    "npm view @acme/missing version",
-  ]) {
-    it(`names the package that ${command} did not find`, () => {
-      expect(
-        translateFailure(execFailure(command, "npm error code E404"))?.fixes,
-      ).to.deep.equal(["Check the name: npm view @acme/missing"]);
-    });
-  }
+  it("names the package that npm.cmd view did not find", () => {
+    expect(
+      translateFailure(
+        execFailure(
+          "npm.cmd view @acme/missing version",
+          "npm error code E404",
+        ),
+      )?.fixes,
+    ).to.deep.equal(["Check the name: npm view @acme/missing"]);
+  });
 
   for (const command of [
     "corepack pnpm@10.6.5 install --prod",

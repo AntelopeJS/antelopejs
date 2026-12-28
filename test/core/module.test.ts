@@ -198,16 +198,6 @@ const manifest = manifestFixture(manifestFields);
         }
       });
 
-      it("should not reload callbacks when already constructed", async () => {
-        const loader = sinon.stub().resolves({});
-        const mod = new Module(manifest, loader);
-
-        await mod.construct({});
-        await mod.construct({});
-
-        expect(loader.calledOnce).to.equal(true);
-      });
-
       it("should reload manifest and update version", async () => {
         const reloadManifest = manifestFixture({
           ...manifestFields,

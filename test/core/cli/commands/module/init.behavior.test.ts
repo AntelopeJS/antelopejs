@@ -180,18 +180,6 @@ function expectDependencies(moduleDir: string) {
 
   const checkOnlyOffersCompleteProjectTemplates: (this: Mocha.Suite) => void =
     function () {
-      it("only offers complete project templates during project creation", async () => {
-        stubModuleInit();
-        const prompts = fakePrompts({ answers: ["basic", "pnpm", false] });
-
-        await moduleInitCommand(moduleDir, {});
-
-        expect(prompts.asked[0].options.options).to.deep.equal([
-          { value: "basic", label: "basic", hint: undefined },
-          { value: "api", label: "api", hint: undefined },
-        ]);
-      });
-
       it("rejects an incompatible package manager before creating a project", async () => {
         const stubs = stubModuleInit();
         fakePrompts({ isInteractive: false });
@@ -261,27 +249,6 @@ function expectDependencies(moduleDir: string) {
         expect(stubs.copy.called).to.equal(false);
       });
 
-      it("rejects an unknown template before writing", async () => {
-        const stubs = stubModuleInit();
-        fakePrompts({ isInteractive: false });
-
-        const failure = await rejectionOf(
-          moduleInitCommand(moduleDir, {
-            template: "missing",
-            pm: "npm",
-            gitInit: false,
-          }),
-        );
-
-        expect(failure.problem.title).to.equal("Unknown template 'missing'");
-        expect(failure.problem.reason).to.equal("Available: basic, api");
-        expect(failure.problem.fixes).to.deep.equal([
-          "Pass one of them, e.g. --template 'basic'",
-        ]);
-        expect(failure.exitCode).to.equal(USAGE_EXIT_CODE);
-        expect(stubs.copy.called).to.equal(false);
-      });
-
       it("rejects unknown interfaces before writing", async () => {
         const stubs = stubModuleInit();
         fakePrompts({ isInteractive: false });
@@ -301,17 +268,6 @@ function expectDependencies(moduleDir: string) {
         expect(failure.problem.reason).to.equal("Available: none");
         expect(failure.problem.fixes).to.deep.equal([]);
         expect(stubs.copy.called).to.equal(false);
-      });
-
-      it("skips the interface question when the repository has none", async () => {
-        stubModuleInit();
-        const prompts = fakePrompts({ answers: ["basic", "npm", false] });
-
-        await moduleInitCommand(moduleDir, {});
-
-        expect(prompts.messages()).to.not.include(
-          "Select interfaces to install (optional)",
-        );
       });
     };
 

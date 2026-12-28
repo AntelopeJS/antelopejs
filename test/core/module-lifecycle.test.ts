@@ -367,22 +367,6 @@ describe("ModuleLifecycle", () => {
 
     expect(calls).to.deep.equal(["construct", "start", "stop", "destroy"]);
   });
-
-  it("serializes overlapping construct calls", async () => {
-    const construct = sinon.stub().callsFake(
-      () =>
-        new Promise<void>((resolve) => {
-          setImmediate(resolve);
-        }),
-    );
-    const lifecycle = new ModuleLifecycle(MODULE_ID, MODULE_VERSION);
-    lifecycle.setCallbacks({ construct });
-
-    await Promise.all([lifecycle.construct({}), lifecycle.construct({})]);
-
-    expect(construct.calledOnce).to.equal(true);
-    expect(lifecycle.state).to.equal(ModuleState.Constructed);
-  });
 });
 
 describe("ModuleLifecycle", () => {

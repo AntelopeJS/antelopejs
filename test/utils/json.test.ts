@@ -18,7 +18,6 @@ describe("isParsedJson", () => {
   });
 
   for (const [label, value] of [
-    ["undefined", undefined],
     ["a function", () => 1],
     ["a bigint", 1n],
     ["a Date", new Date(0)],

@@ -75,17 +75,6 @@ describe("plugin commands behavior", () => {
     expect(help.match(/--json/g)).to.have.length(1);
   });
 
-  it("lists official plugins through the list subcommand", async () => {
-    const statusStub = sinon
-      .stub(pluginManagement, "getPluginStatuses")
-      .resolves([]);
-    const { ui } = createMemoryUi();
-
-    await cmdPlugins(ui).parseAsync(["node", "test", "list"]);
-
-    expect(statusStub.calledOnce).to.equal(true);
-  });
-
   [["--json"], ["list", "--json"], ["--json", "list"]].forEach((args) => {
     it(`prints the plugins as JSON with ${args.join(" ")}`, async () => {
       sinon

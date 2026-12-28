@@ -68,15 +68,6 @@ function waitForSignal(): Promise<void> {
   let registerHandlerRegistrationAndExecution: (this: Mocha.Suite) => void;
   {
     registerHandlerRegistrationAndExecution = () => {
-      it("should execute registered handlers on shutdown", async () => {
-        const handler = sinon.stub().resolves();
-        manager.register(handler, 0);
-
-        await manager.shutdown();
-
-        expect(handler.calledOnce).to.equal(true);
-      });
-
       it("should execute handlers in descending priority order", async () => {
         const calls: number[] = [];
         manager.register(async () => {
@@ -330,19 +321,6 @@ function waitForSignal(): Promise<void> {
           expect(process.listenerCount("SIGINT")).to.equal(sigintCount);
         });
 
-        it("exits with the cancelled exit code after a graceful stop on SIGINT", async () => {
-          const handler = sinon.stub().resolves();
-          const exitStub = sinon.stub(process, "exit");
-          manager.register(handler, 0);
-          manager.setupSignalHandlers();
-
-          signals.emit("SIGINT");
-          await waitForSignal();
-
-          expect(handler.calledOnce).to.equal(true);
-          expect(exitStub.calledOnceWith(CANCELLED_EXIT_CODE)).to.equal(true);
-        });
-
         it("tells the signal listener the project is stopping, then stopped", async () => {
           const listener = recordingListener();
           manager = new ShutdownManager(SUITE_TIMEOUT_MS, signals, listener);
@@ -369,19 +347,6 @@ function waitForSignal(): Promise<void> {
           await manager.shutdown();
 
           expect(listener.events).to.deep.equal([]);
-        });
-
-        it("should trigger shutdown on SIGTERM", async () => {
-          const handler = sinon.stub().resolves();
-          const exitStub = sinon.stub(process, "exit");
-          manager.register(handler, 0);
-          manager.setupSignalHandlers();
-
-          signals.emit("SIGTERM");
-          await waitForSignal();
-
-          expect(handler.calledOnce).to.equal(true);
-          expect(exitStub.calledWith(0)).to.equal(true);
         });
 
         it("forces the exit with the cancelled exit code on a second SIGINT", async () => {

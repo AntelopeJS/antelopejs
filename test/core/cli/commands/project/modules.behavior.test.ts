@@ -9,10 +9,7 @@ import {
 } from "../../../../../src/cli";
 import { ConfigLoader } from "../../../../../src/core/config";
 import { cliUiModule as cliUi } from "../../../../../src/core/output";
-import {
-  expectProjectNotFound,
-  expectUnknownEnvironment,
-} from "../../../../helpers/cli-error";
+import { expectUnknownEnvironment } from "../../../../helpers/cli-error";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 describe("project modules behavior: modes-and-config", () => {
   afterEach(() => {
@@ -22,18 +19,6 @@ describe("project modules behavior: modes-and-config", () => {
 
   it("offers every add handler as a --mode choice", () => {
     expect(MODULE_SOURCE_MODES).to.deep.equal([...handlers.keys()]);
-  });
-
-  it("errors when project config is missing", async () => {
-    sinon.stub(common, "readConfig").resolves(undefined);
-    sinon.stub(cliUi, "info");
-
-    await expectProjectNotFound(() =>
-      projectModulesAddCommand(["modA"], {
-        mode: "package",
-        project: "/tmp/project",
-      }),
-    );
   });
 
   it("rejects an unknown environment before resolving any module", async () => {

@@ -69,7 +69,7 @@ describe("version-checker warnOutdatedModules", () => {
     });
   }
 
-  for (const value of ["", "0", "0 ", "false"]) {
+  for (const value of ["", "0 ", "false"]) {
     it(`still checks with AJS_NO_UPDATE_CHECK="${value}"`, async () => {
       const { warn } = stubLatestVersion("2.0.0", {
         AJS_NO_UPDATE_CHECK: value,

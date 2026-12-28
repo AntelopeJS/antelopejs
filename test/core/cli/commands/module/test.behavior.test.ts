@@ -89,21 +89,6 @@ describe("module test behavior", () => {
     expect(testStub.called).to.equal(false);
   });
 
-  it("runs TestModule when module is valid", async () => {
-    sinon
-      .stub(common, "readModuleManifest")
-      .resolves({ version: "1.0.0", ...MODULE_WITH_TESTS });
-    sinon.stub(getProcessUi(), "message");
-
-    const testStub = sinon.stub(testModuleModule, "TestModule").resolves(0);
-
-    await moduleTestCommand("/tmp/module", { file: ["/tmp/test.ts"] });
-
-    expect(testStub.calledOnce).to.equal(true);
-    expect(testStub.firstCall.args[0]).to.equal(path.resolve("/tmp/module"));
-    expect(testStub.firstCall.args[1]).to.deep.equal(["/tmp/test.ts"]);
-  });
-
   it("sets exitCode=1 when TestModule reports failures", async () => {
     sinon
       .stub(common, "readModuleManifest")

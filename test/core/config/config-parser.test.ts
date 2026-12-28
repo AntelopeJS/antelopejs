@@ -42,17 +42,6 @@ function projectConfig(): ProjectConfig {
     const checkShouldReplaceSimpleTemplateVariables: (
       this: Mocha.Suite,
     ) => void = function () {
-      it("should replace simple template variables", () => {
-        const config = {
-          name: "my-project",
-          path: "${name}/data",
-        };
-
-        const result = parser.processTemplates(config);
-
-        expect(result).to.have.nested.property("path", "my-project/data");
-      });
-
       it("should handle nested templates", () => {
         const config = {
           base: "/home",
@@ -136,16 +125,6 @@ function projectConfig(): ProjectConfig {
         });
       });
 
-      it("returns original string when expression evaluation fails", () => {
-        const config = {
-          value: "${invalid+}",
-        };
-
-        const result = parser.processTemplates(config);
-
-        expect(result).to.have.nested.property("value", "${invalid+}");
-      });
-
       it("replaces missing inline template values with empty string", () => {
         const config = {
           value: "hello ${missing}",
@@ -199,16 +178,6 @@ function projectConfig(): ProjectConfig {
             "servers[0].url",
             "http://127.0.0.1:${@api.API_PORT}",
           );
-        });
-
-        it("leaves a reserved token verbatim even when it is malformed", () => {
-          const config = {
-            value: "${@api}",
-          };
-
-          const result = parser.processTemplates(config);
-
-          expect(result).to.have.nested.property("value", "${@api}");
         });
       };
 

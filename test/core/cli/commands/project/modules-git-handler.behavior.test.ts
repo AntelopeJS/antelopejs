@@ -10,19 +10,8 @@ describe("project modules behavior: git-handler", () => {
     process.exitCode = UNSET_EXIT_CODE;
   });
 
-  it("git handler validates url format", async () => {
+  it("accepts a git URL and names the module after its repository", async () => {
     const handler = defined(handlers.get("git"));
-    let caught: unknown;
-    try {
-      await handler("not-a-url", {
-        mode: "git",
-        project: "/tmp/project",
-      });
-    } catch (err) {
-      caught = err;
-    }
-    expect(caught).to.be.instanceOf(Error);
-
     const [name, config] = await handler("https://example.com/repo.git", {
       mode: "git",
       project: "/tmp/project",

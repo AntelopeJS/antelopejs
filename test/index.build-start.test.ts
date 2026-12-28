@@ -292,7 +292,6 @@ function readRecordedConfig() {
         expect(thrown).to.be.instanceOf(Error);
         assert.ok(thrown instanceof Error);
         expect(thrown.message).to.include("Module 'alpha' not found");
-        assert.ok(thrown instanceof Error);
         expect(thrown.message).to.include(
           "Run 'ajs project build' to rebuild.",
         );

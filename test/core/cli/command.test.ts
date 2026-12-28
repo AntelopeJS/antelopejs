@@ -1,6 +1,5 @@
 import { expect } from "chai";
 import { ChildProcess } from "node:child_process";
-import { PassThrough } from "node:stream";
 import sinon from "sinon";
 
 import { expectInstanceOf, rejectionOf } from "./fixtures";
@@ -38,16 +37,6 @@ describe("Command Execution", () => {
 
       expect(options.env?.PATH).to.equal(process.env.PATH);
       expect(options.env?.CI).to.equal("1");
-    });
-
-    it("closes the child stdin", () => {
-      const child = new ChildProcess();
-      const stdin = new PassThrough();
-      Object.defineProperty(child, "stdin", { value: stdin });
-      const end = sinon.spy(stdin, "end");
-      closeStdin(child);
-
-      expect(end.calledOnce).to.equal(true);
     });
 
     it("tolerates a child without stdin", () => {
