@@ -2,7 +2,7 @@ import { Logging } from "@antelopejs/interface-core/logging";
 
 export type ReloadHandler = (moduleId: string) => void | Promise<void>;
 
-const DEFAULT_DEBOUNCE_MS = 500;
+const DEFAULT_DEBOUNCE_MS = 250;
 const Logger = new Logging.Channel("loader.hot-reload");
 
 /**

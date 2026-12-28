@@ -84,6 +84,23 @@ describe("HotReload", () => {
     expect(reload.args).to.deep.equal([["a"]]);
   });
 
+  it("reloads once for a save that a formatter follows 200 ms later, 250 ms after the first", async () => {
+    const clock = sinon.useFakeTimers();
+    const reload = sinon.stub().resolves();
+    const hotReload = new HotReload(reload);
+
+    hotReload.queue("modA");
+    await clock.tickAsync(200);
+    hotReload.queue("modA");
+    const early = reload.callCount;
+    await clock.tickAsync(50);
+    const onTime = reload.callCount;
+    await clock.tickAsync(1000);
+    clock.restore();
+
+    expect([early, onTime, reload.callCount]).to.deep.equal([0, 1, 1]);
+  });
+
   it("should cancel pending reload on clear", () => {
     const clock = sinon.useFakeTimers();
     const reload = sinon.stub();
