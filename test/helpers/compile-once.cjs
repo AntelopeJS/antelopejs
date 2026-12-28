@@ -1,9 +1,10 @@
 /**
- * Registers ts-node in a child process, keeping what it compiles on disk.
+ * Keeps on disk what ts-node compiles, registering it when nothing has.
  *
- * A child that runs `src` compiles every file of it before it starts, and
- * coverage makes the compiler itself several times slower. The children of a
- * run share one folder, keyed by the compiler, its options and the source.
+ * A process that runs `src` compiles every file of it before it starts, and
+ * coverage makes the compiler itself several times slower. The test process,
+ * its workers and their children share one folder, keyed by the compiler, its
+ * options and the source.
  */
 const { createHash, randomUUID } = require("node:crypto");
 const fs = require("node:fs");
@@ -11,12 +12,12 @@ const path = require("node:path");
 
 const CACHE_FOLDER = path.resolve(
   __dirname,
-  "../../node_modules/.cache/ts-node-children",
+  "../../node_modules/.cache/ts-node",
 );
 
 const tsNode = require("ts-node");
 
-const service = tsNode.register();
+const service = process[tsNode.REGISTER_INSTANCE] ?? tsNode.register();
 const compiler = JSON.stringify([
   tsNode.VERSION,
   service.ts.version,
