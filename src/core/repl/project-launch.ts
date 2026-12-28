@@ -1,5 +1,4 @@
 import { Logging } from "@antelopejs/interface-core/logging";
-import { Writable } from "node:stream";
 
 import type { BuildLaunchOptions, LaunchOptions } from "../../types";
 import {
@@ -22,7 +21,7 @@ import {
   getActiveShutdownManager,
   LaunchInterruptedError,
   type LaunchStep,
-  loadProjectConfig,
+  type PreparedProject,
   prepareFromArtifact,
   prepareFromConfig,
   prepareFromRefreshedArtifact,
@@ -36,15 +35,12 @@ import {
 
 const Logger = new Logging.Channel("loader");
 
-const MAX_STREAM_LISTENERS = 20;
 const INTERACTIVE_PROMPT = "> ";
 const SHUTDOWN_PRIORITY_RESOURCES = 20;
 const SHUTDOWN_PRIORITY_CLEANUP = 10;
 const RELEASE_QUIET_MS = 500;
 const UNSUPPORTED_ARTIFACT_OPTIONS_WARNING =
   "Watch and interactive modes are only available when launching from configuration; ignoring them for this build artifact launch.";
-
-Writable.prototype.setMaxListeners(MAX_STREAM_LISTENERS);
 
 /**
  * Lets a module fail to reload without taking the dev process down, until the
@@ -259,26 +255,46 @@ export async function startProject(
 }
 
 /**
- * Whether the configuration loads as its files are now, logging why when it
- * does not. The `.env` variables it read are withdrawn.
+ * The project as its configuration files are now, or `undefined` when the
+ * configuration does not load, logging why. The `.env` variables it read are
+ * withdrawn.
  */
-async function configurationLoads(
+async function checkConfiguration(
   projectFolder: string,
   env: string,
-): Promise<boolean> {
+): Promise<PreparedProject | undefined> {
   const envLoads = new LaunchEnvLoads();
   try {
-    await envLoads.record(() => loadProjectConfig(projectFolder, env));
-    return true;
+    return await envLoads.record(() => prepareFromConfig(projectFolder, env));
   } catch (error) {
     Logger.Error(
       "The configuration does not load, so the project keeps running with the previous one:",
       error,
     );
-    return false;
+    return undefined;
   } finally {
     envLoads.withdraw();
   }
+}
+
+/**
+ * Prepares a restart from the configuration files as they are once the
+ * project has stopped, or from `checked` when an edit saved while it stopped
+ * does not load. The watcher of the restarted project compares the files with
+ * what `checked` read, so the edit that repairs them restarts it again.
+ */
+function prepareRestart(checked: PreparedProject): ProjectPreparer {
+  return async (projectFolder, env) => {
+    try {
+      return await prepareFromConfig(projectFolder, env);
+    } catch (error) {
+      Logger.Error(
+        "The configuration saved during the restart does not load, so the project restarts with the one before it:",
+        error,
+      );
+      return checked;
+    }
+  };
 }
 
 let isRestarting = false;
@@ -309,16 +325,16 @@ async function restartProject(
   const withdraw = tolerateInvalidatedModuleWork();
 
   try {
-    let isLoadable = false;
+    let checked: PreparedProject | undefined;
     do {
       hasNewerChange = false;
-      isLoadable = await configurationLoads(projectFolder, env);
-    } while (!isLoadable && hasNewerChange);
-    if (!isLoadable || running?.active) {
+      checked = await checkConfiguration(projectFolder, env);
+    } while (!checked && hasNewerChange);
+    if (!checked || running?.active) {
       return;
     }
     await running?.shutdown();
-    await startProject(prepareFromConfig, projectFolder, env, options);
+    await startProject(prepareRestart(checked), projectFolder, env, options);
   } catch (error) {
     if (!(error instanceof LaunchInterruptedError)) {
       throw error;

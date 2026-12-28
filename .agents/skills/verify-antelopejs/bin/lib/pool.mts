@@ -4,13 +4,13 @@ import { availableParallelism } from "node:os";
 export const MAX_JOBS = 4;
 
 /**
- * How many journeys run at once when `--jobs` is not given: a quarter of the
- * cores, between 2 and `MAX_JOBS`. A shared host runs several agents, each of
- * which drives pnpm and a Node.js process per journey, so a quarter leaves
- * the others their share; 16 cores give 4.
+ * How many journeys run at once when `--jobs` is not given: one per core,
+ * between 2 and `MAX_JOBS`. A journey waits on timers and polls for much of
+ * its time, so an orb's 4 cores hold 4, and `MAX_JOBS` leaves the other agents
+ * of a larger shared host their share.
  */
 export function defaultJobs(cores = availableParallelism()): number {
-  return Math.min(MAX_JOBS, Math.max(2, Math.floor(cores / 4)));
+  return Math.min(MAX_JOBS, Math.max(2, cores));
 }
 
 /**

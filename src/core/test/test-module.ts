@@ -67,8 +67,14 @@ async function collectTestFiles(
   fs: IFileSystem,
 ): Promise<string[]> {
   const files: string[] = [];
+  const scanned = new Set<string>();
 
   async function scanDir(dir: string): Promise<void> {
+    const realDir = (await fs.realpath?.(dir)) ?? dir;
+    if (scanned.has(realDir)) {
+      return;
+    }
+    scanned.add(realDir);
     const entries = await fs.readdir(dir);
     for (const entry of entries) {
       const fullPath = path.join(dir, entry);

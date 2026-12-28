@@ -8,6 +8,7 @@ import { satisfies } from "semver";
 
 import type { IFileSystem } from "../../types";
 import { NodeFileSystem } from "../filesystem";
+import { copyFolder } from "./cache-copy";
 import {
   acquireCacheLock,
   type CacheLock,
@@ -396,7 +397,7 @@ export class ModuleCache {
 
   async transfer(source: string, module: string): Promise<string> {
     const dest = await this.getFolder(module, false, false);
-    await this.copyDir(source, dest);
+    await copyFolder(source, dest, this.fs);
     await this.fs.rm(source, { recursive: true, force: true });
     return dest;
   }
@@ -553,20 +554,5 @@ export class ModuleCache {
         this.fs.rm(folder, { recursive: true, force: true }),
       ),
     );
-  }
-
-  private async copyDir(source: string, dest: string): Promise<void> {
-    await this.fs.mkdir(dest, { recursive: true });
-    const entries = await this.fs.readdir(source);
-    for (const entry of entries) {
-      const srcPath = path.join(source, entry);
-      const destPath = path.join(dest, entry);
-      const stat = await this.fs.stat(srcPath);
-      if (stat.isDirectory()) {
-        await this.copyDir(srcPath, destPath);
-      } else {
-        await this.fs.copyFile(srcPath, destPath);
-      }
-    }
   }
 }

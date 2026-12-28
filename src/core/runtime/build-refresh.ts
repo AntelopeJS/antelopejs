@@ -85,11 +85,23 @@ function isBuiltAsConfigured(
   const expected = sourceIdentity({ ...module.source, id }, projectFolder);
   const built = builtEntries.filter((entry) => entry.source.id === id);
   return (
-    built.length > 0 &&
+    (built.length > 0 || module.optional === true) &&
     built.every(
       (entry) => sourceIdentity(entry.source, projectFolder) === expected,
     )
   );
+}
+
+function findMissingOptionalModules(
+  artifact: BuildArtifact,
+  modules: ConfiguredModules,
+): string[] {
+  const builtIds = new Set(
+    Object.values(artifact.modules).map(({ source }) => source.id),
+  );
+  return Object.entries(modules)
+    .filter(([id, { optional }]) => optional && !builtIds.has(id))
+    .map(([id]) => id);
 }
 
 function findChangedModules(
@@ -148,7 +160,9 @@ function refreshModuleEntries(
  * @param env Environment `config` was resolved for
  * @param projectFolder Folder relative module paths resolve against
  * @throws BuildModuleSetChangedError when `config` loads other modules, or
- *   the same modules from other sources, than the build
+ *   the same modules from other sources, than the build. An `optional: true`
+ *   module the build does not hold, such as one that failed to download, is
+ *   no such change
  */
 export function refreshBuildArtifact(
   artifact: BuildArtifact,
@@ -189,6 +203,8 @@ export interface RefreshedBuild {
    * configuration is resolved again first.
    */
   readAgain: () => Promise<BuildArtifact>;
+  /** The `optional: true` modules the configuration declares and `build` does not hold. */
+  missingOptionalModules: (build: BuildArtifact) => string[];
 }
 
 /**
@@ -221,6 +237,8 @@ export async function readRefreshedBuild(
         return refresh(rebuilt);
       }
     },
+    missingOptionalModules: (build) =>
+      findMissingOptionalModules(build, config.modules),
   };
 }
 

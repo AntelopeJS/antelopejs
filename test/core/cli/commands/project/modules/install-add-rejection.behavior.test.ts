@@ -68,12 +68,12 @@ describe("project modules install behavior: lets a failing add reach the error b
 
     sinon.stub(ModuleManifest, "create").rejects(new Error("skip core"));
 
-    sinon.stub(gitOps, "loadInterfaceFromGit").resolves(
-      interfaceInfo("iface", {
+    sinon.stub(gitOps, "loadInterfacesFromGit").resolves({
+      "test-iface": interfaceInfo("iface", {
         description: "iface",
         modules: [MOD_A],
       }),
-    );
+    });
 
     fakePrompts();
 

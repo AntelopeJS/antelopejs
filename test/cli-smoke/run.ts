@@ -26,7 +26,7 @@ const env: NodeJS.ProcessEnv = {
   CI: "1",
 };
 const WATCH_MARKER = "cliSmokeReload";
-const WATCH_SETTLE_MS = 10_000;
+const EDIT_INTERVAL_MS = 2_000;
 const WATCH_DEADLINE_MS = 120_000;
 const POLL_MS = 500;
 const OUTPUT_LIMIT_BYTES = 64 * 1024 * 1024;
@@ -155,7 +155,13 @@ function stopTree(child: ChildProcess): void {
   }
 }
 
+/**
+ * Starts `ajs project dev --watch` and edits the module until a rebuild holds
+ * one of the edits. The watcher prints nothing once it watches the sources, and
+ * an edit made before that is lost, so the edit repeats.
+ */
 async function verifyWatchReload(app: string): Promise<void> {
+  const entry = path.join(app, "src", "index.ts");
   const builtEntry = path.join(app, "dist", "index.js");
   fs.rmSync(path.join(app, "dist"), { recursive: true, force: true });
   const { executable, args, options } = spawnInvocation(ajs, [
@@ -174,15 +180,26 @@ async function verifyWatchReload(app: string): Promise<void> {
   child.stderr?.on("data", (chunk: Buffer) => output.push(chunk.toString()));
   try {
     await waitFor(() => fs.existsSync(builtEntry), child, "its first build");
-    await delay(WATCH_SETTLE_MS);
-    fs.appendFileSync(
-      path.join(app, "src", "index.ts"),
-      `\nexport const ${WATCH_MARKER} = true;\n`,
-    );
+    let edits = 0;
+    let nextEditAt = 0;
     await waitFor(
-      () =>
-        fs.existsSync(builtEntry) &&
-        readText(builtEntry).includes(WATCH_MARKER),
+      () => {
+        if (
+          fs.existsSync(builtEntry) &&
+          readText(builtEntry).includes(WATCH_MARKER)
+        ) {
+          return true;
+        }
+        if (Date.now() >= nextEditAt) {
+          edits += 1;
+          nextEditAt = Date.now() + EDIT_INTERVAL_MS;
+          fs.appendFileSync(
+            entry,
+            `\nexport const ${WATCH_MARKER}${edits} = true;\n`,
+          );
+        }
+        return false;
+      },
       child,
       "it rebuilt dist/index.js after src/index.ts changed",
     );

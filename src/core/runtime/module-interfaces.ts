@@ -199,8 +199,9 @@ async function checkOptionalModule(
   manager: ModuleManager,
   entry: ModuleManifestEntry,
 ): Promise<void> {
-  const created = manager.addModules([entry]);
+  let created: ManagedModule[] = [];
   try {
+    created = manager.addModules([entry]);
     ensureInterfacesResolved(manager, created);
     const rangeConflicts = manager.findInterfaceRangeConflicts();
     if (rangeConflicts.length > 0) {

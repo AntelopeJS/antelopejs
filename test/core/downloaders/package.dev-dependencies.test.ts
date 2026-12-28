@@ -31,6 +31,9 @@ const TARBALL = "pkg-1.0.0.tgz";
 const KEY = { package: "pkg", version: "1.0.0" };
 const PNPM_LOCKFILE = "pnpm-lock.yaml";
 
+/** A package of the public registry without dependencies, as pnpm resolves a peer there even when it does not install it. */
+const PEER = { picocolors: "1.1.1" };
+
 const MANIFEST = {
   name: "pkg",
   version: "1.0.0",
@@ -150,13 +153,14 @@ describe("PackageDownloader and the devDependencies of a module", function () {
       {
         ...MANIFEST,
         packageManager: "pnpm",
-        peerDependencies: { tool: "*" },
+        devDependencies: PEER,
+        peerDependencies: PEER,
       },
       "record",
     );
 
     expect(installs(folder, "dep")).to.equal(true);
-    expect(installs(folder, "tool")).to.equal(false);
+    expect(installs(folder, "picocolors")).to.equal(false);
   });
 
   it("installs a dependency they also list, and ignores one that cannot be resolved, for npm", async () => {

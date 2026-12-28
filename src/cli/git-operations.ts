@@ -171,29 +171,6 @@ async function getInterfaceInfo(
   };
 }
 
-export async function loadInterfaceFromGit(
-  git: string,
-  interface_: string,
-): Promise<InterfaceInfo | undefined> {
-  const releaseLock = await acquireLock(`git-${remoteFolderName(git)}`);
-  try {
-    const folderPath = await loadGit(git);
-
-    await ExecuteCMD(
-      `git sparse-checkout add interfaces/${interface_}/manifest.json --skip-checks`,
-      {
-        cwd: folderPath,
-      },
-    );
-
-    const interfaceInfo = await getInterfaceInfo(folderPath, interface_);
-
-    return interfaceInfo;
-  } finally {
-    await releaseLock();
-  }
-}
-
 export async function loadInterfacesFromGit(
   git: string,
   interfaces: string[],
@@ -263,9 +240,10 @@ export async function copyTemplate(template: Template, distPath: string) {
     cwd: distPath,
   });
 
-  await ExecuteCMD("git fetch", {
-    cwd: distPath,
-  });
+  await ExecuteCMD(
+    `git fetch --depth 1 --no-tags origin +refs/heads/${template.branch}:refs/remotes/origin/${template.branch}`,
+    { cwd: distPath },
+  ).catch(() => ExecuteCMD("git fetch", { cwd: distPath }));
 
   await ExecuteCMD("git config core.sparseCheckout true", {
     cwd: distPath,

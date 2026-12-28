@@ -151,9 +151,12 @@ export class LaunchEnvLoads {
  * process environment already holds otherwise is never overwritten.
  *
  * @param projectFolder The folder that holds `antelope.config.ts`
+ * @throws Error when the `.env` exists and cannot be read. The previous load
+ * then stays in effect.
  */
 export function loadProjectEnv(projectFolder: string): void {
   const envPath = getProjectEnvPath(projectFolder);
+  const content = readEnvFile(envPath);
   const loads = loadsByEnvFile.get(envPath) ?? [];
   loadsByEnvFile.set(envPath, loads);
   const previous = loads.at(-1);
@@ -171,7 +174,6 @@ export function loadProjectEnv(projectFolder: string): void {
   recording?.push(load);
   loads.push(load);
   dropSupersededLoads(loads);
-  const content = readEnvFile(envPath);
   if (content === undefined) {
     return;
   }

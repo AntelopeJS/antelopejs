@@ -263,3 +263,46 @@ export default async () => {
     }).to.deep.equal({ restartRan: true, running: undefined });
   });
 });
+
+describe("configuration saved during a restart in watch mode", () => {
+  let projectFolder: string;
+
+  beforeEach(async () => {
+    projectFolder = await fs.mkdtemp(path.join(os.tmpdir(), "ajs-env-"));
+  });
+
+  afterEach(async () => {
+    await stopProjects();
+    await fs.rm(projectFolder, { recursive: true, force: true });
+  });
+
+  it("restarts with the configuration it checked when a broken one is saved while the project stops", async function () {
+    this.timeout(30000);
+    const { configPath, markerPath } = await writeEnvProject(projectFolder);
+    const valid = await fs.readFile(configPath, "utf-8");
+    await launch(projectFolder, "default", { watch: true });
+    await waitForMarker(markerPath, "unset");
+    const logged = sinon.stub(Logging.Channel.prototype, "Error");
+    const recordRejection = sinon.spy();
+    const exit = sinon.stub(process, "exit");
+    process.on("unhandledRejection", recordRejection);
+    try {
+      getActiveShutdownManager()?.register(
+        () => fs.writeFile(configPath, "export default { modules: {"),
+        SHUTDOWN_PRIORITY_FIRST,
+      );
+      await fs.writeFile(configPath, valid.replace("unset", "checked"));
+      await waitForMarker(markerPath, "checked");
+      expect(logged.called).to.equal(true);
+
+      await fs.writeFile(configPath, valid.replace("unset", "repaired"));
+      await waitForMarker(markerPath, "repaired");
+      expect(recordRejection.called).to.equal(false);
+      expect(exit.called).to.equal(false);
+    } finally {
+      process.removeListener("unhandledRejection", recordRejection);
+      logged.restore();
+      exit.restore();
+    }
+  });
+});

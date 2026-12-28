@@ -262,6 +262,19 @@ async function refreshError(
         expect(error.changedModules).to.deep.equal(["cache"]);
       });
 
+      it("accepts an optional module the build does not contain, but not one it holds from another source", async () => {
+        const config = runtimeConfig();
+        config.modules.cache = { version: "2.0.0", optional: true };
+
+        expect(await refreshError(config)).to.equal(undefined);
+
+        config.modules.database = { version: "2.0.0", optional: true };
+        sinon.restore();
+        const error = await refreshError(config);
+        assert.ok(error instanceof BuildModuleSetChangedError);
+        expect(error.changedModules).to.deep.equal(["database"]);
+      });
+
       it("rejects a build module the configuration no longer loads", async () => {
         const config = runtimeConfig();
         delete config.modules.database;

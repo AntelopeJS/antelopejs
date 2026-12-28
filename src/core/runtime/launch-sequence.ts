@@ -321,18 +321,22 @@ export const prepareFromRefreshedArtifact: ProjectPreparer = async (
   env,
 ) => {
   const fs = new NodeFileSystem();
-  const { artifact, readAgain } = await readRefreshedBuild(
-    projectFolder,
-    env,
-    fs,
-  );
+  const { artifact, readAgain, missingOptionalModules } =
+    await readRefreshedBuild(projectFolder, env, fs);
 
   return prepareFromBuiltArtifact(
     artifact,
     readAgain,
     projectFolder,
     fs,
-    (artifact) => ensureBuildModulesExist(artifact, fs),
+    async (artifact) => {
+      for (const id of missingOptionalModules(artifact)) {
+        Logger.Warn(
+          `Optional module ${id} is not in the build; starting without it. Run 'ajs project build' to add it.`,
+        );
+      }
+      await ensureBuildModulesExist(artifact, fs);
+    },
   );
 };
 

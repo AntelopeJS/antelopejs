@@ -65,6 +65,7 @@ export class FileWatcher {
   private watchedFiles = new Map<string, WatchedFile>();
   private changeChains = new Map<string, Promise<void>>();
   private scanRoots = new Map<string, string>();
+  private watchedFileDirs = new Set<string>();
   private missingFolders: MissingFolders;
   private watching = false;
   private stopped = false;
@@ -127,6 +128,7 @@ export class FileWatcher {
       optional,
       listeners: [listener],
     });
+    this.watchedFileDirs.add(dir);
     this.watchedDirs.add(dir);
     if (this.watchers.has(dir)) {
       this.enqueueChange(dir, resolved);
@@ -136,7 +138,8 @@ export class FileWatcher {
   /**
    * Starts the fs watchers. A watched file whose directory starts being
    * watched is checked once against its hash, so an edit made before the
-   * watcher ran reaches its listeners. A scanned folder that is missing is
+   * watcher ran reaches its listeners. The missing folder of a watched file is
+   * watched again once it exists. A scanned folder that is missing is
    * scanned and watched again once it exists.
    *
    * A scan made after this call watches each folder before it reads it, so it
@@ -148,7 +151,7 @@ export class FileWatcher {
       return;
     }
     this.watching = true;
-    for (const root of this.scanRoots.keys()) {
+    for (const root of [...this.scanRoots.keys(), ...this.watchedFileDirs]) {
       if (!this.watchedDirs.has(root)) {
         this.awaitRoot(root);
       }
@@ -238,16 +241,23 @@ export class FileWatcher {
   }
 
   private async followRoot(root: string): Promise<void> {
-    const moduleId = this.scanRoots.get(root);
-    if (this.stopped || moduleId === undefined || this.watchedDirs.has(root)) {
+    if (this.stopped || this.watchedDirs.has(root)) {
       this.missingFolders.forget(root);
       return;
     }
-    if (await this.missingFolders.follow(root)) {
-      await this.forgetIfVanished(root, () => this.exploreDir(moduleId, root));
-      this.startWatching();
-      this.notifyModuleChange(moduleId);
+    if (!(await this.missingFolders.follow(root))) {
+      return;
     }
+    const moduleId =
+      this.scanRoots.get(root) ?? this.dirModules.get(path.dirname(root));
+    if (moduleId === undefined) {
+      this.watchedDirs.add(root);
+      this.startWatching();
+      return;
+    }
+    await this.forgetIfVanished(root, () => this.exploreDir(moduleId, root));
+    this.startWatching();
+    this.notifyModuleChange(moduleId);
   }
 
   private async forgetVanishedDir(dir: string): Promise<void> {
@@ -414,7 +424,7 @@ export class FileWatcher {
         watcher.close();
         this.watchers.delete(dir);
       }
-      if (this.scanRoots.has(dir)) {
+      if (this.scanRoots.has(dir) || this.watchedFileDirs.has(dir)) {
         this.awaitRoot(dir);
       }
     }
