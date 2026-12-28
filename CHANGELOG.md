@@ -4,6 +4,12 @@
 
 [compare changes](https://github.com/AntelopeJS/antelopejs/compare/v1.27.1...v1.27.2)
 
+### ⚠️ Upgrade notes
+
+- A module lock in `antelope-lock/` now leaves out the module's `devDependencies`. Core 1.27.1 and earlier cannot install from such a lock: `npm ci` exits with code 1. Upgrade the core on every machine, CI job and image that builds the project before you commit a new lock. A lock that an older core recorded still installs, and `ajs project modules update` records it again without them.
+- A module whose `package.json` or `antelope.module.json` writes `antelopeJs.implements` as a string is now refused: `antelopeJs.implements must be a list of package names`. Write `"implements": ["<package>"]`. A project that started with such a module now stops at the load, and an `optional: true` module is skipped with the error in the log.
+- `ajs project modules update` now exits 1 when npm gives no version for a module, and counts that module as not checked. A script that runs it offline now fails.
+
 ### 🚀 Enhancements
 
 - **modules:** Pass the core test suite on Bun beside Node ([#699](https://github.com/AntelopeJS/antelopejs/pull/699))
