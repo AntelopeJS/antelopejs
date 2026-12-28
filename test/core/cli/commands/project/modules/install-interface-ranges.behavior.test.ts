@@ -105,6 +105,30 @@ describe("project modules install behavior: checks interface ranges after adding
     );
   });
 
+  it("installs the local modules again for the check when it added a module they may read", async () => {
+    fixture.stubUnresolvedImport(
+      [MOD_A],
+      fixture.ifaceName,
+      { [fixture.ifaceName]: "test-iface" },
+      [],
+      { staging: {} },
+    );
+
+    await cmdInstall().parseAsync([
+      "node",
+      "test",
+      "--project",
+      "/tmp/project",
+    ]);
+
+    expect(
+      fixture.rangeCheck.getCalls().map((call) => call.args.slice(1)),
+    ).to.deep.equal([
+      ["default", { installCommands: true }],
+      ["staging", { installCommands: true }],
+    ]);
+  });
+
   it("checks every analyzed environment and reports a conflict they share once", async () => {
     stubEnvironments(fixture);
     fixture.rangeCheck.resolves({

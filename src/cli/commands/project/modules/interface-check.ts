@@ -42,10 +42,10 @@ export interface InterfaceCheckOptions {
   fix?: boolean;
   /**
    * Whether the first check runs the install commands of local modules;
-   * `true` by default. A caller that just ran them for the only environment it
-   * checks turns it off: an environment can override them, so a check of
-   * several environments runs each one's again. The check after `fix` always
-   * runs them, since the bumps changed the modules.
+   * `true` by default. A caller that just ran them turns it off when no
+   * environment it checks can need another install than the last one that ran.
+   * The check after `fix` always runs them, since the bumps changed the
+   * modules.
    */
   installCommands?: boolean;
   /**
