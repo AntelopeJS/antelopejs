@@ -60,8 +60,8 @@ None. No test needs a database or a container, and the repository has no `.githu
 | Check | What it runs | When |
 | --- | --- | --- |
 | `ci / Node .nvmrc` | The documentation check (Vale, and the code blocks of `README.md` and `docs/` against `docs/tsconfig.json`). `pnpm run checks` without `test`: typecheck, lint, format, knip, size, suppressions, sync, lockfile and dependency checks. The skill eval when `skills/` changed. | Every pull request. The registry steps (`lockfile:module-peers`, `dependency:ranges`, `readme:version`, `published:types`) run in no CI job, only under `pnpm exec antelopejs-checks --registry`. |
-| `ci / Test .nvmrc` | `pnpm run test`: the whole unit suite under c8 with the 90% gates, the build, `test/embedded`, `test/package-consumer` and `playground/`. | Every pull request that changes more than `README.md` and `docs/`. The merge queue reruns a failure once and marks a pass as flaky. |
-| `ci / Extra .nvmrc` | `pnpm run test:cli-smoke`. | Every pull request. |
+| `ci / Test .nvmrc` | `pnpm run test`: the whole unit suite under c8 with the 90% gates. | Every pull request that changes more than `README.md` and `docs/`. The merge queue reruns a failure once and marks a pass as flaky. |
+| `ci / Extra .nvmrc` | `pnpm run test:e2e`: the build, then `test/embedded`, `test/package-consumer`, `playground/` and the CLI smoke suite. | Every pull request. |
 | The same three, `on Windows` | The same commands on Windows. | The merge queue and the Sunday (UTC) nightly run. |
 | `ci / Stress` | The tests repeated beside busy loops on every CPU. | The Sunday (UTC) nightly run. |
 | `verify-map` | `verify-ajs map` and every `bin/lib/*.test.mts`. | Every pull request. |

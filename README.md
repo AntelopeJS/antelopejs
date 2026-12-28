@@ -133,6 +133,7 @@ Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you open a pull request. The lo
 pnpm install
 pnpm lint
 pnpm test
+pnpm test:e2e
 ```
 
 ## License

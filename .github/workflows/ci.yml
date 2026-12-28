@@ -34,7 +34,7 @@ jobs:
       test-job: true
       windows: true
       windows-merge-queue: true
-      extra-commands: pnpm run test:cli-smoke
+      extra-commands: pnpm run test:e2e
       extra-commands-job: true
       single-job: false
       affected-tests: true
