@@ -114,6 +114,30 @@ describe("project modules install behavior: analyzes all environments when none 
 describe("project modules install behavior: completes the environments that miss an interface", () => {
   const fixture = installFixture();
 
+  it("does not load the catalog when only the base configuration misses an interface, as it adds no module there", async () => {
+    const { catalogLoad, configLoad, output } = fixture.stubUnresolvedImport(
+      [MOD_A],
+      fixture.ifaceName,
+      { [fixture.ifaceName]: "test-iface" },
+      [],
+      { staging: {} },
+    );
+    configLoad.withArgs(sinon.match.string, "staging").resolves(loadedConfig());
+
+    await cmdInstall().parseAsync([
+      "node",
+      "test",
+      "--project",
+      "/tmp/project",
+    ]);
+
+    expect(catalogLoad.called).to.equal(false);
+    expect(output.summary.firstCall.args[0]).to.deep.include({
+      headline:
+        "0 modules added to antelope.config.ts, 1 import still unresolved",
+    });
+  });
+
   it("adds the module chosen once to every environment that misses the interface", async () => {
     const { addStub, configLoad } = fixture.stubUnresolvedImport(
       [MOD_A, MOD_B],
