@@ -6,7 +6,7 @@ import path from "node:path";
 import { readConfig, writeConfig } from "../../../src/cli";
 import { cleanupTempDir, makeTempDir, readText } from "../../helpers/temp";
 import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
-import { oxfmt as oxfmtFile } from "../../helpers/oxfmt";
+import { oxfmt as oxfmtFile, oxfmtAll } from "../../helpers/oxfmt";
 
 const CONFIG_PATH = "/project/antelope.config.ts";
 const LONG = "x".repeat(70);
@@ -22,6 +22,7 @@ const PLANES: readonly (readonly [
   [0xe0000, 0xe01ef, 1],
 ];
 const LAST_FITTING_PAD = 58;
+const PROBES_PER_FILE = 8192;
 const TOKENS = [
   "नमस्ते दुनिया",
   "क्षमा",
@@ -314,8 +315,16 @@ describe("antelope.config.ts written by the CLI", () => {
 
   it("measures printable code points the way oxfmt does", async function () {
     this.timeout(120_000);
-    const source = await writtenConfig(boundaryProbes(printableCodePoints()));
-    expect(firstDifference(source, oxfmt(source))).to.equal("");
+    const codePoints = printableCodePoints();
+    const sources: string[] = [];
+    for (let start = 0; start < codePoints.length; start += PROBES_PER_FILE) {
+      const probes = codePoints.slice(start, start + PROBES_PER_FILE);
+      sources.push(await writtenConfig(boundaryProbes(probes)));
+    }
+    const formatted = oxfmtAll(sources, "antelope.config.ts");
+    expect(
+      sources.map((source, index) => firstDifference(source, formatted[index])),
+    ).to.deep.equal(sources.map(() => ""));
   });
 
   it("measures emoji sequences, flags and joined scripts the way oxfmt does", async () => {
