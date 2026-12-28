@@ -212,6 +212,22 @@ describe("PackageDownloader unpacking a tarball pnpm packed", function () {
     expect(existsSync(pack)).to.equal(false);
   });
 
+  it("writes nothing through a link that replaced a folder, where a folder check remembered past the replacement lets it through", async () => {
+    const pack = path.join(root, "pack");
+    mkdirSync(pack, { recursive: true });
+    writeTarball(path.join(pack, TARBALL), {
+      "package/package.json": MANIFEST,
+      "package/real/index.js": "index\n",
+      "package/lib/": "",
+      "package/lib": { link: "symlink", linkpath: "real" },
+      "package/lib/through.js": "through\n",
+    });
+
+    const error = await rejectionOf(loadPack(root, pack));
+
+    expect(error.message).to.include("TAR_SYMLINK_ERROR");
+  });
+
   for (const [name, entry, files] of HOSTILE_TARBALLS) {
     it(`refuses a tarball with ${name}, naming the entry and the package, and keeps nothing`, async () => {
       const pack = path.join(root, "pack");

@@ -1,3 +1,5 @@
+import type { Stats } from "node:fs";
+import * as fs from "node:fs/promises";
 import { lstat, readdir, realpath, rename, stat } from "node:fs/promises";
 import * as path from "node:path";
 import { extract as extractTarball } from "tar";
@@ -8,19 +10,64 @@ import { isObject, isString } from "../../utils";
 export const PACKAGE_FOLDER = "package";
 
 /**
+ * `node:fs/promises` for one unpack by tar, with an `lstat` that remembers
+ * the folders it found. tar checks every parent folder of every entry twice,
+ * so that it writes no entry through a link, and asks the disk each time.
+ *
+ * A path stops being a folder only when tar removes or renames something, so
+ * each such call, and each change of mode, forgets every folder. Forgetting
+ * the named path alone is not enough: where case or Unicode form does not tell
+ * names apart, one folder has several.
+ *
+ * tar then no longer sees a folder that another process replaces by a link
+ * during the unpack, so use it only on a folder that this process alone
+ * writes. {@link assertSelfContained} does not make up for it, as it runs
+ * after the last write.
+ */
+function fsWithKnownFolders() {
+  const folders = new Map<string, Stats>();
+  const forgetting =
+    <A extends unknown[]>(run: (...args: A) => Promise<void>) =>
+    (...args: A): Promise<void> => {
+      folders.clear();
+      return run(...args);
+    };
+  return {
+    ...fs,
+    chmod: forgetting(fs.chmod),
+    rename: forgetting(fs.rename),
+    rmdir: forgetting((folder: string) => fs.rmdir(folder)),
+    unlink: forgetting(fs.unlink),
+    lstat: async (target: string): Promise<Stats> => {
+      const known = folders.get(target);
+      if (known !== undefined) {
+        return known;
+      }
+      const found = await fs.lstat(target);
+      if (found.isDirectory()) {
+        folders.set(target, found);
+      }
+      return found;
+    },
+  };
+}
+
+/**
  * Unpacks the tarball `from` into `to`, then rejects when tar refused or
  * rewrote any entry (a `..` path, an absolute path or link, a link that leaves
  * `to`), naming the first. tar skips such an entry and goes on, so the
  * rejection comes only once nothing writes into `to` any more. A tarball that
  * holds one top folder of another name has it renamed to `package`, as npm
  * reads any name. It then rejects a `package` folder that is not
- * self-contained, as {@link assertSelfContained} checks.
+ * self-contained, as {@link assertSelfContained} checks. `to` must be a folder
+ * that no other process writes.
  */
 export async function extractPackage(from: string, to: string): Promise<void> {
   const refused: string[] = [];
   await extractTarball({
     file: from,
     cwd: to,
+    fs: fsWithKnownFolders(),
     onwarn: (code, message, data) => {
       refused.push(`entry ${refusedEntryPath(data)}: ${code}: ${message}`);
     },
