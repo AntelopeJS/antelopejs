@@ -182,6 +182,7 @@ describe("interface binding over generated projects", function () {
         );
         if (!isAccepted(specs)) {
           await assert.rejects(launch(projectFolder), Error);
+          await fs.rm(projectFolder, { recursive: true, force: true });
           return;
         }
         manager = await launch(projectFolder);

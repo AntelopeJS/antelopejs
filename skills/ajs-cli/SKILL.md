@@ -95,7 +95,7 @@ Official plugins add command groups. Everything under `ajs dms` (the DMS fronten
 ajs config show|get|set|reset    # CLI settings; the only key is `git` (the interface repository URL)
 ```
 
-The interface repository defaults to `https://github.com/AntelopeJS/interfaces.git`; a non-official URL triggers a warning. Override per command with `-g, --git <url>` (env: `ANTELOPEJS_GIT`) on `modules install` and `module init`.
+The interface repository defaults to `https://github.com/AntelopeJS/interfaces.git`; a non-official URL triggers a warning. Override per command with `-g, --git <url>` (env: `ANTELOPEJS_GIT`) on `project init`, `modules install` and `module init`.
 
 ## Common flags and output
 
