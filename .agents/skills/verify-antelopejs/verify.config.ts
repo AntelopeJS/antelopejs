@@ -118,7 +118,10 @@ const config: VerifyConfig = {
         "src/core/runtime/watch/hot-reload.ts",
       ],
       files: [".agents/skills/formal-module-lifecycle/**"],
-      commands: [["node", ".agents/skills/formal-module-lifecycle/check.mjs"]],
+      commands: [
+        ["node", "--test", ".agents/skills/formal-module-lifecycle/ModuleLifecycle.map.test.mjs"],
+        ["node", ".agents/skills/formal-module-lifecycle/check.mjs"],
+      ],
       violation: CHANGED_RULE,
     },
     {

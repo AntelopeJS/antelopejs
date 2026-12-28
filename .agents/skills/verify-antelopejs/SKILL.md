@@ -9,7 +9,7 @@ CI and the merge queue run every suite. You run the checks for what your change 
 
 ## Setup
 
-Node 24 (`.nvmrc`) and pnpm 10.34.9 (`packageManager`, through corepack), once per checkout:
+Node 24 (`.nvmrc`) and the pnpm that `packageManager` pins, through corepack, once per checkout:
 
 ```bash
 corepack enable
@@ -65,7 +65,7 @@ None. No test needs a database or a container, and the repository has no `.githu
 | The same three, `on Windows` | The same commands on Windows. | The merge queue and the Sunday (UTC) nightly run. |
 | `ci / Stress` | The tests repeated beside busy loops on every CPU. | The Sunday (UTC) nightly run. |
 | `verify-map` | `verify-ajs map` and every `bin/lib/*.test.mts`. | Every pull request. |
-| `formal-module-lifecycle`, `formal-module-cache-lock`, `formal-build-start`, `formal-project-env` | TLC on each model, through its skill's `check.mjs`. | Every pull request. |
+| `formal-module-lifecycle`, `formal-module-cache-lock`, `formal-build-start`, `formal-project-env` | TLC on each model, through its skill's `check.mjs`, and the map test of `formal-module-lifecycle` and `formal-project-env`. | Every pull request. |
 | `ci / checks`, `verdict` | The pull request title follows Conventional Commits, and every job above passed or was skipped. | Every pull request. |
 
 A pull request runs the fast tier. It runs the full tier when it changes a top-level file that is not Markdown, `pnpm-lock.yaml` or a workflow, or carries the `ci:full` label. No CI job drives the CLI through the journeys, and the repository has no browser suite.
@@ -128,7 +128,7 @@ Each step writes `$RUN/evidence/<feature>/<journey>/<NN-step>/` with:
 
 - `command.txt`, `stdout.txt`, `stderr.txt` and `exit-code.txt`
 - `pid.txt` for background processes
-- `tree.txt`, the resulting file tree without `node_modules`
+- `tree.txt`, the resulting file tree with the size and hash of each file, without `node_modules`
 - `http.json`, the HTTP response of the fixture module, when the step calls it
 
 `result.json` holds each journey's checks, and `feature.json` holds the results of the whole feature. Read the evidence before you judge a PASS, because a check passing proves only what it asserts.
@@ -157,7 +157,7 @@ Report the result in your own reply: FAIL when a journey, a docs page, a formal 
 - The build is the one in `dist/`. Doctor fails when `src/` is newer, so rebuild with `new` instead of trusting an old `dist/`.
 - Templates come only from the offline manifest. A journey that reaches the network is a harness bug.
 - Each background process gets a free port from the kernel, so two runs never share an instance.
-- `project dev` exits 130 on SIGINT; journeys assert it and that the port refuses connections afterwards.
+- `project dev` exits 130 on SIGINT, and every journey that stops it asserts that. Only the journeys about the stop itself, such as `smoke` and `dev-call-stop`, also assert that the port refuses connections afterwards.
 
 ## Feature map
 

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { absent, equal, exists, exitIs, exitFails, has, unchanged } from "../lib/checks.mts";
+import { freePort } from "../lib/evidence.mts";
 import { field, parseJson } from "../lib/json.mts";
 import type { Journey, JourneyContext } from "../lib/journey.mts";
 import { expectUserCommit, makeUserRepository } from "../lib/repository.mts";
@@ -17,13 +18,7 @@ async function initModule(context: JourneyContext, name = "mod"): Promise<string
 }
 
 async function moduleTest(context: JourneyContext, label: string, args: string[], cwd?: string) {
-  return context.background(label, ["module", "test", ...args], { cwd }).then(async (run) => {
-    const exit = await run.exited;
-    const output = { stdout: readFileSync(path.join(run.folder, "stdout.txt"), "utf8"), stderr: readFileSync(path.join(run.folder, "stderr.txt"), "utf8") };
-    context.backgrounds.splice(context.backgrounds.indexOf(run), 1);
-    context.untrack(run);
-    return { folder: run.folder, ...exit, ...output };
-  });
+  return context.ajs(label, ["module", "test", ...args], { cwd, env: { VERIFY_FIXTURE_PORT: String(await freePort()) } });
 }
 
 /** `ajs module init`: create a module from a template of the interface repository. */
@@ -67,7 +62,7 @@ export const initJourneys: Journey[] = [
       const before = context.tree("tree before init", folder);
       const init = await context.ajs("module init into occupied folder", ["module", "init", "mod", "--git", context.state.manifestUrl, ...TEMPLATE_FLAGS]);
       const after = context.tree("tree after init", folder);
-      context.expect(init.folder, [exitFails(init), has("stderr", init.stderr, /mod/)]);
+      context.expect(init.folder, [exitIs(init, 1), has("stderr", init.stderr, /Directory mod is not empty/)]);
       context.expect(after.folder, [unchanged(before.lines, after.lines)]);
     },
   },
@@ -161,7 +156,7 @@ export const testJourneys: Journey[] = [
       const folder = path.join(context.work, "mod");
       context.edit("write a module without test config", path.join(folder, "package.json"), `${JSON.stringify({ name: "plain", version: "1.0.0" }, null, 2)}\n`);
       const run = await moduleTest(context, "module test", ["mod"]);
-      context.expect(run.folder, [exitFails(run), has("stderr", run.stderr, /antelopeJs\.test|test/)]);
+      context.expect(run.folder, [exitFails(run), has("stderr", run.stderr, /antelopeJs\.test/)]);
     },
   },
 ];

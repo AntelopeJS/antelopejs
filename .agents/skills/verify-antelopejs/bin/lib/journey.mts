@@ -136,7 +136,7 @@ export class JourneyContext {
   /** The journey's own HOME, so CLI settings never leak between journeys. */
   readonly home: string;
   readonly steps: StepRecord[] = [];
-  readonly backgrounds: Background[] = [];
+  private readonly backgrounds: Background[] = [];
   private readonly tracked = new Set<number>();
   private index = 0;
 
@@ -303,7 +303,7 @@ export class JourneyContext {
   }
 
   /** Forgets a background process that has exited, so neither cleanup nor `clean` looks for it. */
-  untrack(background: Background): void {
+  private untrack(background: Background): void {
     this.tracked.delete(background.pid);
     forgetProcess(this.state, background.pid);
   }
