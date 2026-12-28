@@ -12,6 +12,7 @@ import {
   translateExecError,
 } from "../output";
 import { DownloadLockTakenOverError, type ModuleCache } from "../modules";
+import { resolveNpxTsc } from "./local-tsc";
 import type { CommandRunner, DebugLogger } from "./types";
 
 /**
@@ -100,13 +101,18 @@ export function normalizeCommands(
   return Array.isArray(installCommand) ? installCommand : [installCommand];
 }
 
+/**
+ * Runs `command` in `folder` and returns its failure, which names `command`
+ * even when {@link resolveNpxTsc} ran a local `tsc` in its place.
+ */
 export async function runInstallCommand(
   exec: CommandRunner,
   folder: string,
   command: string,
 ): Promise<ExecError | undefined> {
+  const executed = resolveNpxTsc(command, folder);
   try {
-    const result = await exec(command, { cwd: folder });
+    const result = await exec(executed, { cwd: folder });
     return result.code === 0
       ? undefined
       : new ExecError({ ...result, command });
@@ -115,7 +121,14 @@ export async function runInstallCommand(
       throw err;
     }
     if (err instanceof ExecError) {
-      return err;
+      return executed === command
+        ? err
+        : new ExecError({
+            command,
+            stdout: err.stdout,
+            stderr: err.stderr,
+            code: err.exitCode,
+          });
     }
     return new ExecError({
       command,
