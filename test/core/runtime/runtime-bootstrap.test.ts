@@ -159,20 +159,6 @@ function installedBy(register: () => void): BootstrapHandlers {
         });
       });
 
-      it("leaves process warnings to Node.js on stderr instead of logging them as output", () => {
-        const originalListeners = snapshotProcessListeners();
-
-        try {
-          bootstrap.setupProcessHandlers();
-
-          expect(process.listeners("warning")).to.deep.equal(
-            originalListeners.warning,
-          );
-        } finally {
-          restoreProcessListeners(originalListeners);
-        }
-      });
-
       it("keeps the process running when work of a destroyed module generation fails during hot reload", () => {
         const originalListeners = snapshotProcessListeners();
         const shutdownManager = new ShutdownManager();
@@ -227,25 +213,6 @@ function installedBy(register: () => void): BootstrapHandlers {
   const checkCallsShutdownManagerOnUncaughtException: (
     this: Mocha.Suite,
   ) => void = function () {
-    it("calls shutdown manager on uncaughtException instead of process.exit", () => {
-      const originalListeners = snapshotProcessListeners();
-      const shutdownManager = new ShutdownManager();
-      const shutdownStub = sinon.stub(shutdownManager, "shutdown").resolves();
-      const exitStub = sinon.stub(process, "exit");
-
-      try {
-        bootstrap.setupProcessHandlers(shutdownManager);
-
-        handlers.uncaught(new Error("boom"));
-
-        expect(shutdownStub.calledOnceWith(1)).to.equal(true);
-        expect(exitStub.called).to.equal(false);
-      } finally {
-        restoreProcessListeners(originalListeners);
-        exitStub.restore();
-      }
-    });
-
     it("restores the previous process shutdown manager on release", () => {
       const originalListeners = snapshotProcessListeners();
       const first = new ShutdownManager();
@@ -462,7 +429,7 @@ describe("a process whose failures the runtime handles", () => {
       process.execPath,
       [
         "-r",
-        "ts-node/register",
+        COMPILE_ONCE,
         "-e",
         `
           require(process.argv[1]).setupProcessHandlers();

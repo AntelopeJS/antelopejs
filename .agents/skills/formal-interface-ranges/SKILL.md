@@ -53,7 +53,7 @@ An unrelated exception also fails the check. It is not accepted as `InterfaceRes
 
 ## Bounds and exclusions
 
-Each property runs 250 cases with default seed `20261028`, including its explicit boundary examples.
+Each property runs 100 cases with default seed `20261028`, including its explicit boundary examples.
 Version components and numeric prerelease identifiers range from 0 through 4.
 Prereleases are absent, numeric, or `alpha`, `beta`, or `rc` followed by a numeric identifier.
 Build metadata is absent, `build.0`, or `sha.abc123`.

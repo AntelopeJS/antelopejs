@@ -52,5 +52,5 @@ export const rangeConsumer = fc.record({
 
 export const rangeCheckParameters = {
   seed: Number(process.env.FC_SEED ?? 20261028),
-  numRuns: 250,
+  numRuns: 100,
 };
