@@ -43,7 +43,7 @@ importers:
         version: 7.8.6
       tar:
         specifier: ^8.0.0
-        version: 8.2.0
+        version: 8.2.1
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -2122,6 +2122,10 @@ packages:
     resolution: {integrity: sha512-HQaSFmoT5Cy7s1cXEk2XeYHHywac41rzs7TKboATQgUyaXmgEt+V+MEBknUdMkDTSaEdjUm4UPmOCrWUafR9/Q==}
     engines: {node: 20 || >=22}
 
+  minimatch@11.0.28:
+    resolution: {integrity: sha512-jtXG/cRrI1RoEbBqbbMYLA/+rXk52vFbsbo5wW4+YnBnUwhQHbVT0/mPgdfwTlKq2m2MGRrWKELY/UomAaL0VQ==}
+    engines: {node: 20 || >=22}
+
   minimatch@11.0.9:
     resolution: {integrity: sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q==}
     engines: {node: 20 || >=22}
@@ -2568,8 +2572,8 @@ packages:
     resolution: {integrity: sha512-PLvwBVHOkT+I3o03s88ZTNf9xid1+7kS5qGKxIXUsC8iEfpmvRYCzptLiajDcpbS8tVmMUlAFQk9NdgF1UUQWA==}
     engines: {node: '>=6'}
 
-  tar@8.2.0:
-    resolution: {integrity: sha512-vxGfN5kBxjZVoLlDE+kbbPdhK1rwJNuY4mnltxJwXEaaxm4lxL6NfAmPdZtfPfSFnzfx61PRypIhthZrjI+U8g==}
+  tar@8.2.1:
+    resolution: {integrity: sha512-UEFA/1FvBZJDftJjqng+aNGmjCOno9kKg2dpKeXDFwn08CwPCfkPOsVj1ChABiMDs/BMPvRMo11KAsKAxh+C5A==}
     engines: {node: '>=22'}
 
   test-exclude@8.0.0:
@@ -2906,7 +2910,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3(supports-color@8.1.1)
-      minimatch: 11.0.27
+      minimatch: 11.0.28
     transitivePeerDependencies:
       - supports-color
 
@@ -3954,7 +3958,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.27
+      minimatch: 11.0.28
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -4381,6 +4385,11 @@ snapshots:
       brace-expansion: 5.1.6
 
   minimatch@11.0.27:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.13
+      brace-expansion: 5.1.6
+
+  minimatch@11.0.28:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.13
       brace-expansion: 5.1.6
@@ -4911,7 +4920,7 @@ snapshots:
 
   tapable@2.3.6: {}
 
-  tar@8.2.0: {}
+  tar@8.2.1: {}
 
   test-exclude@8.0.0:
     dependencies:
