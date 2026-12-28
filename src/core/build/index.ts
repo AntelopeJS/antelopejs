@@ -6,6 +6,7 @@ import {
   getBuildArtifactPath,
   warnOutdatedModules,
 } from "../modules";
+import { isEnabledFlag } from "../output";
 import type { BuildOptions } from "../runtime";
 import {
   buildModuleConfigs,
@@ -73,7 +74,8 @@ export async function installRemoteModules(
  * build points at. Nothing is written or removed when a check fails. The
  * check follows a launch: the required modules decide it, and an
  * `optional: true` module that would fail it is only warned about, since a
- * launch runs without it.
+ * launch runs without it. Only at a terminal outside CI does it first wait
+ * for npm to tell which modules have an update.
  *
  * @throws InterfaceResolutionError when a required module's declared range of
  * an interface package excludes the shared copy.
@@ -88,7 +90,9 @@ export async function build(
     env,
     options,
   );
-  await warnOutdatedModules(runtimeConfig.normalizedConfig.modules);
+  if (process.stderr.isTTY && !isEnabledFlag(process.env.CI)) {
+    await warnOutdatedModules(runtimeConfig.normalizedConfig.modules);
+  }
 
   await withRaisedMaxListeners(async () => {
     const manager = new ModuleManager();
