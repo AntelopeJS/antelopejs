@@ -2,6 +2,8 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
+import { WINDOWS_PLATFORM } from "../output";
+
 const NPX_TSC = "npx tsc";
 const LOCAL_TSC = path.join("node_modules", ".bin", "tsc");
 const NPM_CONFIG = ".npmrc";
@@ -11,6 +13,17 @@ const NODE_OPTIONS_VARIABLE = /^npm_config_node[_-]options$/i;
 function withParents(folder: string): string[] {
   const parent = path.dirname(folder);
   return parent === folder ? [folder] : [folder, ...withParents(parent)];
+}
+
+/**
+ * The path that a command started in `folder` has as its working directory,
+ * from which it resolves `..` and `npx` looks for a `tsc`. Windows keeps the
+ * path of a link, where other systems give the folder it leads to.
+ */
+function workingDirectory(folder: string): string {
+  return process.platform === WINDOWS_PLATFORM
+    ? path.resolve(folder)
+    : realpathSync(folder);
 }
 
 function userNpmConfig(): string {
@@ -44,7 +57,7 @@ export function resolveNpxTsc(command: string, folder: string): string {
   if (command !== NPX_TSC || !existsSync(folder)) {
     return command;
   }
-  const folders = withParents(realpathSync(folder));
+  const folders = withParents(workingDirectory(folder));
   const depth = folders.findIndex((parent) =>
     existsSync(path.join(parent, LOCAL_TSC)),
   );

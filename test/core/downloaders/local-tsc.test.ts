@@ -20,6 +20,7 @@ import { cleanupTempDir, makeTempDir } from "../../helpers/temp";
 
 const silentLogger = { Debug: () => {} };
 const EXECUTABLE_MODE = 0o755;
+const NPX_TIMEOUT_MS = 60_000;
 
 /** Installs a `tsc` in `folder` that leaves an empty file named `ran` next to its `.bin` folder. */
 function installTsc(folder: string): void {
@@ -28,7 +29,10 @@ function installTsc(folder: string): void {
   writeFileSync(path.join(bin, "tsc"), '#!/bin/sh\n: > "$(dirname "$0")/ran"', {
     mode: EXECUTABLE_MODE,
   });
-  writeFileSync(path.join(bin, "tsc.cmd"), '@type nul > "%~dp0ran"\r\n');
+  writeFileSync(
+    path.join(bin, "tsc.cmd"),
+    '@call :mark\r\n@exit /b 0\r\n:mark\r\n@type nul > "%~dp0ran"\r\n',
+  );
 }
 
 /** The variables of this process without its npm settings, and with an `npx` first on the path that always fails. */
@@ -49,8 +53,12 @@ function envWithBrokenNpx(folder: string): NodeJS.ProcessEnv {
   return env;
 }
 
+function ranFile(folder: string): string {
+  return path.join(folder, "node_modules", ".bin", "ran");
+}
+
 function ranTsc(folder: string): boolean {
-  return existsSync(path.join(folder, "node_modules", ".bin", "ran"));
+  return existsSync(ranFile(folder));
 }
 
 describe("install command `npx tsc`", () => {
@@ -94,7 +102,8 @@ describe("install command `npx tsc`", () => {
     expect([ranTsc(folder), ranTsc(root)]).to.deep.equal([true, false]);
   });
 
-  it("runs the tsc hoisted above the real folder of a linked module, without npx", async () => {
+  it("runs the tsc that npx picks for a linked module, above the link or above its real folder as the system decides, without npx", async function () {
+    this.timeout(NPX_TIMEOUT_MS);
     installTsc(root);
     const project = path.join(root, "other", "project");
     installTsc(project);
@@ -102,8 +111,15 @@ describe("install command `npx tsc`", () => {
     symlinkSync(folder, link, "junction");
 
     await runInstallCommands(ExecuteCMD, silentLogger, "app", link, "npx tsc");
+    const direct = [root, project].map(ranTsc);
+    rmSync(ranFile(root), { force: true });
+    rmSync(ranFile(project), { force: true });
+    rmSync(path.join(root, "bin"), { recursive: true });
+    await ExecuteCMD("npx tsc", { cwd: link });
+    const npx = [root, project].map(ranTsc);
 
-    expect([ranTsc(root), ranTsc(project)]).to.deep.equal([true, false]);
+    expect(npx).to.have.members([true, false]);
+    expect(direct).to.deep.equal(npx);
   });
 
   it("starts npx when no tsc is installed, or for a command other than `npx tsc`", async () => {
