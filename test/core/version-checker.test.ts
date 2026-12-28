@@ -103,7 +103,7 @@ import { useAsciiSymbols } from "../helpers/ascii-symbols";
             },
           } satisfies Record<string, ExpandedModuleConfig>;
 
-          const result = await checkOutdatedModules(modules);
+          const { outdated: result } = await checkOutdatedModules(modules);
 
           expect(result).to.have.lengthOf(1);
           expect(result[0]).to.deep.equal({
@@ -134,7 +134,7 @@ import { useAsciiSymbols } from "../helpers/ascii-symbols";
             },
           } satisfies Record<string, ExpandedModuleConfig>;
 
-          const result = await checkOutdatedModules(modules);
+          const { outdated: result } = await checkOutdatedModules(modules);
 
           expect(result).to.deep.equal([]);
         });
@@ -160,7 +160,7 @@ import { useAsciiSymbols } from "../helpers/ascii-symbols";
             },
           } satisfies Record<string, ExpandedModuleConfig>;
 
-          const result = await checkOutdatedModules(modules);
+          const { outdated: result } = await checkOutdatedModules(modules);
 
           expect(result).to.deep.equal([
             { name: "mod-a", current: "^1.0.0", latest: "2.0.0" },
@@ -191,7 +191,7 @@ import { useAsciiSymbols } from "../helpers/ascii-symbols";
             },
           } satisfies Record<string, ExpandedModuleConfig>;
 
-          const result = await checkOutdatedModules(modules);
+          const { outdated: result } = await checkOutdatedModules(modules);
 
           expect(result).to.deep.equal([]);
         });
@@ -229,7 +229,7 @@ import { useAsciiSymbols } from "../helpers/ascii-symbols";
             },
           } satisfies Record<string, ExpandedModuleConfig>;
 
-          const result = await checkOutdatedModules(modules);
+          const { outdated: result } = await checkOutdatedModules(modules);
 
           expect(result).to.deep.equal([]);
           expect(warnStub.calledOnce).to.equal(true);

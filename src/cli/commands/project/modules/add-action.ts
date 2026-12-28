@@ -165,14 +165,25 @@ async function downloadModule(
   if (!context.registry.getLoaderIdentifier(source)) {
     return;
   }
-  const [manifest] = await context.registry.load(
+  const manifests = await context.registry.load(
     context.options.project,
     context.cache,
     { ...source, id: moduleName },
   );
-  const defaultConfig = manifest?.manifest.antelopeJs?.defaultConfig;
-  if (defaultConfig) {
-    moduleConfig.config = defaultConfig;
+  const configured = manifests.filter(
+    ({ manifest }) => manifest.antelopeJs?.defaultConfig,
+  );
+  if (configured.length === 0) {
+    return;
+  }
+  if (manifests.length === 1) {
+    moduleConfig.config = configured[0].manifest.antelopeJs?.defaultConfig;
+  } else {
+    const names = configured.map(({ manifest }) => manifest.name);
+    getProcessUi().message(
+      "warn",
+      `The default configuration of ${names.join(", ")} was not written: every module of a folder gets the same config. Add a module with --mode local to configure it alone`,
+    );
   }
 }
 

@@ -88,6 +88,9 @@ export function unresolvedImportWarning(
 }
 
 const PACKAGE_SOURCE_TYPE = "package";
+const FOLDER_SOURCE_TYPE = "local-folder";
+/** The `--mode` of `modules add` for a {@link FOLDER_SOURCE_TYPE} source. */
+const FOLDER_MODE = "dir";
 const CORE_MODULE_ID = "antelopejs";
 const INSTALL_COMMAND = "ajs project modules install";
 const YES_FLAG = "--yes";
@@ -337,6 +340,10 @@ async function selectImplementation(
   );
   const loaderIdentifier = context.registry.getLoaderIdentifier(chosen.source);
   if (!loaderIdentifier) {
+    warning(
+      `${describeUnresolvedImport(imp)}: repository ${context.git} does not say where to get ${chosen.name}, its ${chosen.source.type} source is incomplete`,
+    );
+    context.unimplementedImportCount += 1;
     return;
   }
   context.modulesToInstall.push({
@@ -432,7 +439,7 @@ async function installSelectedModules(
       await addModules(
         modules.map((module) => module.loaderIdentifier),
         {
-          mode: source.type,
+          mode: source.type === FOLDER_SOURCE_TYPE ? FOLDER_MODE : source.type,
           project: context.options.project,
           env,
           declaredSources: new Map(

@@ -206,11 +206,12 @@ async function refreshModuleLock(
     context.cache,
     { ...module.source, id: module.id },
   );
+  const version = manifest.manifest.version ?? module.source.version;
   const key = {
     package: module.source.package,
-    version: manifest.manifest.version ?? module.source.version,
+    version: valid(version) ?? version,
   };
-  const entry = `${key.package}@${valid(key.version) ?? key.version}`;
+  const entry = `${key.package}@${key.version}`;
   if (context.cache.wasKeptInUse(entry)) {
     return { key, change: "kept" };
   }

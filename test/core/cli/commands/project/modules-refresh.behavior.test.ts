@@ -106,6 +106,23 @@ describe("project modules behavior: refreshModuleLocks", () => {
     ).to.include("added");
   });
 
+  it("reports the unchanged lock of a version with build metadata as unchanged", async () => {
+    sinon.stub(getProcessUi(), "message");
+    const context = await createRefreshContext(new InMemoryFileSystem());
+    const refresh = () =>
+      moduleLocks.refreshModuleLocks(
+        PROJECT,
+        { name: "proj" },
+        [packageModule("built", "1.0.0+b1")],
+        context,
+      );
+    await refresh();
+
+    const [refreshed] = await refresh();
+
+    expect(refreshed.change).to.equal("unchanged");
+  });
+
   it("warns that a module whose install writes no lockfile has none to record, and records none", async () => {
     const message = sinon.stub(getProcessUi(), "message");
     const fs = new InMemoryFileSystem();

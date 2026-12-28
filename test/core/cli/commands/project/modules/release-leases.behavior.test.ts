@@ -182,6 +182,20 @@ describe("project modules release-leases behavior", () => {
     expect(leaseNames(productionCache)).to.deep.equal([]);
   });
 
+  it("names the project and the environment in the command that deletes the foreign leases", async () => {
+    writeLease(path.join(root, "production-cache"), "machine.json", {
+      ...thisProcess(),
+      host: "elsewhere",
+      entries: ["a@1.0.0"],
+    });
+
+    const { feedback } = await release(root, "--env", "production");
+
+    expect(feedback.text).to.include(
+      `release-leases --foreign --project ${root} --env production`,
+    );
+  });
+
   it("says there is no lease when the cache has none", async () => {
     fakePrompts({ isInteractive: false });
 

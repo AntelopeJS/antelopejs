@@ -1,4 +1,5 @@
 import { expect } from "chai";
+import path from "node:path";
 import sinon from "sinon";
 
 import {
@@ -103,7 +104,7 @@ describe("project modules list behavior", () => {
     expect(feedback.text).to.equal(
       [
         "ℹ No modules in test-project (default)",
-        "→ Add one with ajs project modules add <name>",
+        `→ Add one with ajs project modules add <name> --project ${path.resolve("/tmp/project")}`,
         "",
       ].join("\n"),
     );

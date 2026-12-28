@@ -193,12 +193,19 @@ function isPackageModule(entry: ModuleEntry): entry is PackageModuleEntry {
   return entry[1].source?.type === "package";
 }
 
+/** What {@link checkOutdatedModules} found. */
+export interface OutdatedCheck {
+  outdated: OutdatedModule[];
+  /** How many package modules the registry gave no latest version for. */
+  uncheckedCount: number;
+}
+
 function collectOutdatedModules(
   packageModules: PackageModuleEntry[],
   results: PromiseSettledResult<string>[],
-): OutdatedModule[] {
-  return packageModules.reduce<OutdatedModule[]>(
-    (outdated, [name, info], index) => {
+): OutdatedCheck {
+  const outdated = packageModules.reduce<OutdatedModule[]>(
+    (found, [name, info], index) => {
       const result = results[index];
       const { source } = info;
       if (result.status === "rejected") {
@@ -210,15 +217,20 @@ function collectOutdatedModules(
         warning(
           `Could not check latest version of ${source.package}: ${truncated}`,
         );
-        return outdated;
+        return found;
       }
       if (result.value && !isUpToDate(source.version, result.value)) {
-        outdated.push({ name, current: source.version, latest: result.value });
+        found.push({ name, current: source.version, latest: result.value });
       }
-      return outdated;
+      return found;
     },
     [],
   );
+  return {
+    outdated,
+    uncheckedCount: results.filter(({ status }) => status === "rejected")
+      .length,
+  };
 }
 
 /**
@@ -230,10 +242,10 @@ function collectOutdatedModules(
 export async function checkOutdatedModules(
   modules: Record<string, ExpandedModuleConfig>,
   background?: AbortSignal,
-): Promise<OutdatedModule[]> {
+): Promise<OutdatedCheck> {
   const packageModules = Object.entries(modules).filter(isPackageModule);
   if (packageModules.length === 0 || background?.aborted) {
-    return [];
+    return { outdated: [], uncheckedCount: 0 };
   }
 
   const packageNames = packageModules.map(([, info]) => info.source.package);
@@ -241,7 +253,7 @@ export async function checkOutdatedModules(
     ? fetchLatestVersions(packageNames, background)
     : awaitLatestVersions(packageNames));
   return background?.aborted
-    ? []
+    ? { outdated: [], uncheckedCount: 0 }
     : collectOutdatedModules(packageModules, results);
 }
 
@@ -256,7 +268,7 @@ export async function warnOutdatedModules(
   if (isUpdateCheckDisabled()) {
     return;
   }
-  const outdated = await checkOutdatedModules(modules, background);
+  const { outdated } = await checkOutdatedModules(modules, background);
   if (outdated.length === 0) {
     return;
   }
