@@ -1,4 +1,3 @@
-import type { ModuleSourceLocal } from "@antelopejs/interface-core/config";
 import { expect } from "chai";
 
 import { ModuleManifest } from "../../src/core/modules";
@@ -47,15 +46,15 @@ describe("module package.json decoding", () => {
     expect(error.message).to.match(/antelopeJs\.paths\.@\/\* must be a list/);
   });
 
-  it("reads an implements string character by character, as the runtime always has", async () => {
-    const fs = new InMemoryFileSystem();
-    await fs.writeFile(
-      "/mod/package.json",
-      '{"name":"mod","antelopeJs":{"implements":"ab"}}',
+  it("refuses an implements string instead of reading one interface per character", async () => {
+    const error = await rejectionOf(
+      readPackageJson(
+        '{"name":"mod","antelopeJs":{"implements":"@antelopejs/interface-database"}}',
+      ),
     );
-    const source: ModuleSourceLocal = { type: "local", path: "/mod" };
-    const manifest = await ModuleManifest.create("/mod", source, "mod", fs);
-    expect(manifest.implements).to.deep.equal(["a", "b"]);
+    expect(error.message).to.equal(
+      "Invalid module manifest in '/mod': antelopeJs.implements must be a list of package names, such as [\"@antelopejs/interface-core\"].",
+    );
   });
 
   it("keeps the members the core does not read", async () => {
