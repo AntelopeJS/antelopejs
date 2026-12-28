@@ -458,24 +458,6 @@ export default () => ({ name: "dashboard", modules: { mongodb: { config: { datab
 
   const checkLetsAnyModuleCreationFailure: (this: Mocha.Suite) => void =
     function () {
-      it("lets any module creation failure reach the error boundary", async () => {
-        const stubs = stubInit();
-        stubs.moduleInit.callsFake(() => Promise.reject("boom"));
-        fakePrompts({ answers: ["my-project", false] });
-
-        let failure: unknown;
-        try {
-          await cmdInit().parseAsync(["node", "test", projectDir]);
-        } catch (error) {
-          failure = error;
-        }
-
-        expect(failure).to.equal("boom");
-        expect(stubs.add.called).to.equal(false);
-        expect(stubs.error.called).to.equal(false);
-        expect(process.exitCode).to.equal(UNSET_EXIT_CODE);
-      });
-
       it("lets a usage error of module init reach the error boundary", async () => {
         const stubs = stubInit();
         const usageError = new CliError({

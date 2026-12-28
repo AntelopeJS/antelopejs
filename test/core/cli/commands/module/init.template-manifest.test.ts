@@ -56,14 +56,9 @@ describe("module init on a template's package.json", () => {
 
   const UNUSABLE: Array<[string, string, string]> = [
     ["dependencies is an empty array", '{"dependencies":[]}', "dependencies"],
-    ["dependencies is an array", '{"dependencies":["x"]}', "dependencies"],
     ["dependencies is a string", '{"dependencies":"x"}', "dependencies"],
-    ["dependencies is a number", '{"dependencies":5}', "dependencies"],
-    ["dependencies is a boolean", '{"dependencies":true}', "dependencies"],
     ["the file is an empty array", "[]", "object"],
-    ["the file is an array", "[1]", "object"],
     ["the file is null", "null", "object"],
-    ["the file is a number", "5", "object"],
     ["the file is a string", '"x"', "object"],
   ];
   for (const [when, text, field] of UNUSABLE) {

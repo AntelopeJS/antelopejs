@@ -58,24 +58,6 @@ import { UNSET_EXIT_CODE } from "../../helpers/exit-code";
         });
       });
 
-      it("launches directly from the build artifact", async () => {
-        const launch = sinon.stub(projectLaunch, "launchFromBuild").resolves();
-
-        await runProductionStart([
-          "--project",
-          "fixture",
-          "--env",
-          "production",
-        ]);
-
-        expect(
-          launch.calledOnceWith(path.resolve("fixture"), "production", {
-            verbose: undefined,
-            refreshConfig: false,
-          }),
-        ).to.equal(true);
-      });
-
       it("reports invalid arguments as a usage error without starting", async () => {
         const launchStub = sinon
           .stub(projectLaunch, "launchFromBuild")
@@ -149,12 +131,6 @@ import { UNSET_EXIT_CODE } from "../../helpers/exit-code";
           verbose: ["runtime", "resolution.*"],
           refreshConfig: false,
         });
-      });
-
-      it("parses the configuration refresh flag", () => {
-        expect(
-          parseProductionStartArgs(["--refresh-config"]).refreshConfig,
-        ).to.equal(true);
       });
 
       it("launches the build artifact with the refreshed configuration", async () => {

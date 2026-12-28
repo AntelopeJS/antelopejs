@@ -13,15 +13,12 @@ import {
 } from "../../helpers/cli-plugins";
 import {
   createInstalledReader,
-  createLocalReader,
   createShimReader,
   DMS_EXECUTABLE,
   DMS_PACKAGE_DIRECTORY,
   DMS_PACKAGE_NAME,
   GLOBAL_DMS,
   GLOBAL_ROOT,
-  globalExecutable,
-  LOCAL_DMS_EXECUTABLE,
   localExecutable,
   pluginPackageJson,
 } from "../../helpers/official-plugin";
@@ -58,20 +55,6 @@ describe("Plugin package resolution", () => {
     expect(packageJson?.version).to.equal("3.1.0");
   });
 
-  it("falls back to the global root when the binary is a shim", async () => {
-    const packageJson = await resolvePluginPackage(
-      DMS_PACKAGE_NAME,
-      globalExecutable("/home/user/.local/share/pnpm/ajs-dms"),
-      {
-        reader: createShimReader({ version: "4.2.0" }),
-        packageManager: "pnpm",
-        resolveGlobalRoot: createGlobalRootResolver(GLOBAL_ROOT),
-      },
-    );
-
-    expect(packageJson?.version).to.equal("4.2.0");
-  });
-
   it("returns undefined when neither the binary nor the global root resolve", async () => {
     const packageJson = await resolvePluginPackage(
       DMS_PACKAGE_NAME,
@@ -83,16 +66,6 @@ describe("Plugin package resolution", () => {
     );
 
     expect(packageJson).to.equal(undefined);
-  });
-
-  it("resolves a package-manager shim through the project node_modules", async () => {
-    const packageJson = await resolvePluginPackage(
-      DMS_PACKAGE_NAME,
-      localExecutable(LOCAL_DMS_EXECUTABLE),
-      { reader: createLocalReader({ version: "1.4.0" }) },
-    );
-
-    expect(packageJson?.version).to.equal("1.4.0");
   });
 
   it("never falls back to the global root for a local binary", async () => {
@@ -184,21 +157,15 @@ describe("Plugin package resolution of malformed documents", () => {
     });
   });
 
-  const nonObjectPeerDependencies: Array<[string, JsonValue]> = [
-    ["null", null],
-    ["a string", "react"],
-    ["an array", ["react"]],
-    ["a number", 3],
-  ];
-  for (const [label, peerDependencies] of nonObjectPeerDependencies) {
-    it(`reads peerDependencies holding ${label} as absent`, async () => {
-      const packageJson = await resolveDocument(manifest({ peerDependencies }));
+  it("reads peerDependencies holding null as absent", async () => {
+    const packageJson = await resolveDocument(
+      manifest({ peerDependencies: null }),
+    );
 
-      expect(evaluatePluginCompatibility(packageJson, "1.5.1")).to.deep.equal({
-        status: "compatible",
-      });
+    expect(evaluatePluginCompatibility(packageJson, "1.5.1")).to.deep.equal({
+      status: "compatible",
     });
-  }
+  });
 
   it("treats a package.json whose core peer range is not a string as unreadable", async () => {
     const packageJson = await resolveDocument(

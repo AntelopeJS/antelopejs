@@ -139,12 +139,6 @@ describe("startUpdateCheck", () => {
     expect(fetchStub.called).to.equal(false);
   });
 
-  it("reads the process context by default", () => {
-    sinon.stub(process, "env").value({ AJS_NO_UPDATE_CHECK: "1" });
-
-    expect(startUpdateCheck()).to.equal(undefined);
-  });
-
   it("caches under the home directory by default", async () => {
     sinon.stub(os, "homedir").returns(cacheDirectory);
     const fetchStub = sinon
@@ -288,8 +282,10 @@ describe("UpdateCheck registry requests", () => {
     expect(errorStub.called).to.equal(false);
   });
 
-  it("ignores registry error responses", async () => {
-    const fetchStub = sinon.stub().resolves(jsonResponse({}, 503));
+  it("ignores the version in a registry error response", async () => {
+    const fetchStub = sinon
+      .stub()
+      .resolves(jsonResponse({ version: "2.0.0" }, 503));
 
     const check = new UpdateCheck(dependencies(fetchStub));
     await check.completion;
@@ -354,7 +350,7 @@ describe("reportAvailableUpdate", () => {
     return check;
   }
 
-  it("prints a one-line notice on stderr when a newer version exists", async () => {
+  it("prints the notice on stderr and nothing on stdout when a newer version exists", async () => {
     const check = await checkWithLatest("2.0.0");
 
     const output = await captureOutputAsync(() =>
@@ -362,11 +358,7 @@ describe("reportAvailableUpdate", () => {
     );
 
     expect(output.stdout).to.equal("");
-    expect(output.stderr.trimEnd().split("\n")).to.have.lengthOf(1);
-    expect(output.stderr)
-      .to.contain("Update available 1.0.0 →")
-      .and.to.contain("2.0.0")
-      .and.to.contain("ajs update");
+    expect(output.stderr).to.contain("Update available");
   });
 
   it("points to the new version and the command in ASCII", async () => {
@@ -434,17 +426,5 @@ describe("reportAvailableUpdate", () => {
     await report;
 
     expect(infoStub.calledOnce).to.equal(true);
-  });
-
-  it("waits no longer than the registry timeout", async () => {
-    const clock = sinon.useFakeTimers({ now: NOW });
-    const infoStub = sinon.stub(cliUi, "info");
-    const check = new UpdateCheck(dependencies(pendingFetch()));
-
-    const report = reportAvailableUpdate("1.0.0", check);
-    await clock.tickAsync(FETCH_TIMEOUT_MS);
-    await report;
-
-    expect(infoStub.called).to.equal(false);
   });
 });

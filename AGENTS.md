@@ -9,7 +9,8 @@ The core implements `@antelopejs/interface-core`, and `ImplementInterface` refus
 ## Tests
 
 - Unit suites live in `test/` at the repository root, not under `src/`. They run with mocha through ts-node, and `test/setup.ts` loads first.
-- `pnpm test` runs the unit suites under coverage, builds `dist` once, then runs three end-to-end suites against it: `test/embedded` (a host app embedding the runtime), `test/package-consumer` (the packed package as a consumer installs it), and `playground/` (a real project with its own lockfile).
+- `pnpm test` runs the unit suites under coverage.
+- `pnpm test:e2e` builds `dist` once, then runs four end-to-end suites against it: `test/embedded` (a host app embedding the runtime), `test/package-consumer` (the packed package as a consumer installs it), `playground/` (a real project with its own lockfile), and `test/cli-smoke` (the installed CLI). CI runs it in the `Extra` job, beside the unit suites.
 - Coverage must stay at 90% for lines, functions, branches and statements; `pnpm test` enforces it through `pnpm test:coverage`.
 
 ## Shipped files

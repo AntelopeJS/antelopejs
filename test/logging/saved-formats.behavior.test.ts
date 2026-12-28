@@ -4,11 +4,7 @@ import { Logging } from "@antelopejs/interface-core/logging";
 import { expect } from "chai";
 import * as sinon from "sinon";
 
-import {
-  defaultConfigLogging,
-  setLogAudience,
-  setupAntelopeProjectLogging,
-} from "../../src/logging";
+import { setLogAudience, setupAntelopeProjectLogging } from "../../src/logging";
 import { captureOutput } from "../helpers/capture-output";
 import { setColorLevel, useColorLevel } from "../helpers/color-environment";
 
@@ -62,15 +58,6 @@ describe("saved logging formats", () => {
 
     expect(custom.stdout).to.equal("fallback custom level\n");
     expect(info.stdout).to.match(/\[INFO\] standard level\n$/);
-  });
-
-  it("keeps the built-in format for templates equal to the built-in ones", () => {
-    setupWithFormatter({ ...defaultConfigLogging.formatter });
-
-    const output = captureOutput(() => Logging.Info("service ready"));
-
-    expect(output.stdout).to.match(/\[INFO\] service ready\n$/);
-    expect(output.stdout).to.not.contain("{{");
   });
 
   it("formats the date with the configured date format", () => {

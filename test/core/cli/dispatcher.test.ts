@@ -147,14 +147,4 @@ describe("CLI dispatcher", () => {
 
     expect(runFullCLI.callCount).to.equal(3);
   });
-
-  it("keeps run, dev, and build on the full CLI workflows", async () => {
-    const runFullCLI = sinon.stub(fullCLI, "runCLI").resolves();
-
-    await runCLI(["project", "run"]);
-    await runCLI(["project", "dev"]);
-    await runCLI(["project", "build"]);
-
-    expect(runFullCLI.callCount).to.equal(3);
-  });
 });

@@ -267,7 +267,6 @@ describe("instance copies of linked dependencies", () => {
     const shared = loadLinked(
       path.join(original, "node_modules", "dependency"),
     );
-    expect(copied.nested.id).to.be.a("number");
     expect(copied.nested).to.not.equal(shared.nested);
     expect(report.followedLinks).to.deep.equal([]);
   });

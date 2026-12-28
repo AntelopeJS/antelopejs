@@ -246,6 +246,7 @@ describe("findUnresolvedInterfaces (runtime modules are not interfaces)", () => 
   const RUNTIME_PKG = "@antelopejs/runtime-fixture";
   const IFACE_PKG = "@antelopejs/interface-runtime-fixture";
   const SELF_HOSTING_PKG = "@antelopejs/self-hosting-fixture";
+  const PLAIN_MODULE_PKG = "@antelopejs/plain-module-fixture";
   let consumerFolder: string;
 
   function writePackage(
@@ -295,14 +296,15 @@ describe("findUnresolvedInterfaces (runtime modules are not interfaces)", () => 
   });
 
   it("ignores a dependency on a package loaded as a module of the project", () => {
+    writePackage(consumerFolder, PLAIN_MODULE_PKG, {});
     const providers: InterfaceProvider[] = [
-      { name: SELF_HOSTING_PKG, implements: [SELF_HOSTING_PKG] },
+      { name: PLAIN_MODULE_PKG, implements: [] },
     ];
     const consumers: InterfaceConsumer[] = [
       manifestFixture({
         id: "playground",
         folder: consumerFolder,
-        dependencies: { [SELF_HOSTING_PKG]: "*" },
+        dependencies: { [PLAIN_MODULE_PKG]: "*" },
       }),
     ];
 

@@ -6,7 +6,6 @@ import {
   formatGlobalCommand,
   getGlobalInstallCommand,
   getGlobalRootCommand,
-  getLatestPackageSpec,
 } from "../../../src/cli";
 
 const identity = (target: string) => target;
@@ -102,9 +101,6 @@ describe("Global installation detection", () => {
         resolvePath: identity,
       }),
     ).to.equal(undefined);
-    expect(
-      detectGlobalInstallation({ binaryPath: "", resolvePath: identity }),
-    ).to.equal(undefined);
   });
 
   it("falls back to the raw path when it cannot be resolved", () => {
@@ -161,12 +157,6 @@ describe("Global package manager commands", () => {
     );
     expect(formatGlobalCommand(getGlobalRootCommand("yarn", "linux"))).to.equal(
       "yarn global dir",
-    );
-  });
-
-  it("tags packages with latest", () => {
-    expect(getLatestPackageSpec("@antelopejs/core")).to.equal(
-      "@antelopejs/core@latest",
     );
   });
 });

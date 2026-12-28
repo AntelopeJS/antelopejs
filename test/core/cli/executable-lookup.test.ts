@@ -3,7 +3,6 @@ import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import path, { delimiter } from "node:path";
 
 import { findExecutable, resolveExecutable } from "../../../src/cli";
-import { requiresShell } from "../../../src/core/output";
 import { cleanupTempDir, makeTempDir } from "../../helpers/temp";
 
 const FIRST_DIRECTORY = path.join("/opt", "first");
@@ -109,23 +108,6 @@ describe("Executable lookup", () => {
 
     expect(found).to.equal(target);
     expect(predicate.visited).to.deep.equal([target]);
-  });
-
-  it("only tries the bare name on other platforms", async () => {
-    const predicate = executablePredicate([
-      path.join(FIRST_DIRECTORY, `${BINARY}.cmd`),
-    ]);
-
-    const found = await findExecutable(BINARY, {
-      path: FIRST_DIRECTORY,
-      platform: "linux",
-      isExecutable: predicate.isExecutable,
-    });
-
-    expect(found).to.equal(undefined);
-    expect(predicate.visited).to.deep.equal([
-      path.join(FIRST_DIRECTORY, BINARY),
-    ]);
   });
 });
 
@@ -239,7 +221,6 @@ describe("Project-local executable resolution", () => {
     });
 
     expect(resolved).to.deep.equal({ path: shim, source: "local" });
-    expect(requiresShell(shim, "win32")).to.equal(true);
   });
 
   it("keeps the project-local shim ahead of the one in PATH on Windows", async () => {

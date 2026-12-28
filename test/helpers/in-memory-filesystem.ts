@@ -218,8 +218,4 @@ export class InMemoryFileSystem implements IFileSystem {
     source.parent.children?.delete(source.name);
     target.parent.children?.set(target.name, node);
   }
-
-  addFile(filePath: string, content: string): void {
-    void this.writeFile(filePath, content);
-  }
 }

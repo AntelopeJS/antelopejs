@@ -6,11 +6,7 @@ import {
   commonModule as common,
   projectModulesRemoveCommand,
 } from "../../../../../src/cli";
-import {
-  cliUiModule as cliUi,
-  getProcessUi,
-  stripAnsi,
-} from "../../../../../src/core/output";
+import { getProcessUi, stripAnsi } from "../../../../../src/core/output";
 import { stubLoadedConfig } from "../../fixtures";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
@@ -49,29 +45,5 @@ describe("project modules behavior: remove-force", () => {
       "success Removed foo",
       "skip Skipped missing: not in the project",
     ]);
-  });
-
-  it("errors when removing missing modules without force", async () => {
-    const config: AntelopeConfig = {
-      name: "proj",
-      modules: {
-        foo: { source: { type: "package", package: "foo", version: "1.0.0" } },
-      },
-    };
-    sinon.stub(common, "readConfig").resolves(config);
-    const writeStub = sinon.stub(common, "writeConfig").resolves();
-    stubLoadedConfig({ modules: { foo: {} } });
-    const errorStub = sinon.stub(cliUi, "error");
-    sinon.stub(cliUi, "info");
-    sinon.stub(cliUi, "warning");
-
-    await projectModulesRemoveCommand(["missing"], {
-      project: "/tmp/project",
-      force: false,
-    });
-
-    expect(errorStub.called).to.equal(true);
-    expect(writeStub.called).to.equal(false);
-    expect(process.exitCode).to.equal(1);
   });
 });

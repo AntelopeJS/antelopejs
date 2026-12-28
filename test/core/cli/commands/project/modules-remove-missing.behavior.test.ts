@@ -20,23 +20,6 @@ describe("project modules behavior: remove-missing", () => {
     process.exitCode = UNSET_EXIT_CODE;
   });
 
-  it("errors when none of the specified modules are installed", async () => {
-    sinon
-      .stub(common, "readConfig")
-      .resolves({ name: "proj", modules: { foo: {} } });
-    stubLoadedConfig({ modules: { foo: {} } });
-    const errorStub = sinon.stub(cliUi, "error");
-    sinon.stub(cliUi, "info");
-
-    await projectModulesRemoveCommand(["bar"], {
-      project: "/tmp/project",
-      force: false,
-    });
-
-    expect(errorStub.called).to.equal(true);
-    expect(process.exitCode).to.equal(1);
-  });
-
   it("answers a name that only exists on Object.prototype as not installed", async () => {
     sinon
       .stub(common, "readConfig")

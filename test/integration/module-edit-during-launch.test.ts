@@ -9,6 +9,7 @@ import { FileWatcher, getActiveShutdownManager } from "../../src/core/runtime";
 
 const RELOAD_TIMEOUT_MS = 8000;
 const POLL_MS = 50;
+const NO_RELOAD_WINDOW_MS = 1500;
 const ASSET_TIME = new Date("2026-01-01T00:00:00Z");
 
 const EDITING_MODULE_SOURCE = `const fs = require("node:fs");
@@ -245,6 +246,7 @@ describe("module edit during a watch-mode launch", () => {
 
     await launch(projectFolder, "default", { watch: true });
 
-    expect(await waitForStarts(startsPath, 2)).to.equal(1);
+    await new Promise((resolve) => setTimeout(resolve, NO_RELOAD_WINDOW_MS));
+    expect(await countStarts(startsPath)).to.equal(1);
   });
 });

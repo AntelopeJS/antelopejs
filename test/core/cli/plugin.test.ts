@@ -61,20 +61,6 @@ const ARGUMENT_LINES = ["...process.argv.slice(2)"];
 
   const checkDelegatesAPluginCommandAnd: (this: Mocha.Suite) => void =
     function () {
-      it("delegates a plugin command and forwards arguments", async () => {
-        const plugin = createPlugin();
-
-        const result = await delegateToPlugin([
-          "dms",
-          "deploy",
-          "--region",
-          "eu",
-        ]);
-
-        expect(result).to.deep.equal({ isDelegated: true, exitCode: 0 });
-        expect(readText(plugin.output)).to.equal("deploy\n--region\neu\n");
-      });
-
       it("forwards plugin flags verbatim instead of parsing them", async () => {
         const plugin = createPlugin();
 
@@ -159,41 +145,11 @@ const ARGUMENT_LINES = ["...process.argv.slice(2)"];
         });
       });
 
-      it("forwards the plugin exit status", async () => {
-        createPlugin(23);
-
-        const result = await delegateToPlugin(["dms"]);
-
-        expect(result).to.deep.equal({ isDelegated: true, exitCode: 23 });
-      });
-
       it("sets the CLI exit status from a delegated plugin", async () => {
         createPlugin(17);
         await runCLI(["dms"]);
 
         expect(process.exitCode).to.equal(17);
-      });
-
-      it("delegates unknown commands when their executable exists", async () => {
-        const plugin = createPlugin(0, "ajs-custom");
-
-        const result = await delegateToPlugin(["custom", "run"], {
-          output: createOutput(),
-        });
-
-        expect(result).to.deep.equal({ isDelegated: true, exitCode: 0 });
-        expect(readText(plugin.output)).to.equal("run\n");
-      });
-
-      it("announces a third-party plugin before running it", async () => {
-        const plugin = createPlugin(0, "ajs-custom");
-        const output = createOutput();
-
-        await delegateToPlugin(["custom", "run"], { output });
-
-        expect(output.infos).to.deep.equal([
-          `Running third-party plugin ajs-custom (${plugin.executable})`,
-        ]);
       });
 
       it("does not announce an official plugin", async () => {

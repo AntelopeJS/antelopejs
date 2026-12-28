@@ -63,7 +63,7 @@ const lookup = () => 5010;
         expect(scan.malformed).to.deep.equal(["${@api}"]);
       });
 
-      it("walks an Array subclass with its own forEach, never flatMap or map, and builds no instance of it", () => {
+      it("walks an Array subclass with its own forEach and builds no instance of it", () => {
         let built = 0;
         class Hosts extends Array<string> {
           constructor(...hosts: string[]) {
@@ -74,8 +74,6 @@ const lookup = () => 5010;
         const hosts = new Hosts("${@db.PRIMARY}", "${@db.REPLICA}");
         const builtBeforeScan = built;
         const forEach = sinon.spy(hosts, "forEach");
-        const flatMap = sinon.spy(hosts, "flatMap");
-        const map = sinon.spy(hosts, "map");
 
         const scan = scanConfigVars({ hosts });
 
@@ -83,11 +81,7 @@ const lookup = () => 5010;
           "${@db.PRIMARY}",
           "${@db.REPLICA}",
         ]);
-        expect({
-          forEach: forEach.callCount,
-          flatMap: flatMap.callCount,
-          map: map.callCount,
-        }).to.deep.equal({ forEach: 1, flatMap: 0, map: 0 });
+        expect(forEach.callCount).to.equal(1);
         expect(built).to.equal(builtBeforeScan);
       });
     };

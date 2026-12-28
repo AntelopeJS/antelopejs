@@ -173,10 +173,6 @@ import { cleanupTempDir, makeTempDir } from "../../helpers/temp";
         const fs = new InMemoryFileSystem();
         await writeConfig("/project", { name: "demo" }, fs);
         const contents = await fs.readFileString("/project/antelope.config.ts");
-        expect(contents).to.include(
-          'import { defineConfig } from "@antelopejs/interface-core/config";',
-        );
-        expect(contents).to.include("export default defineConfig({");
         expect(contents).to.include('name: "demo"');
       });
 

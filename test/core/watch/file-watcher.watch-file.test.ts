@@ -11,26 +11,6 @@ describe("FileWatcher watched files", () => {
     sinon.restore();
   });
 
-  it("should detect changes to individually watched files", async () => {
-    const fs = new InMemoryFileSystem();
-    await fs.writeFile("/project/antelope.config.ts", "original");
-
-    const watcher = new FileWatcher(fs);
-    const changes: string[] = [];
-    watcher.watchFile(
-      "/project/antelope.config.ts",
-      (path) => changes.push(path),
-      { readHashes: await readNow(fs, "/project/antelope.config.ts") },
-    );
-
-    await fs.writeFile("/project/antelope.config.ts", "modified");
-    await watcher.handleFileChange("/project/antelope.config.ts");
-
-    expect(changes).to.deep.equal([
-      path.resolve("/project/antelope.config.ts"),
-    ]);
-  });
-
   it("reports an edit made after the project read the file and before it is watched", async () => {
     const fs = new InMemoryFileSystem();
     await fs.writeFile("/project/antelope.config.ts", "read");

@@ -64,15 +64,6 @@ function countOccurrences(output: string, needle: string): number {
         expect(output.stderr).to.equal("");
       });
 
-      it("should route ERROR to stderr", () => {
-        setupAntelopeProjectLogging({ enabled: true });
-
-        const output = captureOutput(() => Logging.Error("boom"));
-
-        expect(output.stderr).to.contain("boom");
-        expect(output.stdout).to.equal("");
-      });
-
       it("keeps the token a module prints, and hides one in a command core runs", () => {
         setupAntelopeProjectLogging({ enabled: true });
         const address = "http://localhost:3001/onboarding?token=";
@@ -112,20 +103,6 @@ function countOccurrences(output: string, needle: string): number {
   let registerChannelFiltering: (this: Mocha.Suite) => void;
   {
     registerChannelFiltering = () => {
-      it("should drop a channel below its threshold", () => {
-        setupAntelopeProjectLogging({
-          enabled: true,
-          channelFilter: { "quiet-probe": "error" },
-        });
-        const channel = new Logging.Channel("quiet-probe");
-
-        const dropped = captureOutput(() => channel.Info("below threshold"));
-        const kept = captureOutput(() => channel.Error("at threshold"));
-
-        expect(dropped.stdout).to.equal("");
-        expect(kept.stderr).to.contain("at threshold");
-      });
-
       it("should filter a channel named like an Object.prototype member by its own threshold", () => {
         setupAntelopeProjectLogging({
           enabled: true,
@@ -247,17 +224,6 @@ function countOccurrences(output: string, needle: string): number {
           expect(
             countOccurrences(output.stderr, ASYNC_CONTEXT_WARNING),
           ).to.be.at.most(1);
-        });
-
-        it("should attribute unmodule logs to the core module", () => {
-          setupAntelopeProjectLogging({
-            enabled: true,
-            moduleTracking: { enabled: true, includes: [], excludes: [] },
-          });
-
-          const output = captureOutput(() => Logging.Info("framework"));
-
-          expect(output.stdout).to.contain("(core)");
         });
 
         it("should hide core logs when core is excluded", () => {

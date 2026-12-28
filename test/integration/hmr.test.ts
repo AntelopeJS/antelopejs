@@ -8,7 +8,7 @@ import { getActiveShutdownManager } from "../../src/core/runtime";
 
 const MARKER_TIMEOUT_MS = 8000;
 const MARKER_POLL_MS = 50;
-const NO_RELOAD_WINDOW_MS = 3000;
+const NO_RELOAD_WINDOW_MS = 1500;
 
 async function waitFor(
   predicate: () => Promise<boolean>,

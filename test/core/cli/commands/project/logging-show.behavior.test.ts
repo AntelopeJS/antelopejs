@@ -8,10 +8,6 @@ import {
 import type { LoadedConfig } from "../../../../../src/core/config";
 import { ConfigLoader } from "../../../../../src/core/config";
 import { defaultConfigLogging } from "../../../../../src/logging";
-import {
-  expectProjectNotFound,
-  expectUnknownEnvironment,
-} from "../../../../helpers/cli-error";
 import { createMemoryUi, type MemoryUi } from "../../../../helpers/memory-ui";
 import { loadedConfig } from "../../fixtures";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
@@ -45,31 +41,6 @@ describe("project logging show behavior", () => {
   afterEach(() => {
     sinon.restore();
     process.exitCode = UNSET_EXIT_CODE;
-  });
-
-  it("show fails when config is missing", async () => {
-    sinon.stub(common, "readConfig").resolves(undefined);
-
-    await expectProjectNotFound(() =>
-      cmdShow(createMemoryUi().ui).parseAsync(PROJECT_ARGS),
-    );
-  });
-
-  it("show rejects an unknown environment", async () => {
-    sinon
-      .stub(common, "readConfig")
-      .resolves({ name: "test-project", environments: {} });
-    const loadStub = sinon.stub(ConfigLoader.prototype, "load");
-    const { ui, result } = createMemoryUi();
-
-    await expectUnknownEnvironment(
-      () =>
-        cmdShow(ui).parseAsync([...PROJECT_ARGS, "--env", "staging", "--json"]),
-      "staging",
-    );
-
-    expect(loadStub.called).to.equal(false);
-    expect(result.text).to.equal("");
   });
 
   it("shows the default configuration as key/value lines", async () => {

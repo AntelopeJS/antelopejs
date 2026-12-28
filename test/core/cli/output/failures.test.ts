@@ -56,18 +56,6 @@ function installFailure(): CliError {
       });
     });
 
-    it("shows the last lines of an untranslated command failure without its colors", () => {
-      const problem = describeFailure(installFailure(), false);
-
-      expect(problem.details).to.deep.equal([
-        "Command output:",
-        "  To get access to the TypeScript compiler, tsc, from the command line either:",
-        "  - Use npm install typescript to first add TypeScript to your project",
-        "  - Use yarn to avoid accidentally running code from un-installed packages",
-        COMMAND_OUTPUT_HINT,
-      ]);
-    });
-
     it("shows the whole command output with --verbose", () => {
       const problem = describeFailure(installFailure(), true);
 

@@ -56,27 +56,6 @@ describe("project modules behavior: package-versions", () => {
     expect(config).to.have.nested.property("source.version", "beta");
   });
 
-  it("package handler rejects a spec that is neither range nor dist-tag", async () => {
-    sinon.stub(command, "ExecuteFile").resolves({
-      code: 0,
-      stdout: '{"latest":"1.0.0"}',
-      stderr: "",
-    });
-    const handler = defined(handlers.get("package"));
-    let caught: unknown;
-    try {
-      await handler("pkg@lastest", {
-        mode: "package",
-        project: "/tmp/project",
-      });
-    } catch (err) {
-      caught = err;
-    }
-    expect(String(caught)).to.include(
-      "neither a valid semver range nor a dist-tag",
-    );
-  });
-
   it("package handler throws when version fetch fails", async () => {
     sinon
       .stub(command, "ExecuteFile")

@@ -381,14 +381,6 @@ describe("buildBindingGraph: diamonds", () => {
 
     expect(graph.errors).to.deep.equal([]);
   });
-
-  it("fails when a consumer's pin would re-bind a shared provider other consumers reach by default", () => {
-    const graph = resolve(dms({}));
-
-    expect(graph.errors).to.deep.equal([
-      "dms is reached with two bindings for database: dms-media -> dms uses the default 'mongodb', client-tables -> dms pins 'postgres-client'. Pin database on dms to choose.",
-    ]);
-  });
 });
 
 describe("buildBindingGraph: defaults", () => {

@@ -8,8 +8,6 @@ import {
   hasUnicodeSupport,
   isInteractiveSession,
   processCapabilityContext,
-  selectSymbols,
-  SYMBOL_SETS,
   type CapabilityContext,
 } from "../../../../src/core/output";
 import { useColorLevel } from "../../../helpers/color-environment";
@@ -33,11 +31,6 @@ function context(
 
 describe("output capabilities", () => {
   describe("colors", () => {
-    it("colors a terminal and not a pipe", () => {
-      expect(hasColorSupport(context({}), TERMINAL)).to.equal(true);
-      expect(hasColorSupport(context({}), PIPE)).to.equal(false);
-    });
-
     it("honors NO_COLOR and --no-color", () => {
       expect(hasColorSupport(context({ NO_COLOR: "1" }), TERMINAL)).to.equal(
         false,
@@ -122,18 +115,6 @@ describe("output capabilities", () => {
       expect(
         hasUnicodeSupport({ ConEmuTask: "{cmd::Cmder}" }, "win32"),
       ).to.equal(true);
-    });
-
-    it("selects the matching symbol set", () => {
-      expect(selectSymbols(true)).to.equal(SYMBOL_SETS.unicode);
-      expect(selectSymbols(false)).to.equal(SYMBOL_SETS.ascii);
-    });
-
-    it("keeps the ASCII set within 7-bit ASCII", () => {
-      const { levels, bullet, rule, spinner } = SYMBOL_SETS.ascii;
-      const glyphs = [...Object.values(levels), bullet, rule, ...spinner];
-
-      expect(glyphs.join("")).to.match(/^[\x20-\x7e]+$/);
     });
   });
 

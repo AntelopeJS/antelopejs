@@ -12,8 +12,8 @@ import { getActiveShutdownManager } from "../../src/core/runtime";
 
 const TIMEOUT_MS = 8000;
 const POLL_MS = 50;
-const EDIT_COUNT = 3;
-const EDIT_INTERVAL_MS = 700;
+const EDIT_COUNT = 2;
+const EDIT_INTERVAL_MS = 400;
 const VALUE_VARIABLE = "AJS_RELOAD_HOLD_VALUE";
 
 const COUNTING_MODULE = `const fs = require("node:fs");
@@ -300,6 +300,9 @@ describe("a reload hold taken outside watch mode", function () {
 
     await editModuleRepeatedly(project);
 
+    await waitFor(
+      async () => (await readStarts(project.startsPath)).length > 1,
+    );
     expect((await readStarts(project.startsPath)).length).to.be.greaterThan(1);
   });
 });

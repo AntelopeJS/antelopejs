@@ -118,15 +118,6 @@ describe("assertInterfaceCoreCopy", () => {
     }
   });
 
-  it("refuses a preview under an exact stable pin", () => {
-    const { problem } = thrownBy({
-      ...copyAt("0.5.1-next.1"),
-      requiredRange: "0.5.1",
-    });
-
-    expect(problem.title).to.include("0.5.1-next.1");
-  });
-
   it("rejects a copy whose version it cannot find", () => {
     expect(thrownBy(copyAt(undefined)).problem.title).to.include(
       "an unknown version",

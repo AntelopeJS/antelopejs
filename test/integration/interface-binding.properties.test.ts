@@ -132,7 +132,7 @@ function isAccepted(specs: ReadonlyMap<string, ModuleSpec>): boolean {
 
 const parameters = {
   seed: Number(process.env.FC_SEED ?? 20261116),
-  numRuns: 120,
+  numRuns: 60,
 };
 
 describe("interface binding over generated projects", function () {

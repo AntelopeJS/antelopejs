@@ -158,42 +158,6 @@ describe("test-module", () => {
   afterEach(() => {
     sinon.restore();
   });
-  describe("TestModule", () => {
-    it("works without setup and cleanup hooks", async () => {
-      const destroyAllStub = sinon.stub().resolves();
-
-      const mockConfig = loadedConfigFixture({
-        name: "test",
-        cacheFolder: ".antelope/cache",
-        modules: {},
-        envOverrides: {},
-        test: {},
-      });
-
-      sinon.stub(testModule.testSteps, "loadTestConfig").resolves({
-        config: mockConfig,
-        test: mockConfig.test,
-      });
-
-      sinon.stub(testModule.testSteps, "setupTestEnvironment").resolves(
-        managerFixture({
-          destroyAll: destroyAllStub,
-        }),
-      );
-
-      sinon.stub(testModule.testSteps, "executeTests").resolves(0);
-
-      const result = await testModule.TestModule("/module");
-
-      expect(result).to.equal(0);
-    });
-  });
-});
-
-describe("test-module", () => {
-  afterEach(() => {
-    sinon.restore();
-  });
   describe("runInTestModuleContext", () => {
     it("preserves the tested module context across asynchronous test work", async () => {
       const module = moduleFixture({

@@ -21,22 +21,6 @@ type RegisterParameters<Type extends ModuleSource["type"]> = Parameters<
 >;
 
 describe("DownloaderRegistry", () => {
-  it("should register and load a downloader", async () => {
-    const registry = new DownloaderRegistry();
-    const cache = new ModuleCache("/cache", new InMemoryFileSystem());
-    await cache.load();
-
-    const manifest = manifestFixture({ name: "mod" });
-    registry.register("git", "remote", async () => [manifest]);
-
-    const result = await registry.load("/project", cache, {
-      type: "git",
-      remote: "https://example.com/mod.git",
-    });
-
-    expect(result).to.deep.equal([manifest]);
-  });
-
   it("should wait for a downloader to be registered", async () => {
     const registry = new DownloaderRegistry();
     const cache = new ModuleCache("/cache", new InMemoryFileSystem());

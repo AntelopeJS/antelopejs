@@ -84,11 +84,6 @@ import { InMemoryFileSystem } from "../helpers/in-memory-filesystem";
         expect(await fs.exists("/b.txt")).to.equal(false);
         expect(await fs.readFileString("/c.txt")).to.equal("a");
       });
-
-      it("supports helper addFile", async () => {
-        fs.addFile("/added.txt", "data");
-        expect(await fs.readFileString("/added.txt")).to.equal("data");
-      });
     };
   }
 

@@ -4,15 +4,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import sinon from "sinon";
 
-import {
-  commandsModuleTestCommand as cmdTest,
-  commonModule as common,
-} from "../../../../../src/cli";
-import {
-  CliError,
-  formatUsageErrors,
-  getProcessUi,
-} from "../../../../../src/core/output";
+import { commandsModuleTestCommand as cmdTest } from "../../../../../src/cli";
+import { CliError, formatUsageErrors } from "../../../../../src/core/output";
 import { testModuleModule } from "../../../../../src/core/test";
 import {
   cleanupTempDir,
@@ -99,36 +92,18 @@ describe("module test --timeout", () => {
     sinon.restore();
   });
 
-  it("fails a hook slower than mocha's 2000 ms default without the flag", async function () {
+  it("fails a hook slower than mocha's 2000 ms default, and passes it when the flag raises the timeout", async function () {
     this.timeout(CHILD_TIMEOUT_MS);
 
-    const run = await runModuleTest([folder]);
+    const [byDefault, raised] = await Promise.all([
+      runModuleTest([folder]),
+      runModuleTest([folder, "--timeout", RAISED_TIMEOUT]),
+    ]);
 
-    expect(run.report).to.equal("exit 1");
-    expect(run.output).to.include("Timeout of 2000ms exceeded");
-  });
-
-  it("passes the same hook when the flag raises the timeout", async function () {
-    this.timeout(CHILD_TIMEOUT_MS);
-
-    const run = await runModuleTest([folder, "--timeout", RAISED_TIMEOUT]);
-
-    expect(run.report, run.output).to.equal("exit 0");
-    expect(run.output).to.include("1 passing");
-  });
-
-  it("forwards the timeout to TestModule", async () => {
-    sinon.stub(common, "readModuleManifest").resolves({
-      name: "modA",
-      version: "1.0.0",
-      antelopeJs: { test: "antelope.test.ts" },
-    });
-    sinon.stub(getProcessUi(), "message");
-    const testStub = sinon.stub(testModuleModule, "TestModule").resolves(0);
-
-    await cmdTest().parseAsync(["node", "test", folder, "--timeout", "5000"]);
-
-    expect(testStub.firstCall.args[2]).to.equal(5000);
+    expect(byDefault.report).to.equal("exit 1");
+    expect(byDefault.output).to.include("Timeout of 2000ms exceeded");
+    expect(raised.report, raised.output).to.equal("exit 0");
+    expect(raised.output).to.include("1 passing");
   });
 
   for (const value of [

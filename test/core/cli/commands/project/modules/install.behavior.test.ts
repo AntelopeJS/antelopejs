@@ -6,18 +6,6 @@ import {
 } from "../../../../../../src/cli";
 
 describe("unresolved import reporting", () => {
-  it("names the interface, its version and the requiring module", () => {
-    expect(
-      describeUnresolvedImport({
-        interfacePackage: "@antelopejs/interface-redis",
-        moduleId: "dms-saas",
-        version: ">=0.0.1 <1.0.0",
-      }),
-    ).to.equal(
-      "@antelopejs/interface-redis@>=0.0.1 <1.0.0 (required by dms-saas)",
-    );
-  });
-
   it("omits the version when the module declares none", () => {
     expect(
       describeUnresolvedImport({

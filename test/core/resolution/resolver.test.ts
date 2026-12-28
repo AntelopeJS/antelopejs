@@ -35,28 +35,6 @@ const moduleB = moduleFixture({
 });
 
 describe("Resolver", () => {
-  it("returns undefined for @ajs.local requests", () => {
-    const resolver = new Resolver(new PathMapper(() => false));
-    resolver.moduleByFolder.set("/modA", moduleA);
-
-    const result = resolver.resolve("@ajs.local/foo", {
-      filename: "/modA/src/index.js",
-    });
-
-    expect(result).to.equal(undefined);
-  });
-
-  it("returns undefined for @ajs requests", () => {
-    const resolver = new Resolver(new PathMapper(() => false));
-    resolver.moduleByFolder.set("/modA", moduleA);
-
-    const result = resolver.resolve("@ajs/foo", {
-      filename: "/modA/src/index.js",
-    });
-
-    expect(result).to.equal(undefined);
-  });
-
   it("should resolve module aliases using PathMapper", () => {
     const mapper = new PathMapper(() => false);
     const resolver = new Resolver(mapper);
@@ -70,27 +48,25 @@ describe("Resolver", () => {
     expect(result?.resolveFrom).to.equal(undefined);
   });
 
-  it("returns undefined for invalid @ajs request pattern", () => {
-    const resolver = new Resolver(new PathMapper(() => false));
-    resolver.moduleByFolder.set("/modA", moduleA);
+  it("gives a file to the innermost module folder that holds it", () => {
+    const outer = ["/workspace", moduleB] as const;
+    const inner = ["/workspace/mod", moduleA] as const;
 
-    const result = resolver.resolve("@ajs/invalid", {
-      filename: "/modA/src/index.js",
-    });
+    for (const folders of [
+      [outer, inner],
+      [inner, outer],
+    ]) {
+      const resolver = new Resolver(new PathMapper(() => false));
+      for (const [folder, module] of folders) {
+        resolver.moduleByFolder.set(folder, module);
+      }
 
-    expect(result).to.equal(undefined);
-  });
+      const result = resolver.resolve("@src/utils", {
+        filename: "/workspace/mod/src/index.js",
+      });
 
-  it("prefers the longest matching folder", () => {
-    const resolver = new Resolver(new PathMapper(() => false));
-    resolver.moduleByFolder.set("/modA", moduleA);
-    resolver.moduleByFolder.set("/mod", moduleB);
-
-    const result = resolver.resolve("@src/utils", {
-      filename: "/modA/src/index.js",
-    });
-
-    expect(result?.resolvedPath).to.equal(path.join("/modA/src", "utils"));
+      expect(result?.resolvedPath).to.equal(path.join("/modA/src", "utils"));
+    }
   });
 
   it("does not assign sibling folders that only share a prefix", () => {

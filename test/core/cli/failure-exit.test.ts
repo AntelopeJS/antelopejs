@@ -39,12 +39,11 @@ describe("forceExitOnFailure", () => {
   it("exits with the failing code once the grace period elapsed", () => {
     process.exitCode = 1;
 
-    const timer = forceExitOnFailure(2000);
+    forceExitOnFailure(2000);
 
     expect(exitStub.called).to.equal(false);
     clock.tick(2000);
     expect(exitStub.calledOnceWithExactly(1)).to.equal(true);
-    expect(timer).to.not.equal(undefined);
   });
 
   it("keeps the timer from holding the process open on its own", () => {

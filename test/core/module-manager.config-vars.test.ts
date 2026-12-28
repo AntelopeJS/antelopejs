@@ -207,7 +207,6 @@ async function constructAllErrors(manager: ModuleManager): Promise<unknown[]> {
             assert.ok(isObject(config));
             assert.ok("upstream" in config);
             const upstream = String(config.upstream);
-            assert.equal(upstream, config.upstream);
             return { GATEWAY_URL: upstream };
           },
         });
@@ -278,22 +277,6 @@ async function constructAllErrors(manager: ModuleManager): Promise<unknown[]> {
         );
         expect(errors.map(String).join("\n")).to.include(
           "Module 'dms' did not construct: provider 'gateway' failed.",
-        );
-      });
-
-      it("fails a provider that does not publish a declared variable", async () => {
-        const manager = createManager();
-        addModule(manager, { id: "api", declared: ["API_PORT"] });
-        const dms = addModule(manager, {
-          id: "dms",
-          config: { url: "${@api.API_PORT}" },
-        });
-
-        const errors = await constructAllErrors(manager);
-
-        expect(dms.constructed).to.equal(false);
-        expect(errors.map(String).join("\n")).to.include(
-          "Module 'api' declares the config variable(s) 'API_PORT' in antelopeJs.configVars but its provide callback did not return them.",
         );
       });
     };

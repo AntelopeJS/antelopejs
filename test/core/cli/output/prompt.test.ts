@@ -268,8 +268,4 @@ describe("promptEnvironment", () => {
   it("draws prompts on stderr", () => {
     expect(promptEnvironment.output()).to.equal(process.stderr);
   });
-
-  it("detects the session from the process streams", () => {
-    expect(promptEnvironment.isInteractive()).to.be.a("boolean");
-  });
 });

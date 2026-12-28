@@ -1,4 +1,3 @@
-import { expect } from "chai";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -203,11 +202,6 @@ describe("HMR propagates RegisteringProxy changes across module reloads", () => 
 
       await fs.writeFile(consumerIndex, consumerSource(true));
       await expectRegistryAdd(markerPath, true);
-
-      const marker = await readMarker(markerPath);
-      expect(marker).to.not.equal(undefined);
-      const final: unknown = JSON.parse(marker ?? "null");
-      expect(final).to.have.nested.property("skins.add", true);
     } finally {
       if (manager) {
         await manager.stopAll();

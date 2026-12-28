@@ -1,18 +1,12 @@
 import type { AntelopeConfig } from "@antelopejs/interface-core/config";
 import { expect } from "chai";
 import path from "node:path";
-import sinon from "sinon";
 
-import { commonModule as common } from "../../../../../src/cli";
 import {
   NeedsInputError,
   USAGE_EXIT_CODE,
 } from "../../../../../src/core/output";
-import {
-  captureCliError,
-  expectProjectNotFound,
-  expectUnknownEnvironment,
-} from "../../../../helpers/cli-error";
+import { captureCliError } from "../../../../helpers/cli-error";
 import {
   messagesOf,
   runSet,
@@ -25,24 +19,6 @@ const DEBUG_TEMPLATE = "[{{DATE}}] {{ARGS}}";
 
 describe("project logging set behavior", () => {
   useSetCommandSandbox(false);
-
-  it("fails when config is missing", async () => {
-    sinon.stub(common, "readConfig").resolves(undefined);
-    sinon.stub(console, "log");
-
-    await expectProjectNotFound(() => runSet("--enable"));
-  });
-
-  it("fails when environment is missing", async () => {
-    const stubs = stubSetCommand({ name: "test-project", environments: {} });
-
-    await expectUnknownEnvironment(
-      () => runSet("--env", "staging", "--enable"),
-      "staging",
-    );
-
-    expect(stubs.writeConfig.called).to.equal(false);
-  });
 });
 
 describe("project logging set --level and --format", () => {

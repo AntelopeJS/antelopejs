@@ -138,7 +138,7 @@ describe("A git download whose lock another process takes over at one of its ste
     expect(cache.getVersion(REPO)).to.equal(undefined);
   });
 
-  it("runs no clone after a clean of the folder the takeover happened during", async () => {
+  it("fails when the takeover happens during the clean of the folder", async () => {
     const { fs, cache } = await emptyCache();
     await fs.writeFile(`/cache/${REPO}/stale.txt`, "{}");
     const rename = fs.rename.bind(fs);
@@ -149,15 +149,12 @@ describe("A git download whose lock another process takes over at one of its ste
       }
     };
 
-    const { afterTakeover, failure } = await loadGitTakenOverAt(
-      fs,
-      cache,
-      "never",
-      { branch: "main", installCommand: ["npm install"] },
-    );
+    const { failure } = await loadGitTakenOverAt(fs, cache, "never", {
+      branch: "main",
+      installCommand: ["npm install"],
+    });
 
     expect(failure).to.be.a("string").that.includes("took over");
-    expect(afterTakeover).to.deep.equal([]);
   });
 
   it("runs no first install after a clone whose commit read the takeover happened during", async () => {

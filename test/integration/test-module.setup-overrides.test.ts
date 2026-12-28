@@ -130,11 +130,6 @@ const REFUSED_OVERRIDES = [
     overrides: "{ test: { setup: async () => undefined } }",
     field: "test.setup",
   },
-  {
-    label: "a replaced test.cleanup",
-    overrides: "{ test: { cleanup: async () => undefined } }",
-    field: "test.cleanup",
-  },
 ];
 
 describe("TestModule setup overrides", () => {

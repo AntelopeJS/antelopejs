@@ -1,5 +1,6 @@
 import type { ModuleSourcePackage } from "@antelopejs/interface-core/config";
 import { expect } from "chai";
+import assert from "node:assert/strict";
 import {
   DownloaderRegistry,
   registerPackageDownloader,
@@ -419,12 +420,10 @@ describe("PackageDownloader", () => {
       id: "pkg",
     };
 
-    try {
-      await registry.load("/project", cache, source);
-      expect.fail("Expected install failure");
-    } catch (err) {
-      expect(err).to.be.instanceOf(Error);
-    }
+    await assert.rejects(
+      registry.load("/project", cache, source),
+      /Install failed for pkg@1\.1\.0/,
+    );
     expect(cache.entries()).to.deep.equal([["pkg@1.0.0", "1.0.0"]]);
   });
 

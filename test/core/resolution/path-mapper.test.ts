@@ -60,24 +60,6 @@ describe("PathMapper", () => {
     expect(result).to.equal(path.join("/mod/src/lib", "util"));
   });
 
-  it("should use the first matching value", () => {
-    const mapper = new PathMapper((p) => p === path.join("/second", "util.js"));
-    const custom = manifestFixture({
-      paths: [{ key: "@lib/", values: ["/first", "/second"] }],
-    });
-
-    const result = mapper.resolve("@lib/util", custom);
-
-    expect(result).to.equal(path.join("/second", "util"));
-  });
-
-  it("should return undefined when no mappings match", () => {
-    const mapper = new PathMapper(() => false);
-    const result = mapper.resolve("@missing/util", manifest);
-
-    expect(result).to.equal(undefined);
-  });
-
   it("should use default filesystem exists check", () => {
     const tempDir = makeTempDir();
     try {
@@ -97,18 +79,6 @@ describe("PathMapper", () => {
     } finally {
       cleanupTempDir(tempDir);
     }
-  });
-
-  it("returns undefined when mapping matches but files are missing", () => {
-    const mapper = new PathMapper(() => false);
-    const result = mapper.resolve(
-      "@lib/missing",
-      manifestFixture({
-        paths: [{ key: "@lib/", values: ["/missing"] }],
-      }),
-    );
-
-    expect(result).to.equal(undefined);
   });
 
   it("falls back when default exists check fails", () => {

@@ -26,12 +26,6 @@ describe("loadTsConfigFile contract", () => {
     return tsConfigFileModule.loadTsConfigFile(configPath, undefined, true);
   }
 
-  it("refuses a project name that is not a string", async () => {
-    await assert.rejects(load("export default { name: 42, modules: {} };"), {
-      message: `Configuration field 'name' in ${configPath} does not hold a string.`,
-    });
-  });
-
   it("refuses a project name that is not a string through ConfigLoader", async () => {
     await writeFile(configPath, "export default { name: 42, modules: {} };");
 

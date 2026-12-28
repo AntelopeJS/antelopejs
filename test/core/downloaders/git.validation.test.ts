@@ -152,7 +152,6 @@ describe("GitDownloader", () => {
       expect(err.command).to.equal(
         `git clone ${source.remote} ${remoteFolderName(source.remote)}`,
       );
-      assert.ok(err instanceof ExecError);
       expect(err.stderr).to.equal("repository not found");
       expect(messageStub.called).to.equal(false);
     } finally {
@@ -243,7 +242,7 @@ describe("GitDownloader", () => {
       await registry.load("/project", cache, source);
       expect.fail("Expected failure");
     } catch (err) {
-      expect(err).to.be.instanceOf(Error);
+      expect(String(err)).to.include("Failed to get commit hash for HEAD");
     }
   });
 });

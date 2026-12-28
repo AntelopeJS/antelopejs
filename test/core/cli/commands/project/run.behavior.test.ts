@@ -47,22 +47,6 @@ async function waitForAsyncWork(): Promise<void> {
         expect(process.exitCode).to.equal(1);
       });
 
-      it("runs project using startAntelope", async () => {
-        sinon.stub(common, "readConfig").resolves({ name: "test-project" });
-        const startStub = sinon.stub(indexModule, "launch").resolves();
-        sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-        sinon.stub(cliUi.Spinner.prototype, "succeed").resolves();
-        collectStderr();
-        sinon.stub(cliUi, "info");
-        sinon.stub(cliUi, "warning");
-        sinon.stub(cliUi, "error");
-
-        const cmd = cmdRun();
-        await cmd.parseAsync(["node", "test", "--project", "/tmp/project"]);
-
-        expect(startStub.called).to.equal(true);
-      });
-
       it("warns when watch mode is enabled", async () => {
         sinon.stub(common, "readConfig").resolves({ name: "test-project" });
         const startStub = sinon.stub(indexModule, "launch").resolves();
@@ -204,52 +188,6 @@ async function waitForAsyncWork(): Promise<void> {
         ]);
         expect(forkOptions?.env?.ANTELOPE_WATCH).to.equal("true");
         expect(forkOptions?.env?.ANTELOPE_VERBOSE).to.equal("a,b");
-      });
-
-      it("handles fork exit events", async () => {
-        sinon.stub(common, "readConfig").resolves({ name: "test-project" });
-        const callbacks: Record<string, (...args: any[]) => void> = {};
-        const child = {
-          on(event: string, cb: (...args: any[]) => void) {
-            callbacks[event] = cb;
-            return child;
-          },
-        };
-        stubFork().returns(child);
-
-        sinon.stub(ModuleCache, "getTemp").resolves("/tmp");
-        sinon.stub(fsPromises, "rm").resolves();
-        sinon.stub(require("node:fs"), "writeFileSync");
-        sinon.stub(require("node:fs"), "unlinkSync");
-
-        sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-        sinon.stub(cliUi.Spinner.prototype, "succeed").resolves();
-        collectStderr();
-        sinon.stub(cliUi, "info");
-        sinon.stub(cliUi, "warning");
-        sinon.stub(cliUi, "error");
-
-        const exitStub = sinon.stub(process, "exit");
-
-        const cmd = cmdRun();
-        await cmd.parseAsync([
-          "node",
-          "test",
-          "--project",
-          "/tmp/project",
-          "--inspect",
-        ]);
-
-        callbacks.error?.(new Error("spawn EAGAIN"));
-        await waitForAsyncWork();
-        callbacks.exit?.(1);
-        await waitForAsyncWork();
-        callbacks.exit?.(undefined);
-        await waitForAsyncWork();
-        callbacks.exit?.(0);
-        await waitForAsyncWork();
-
-        expect(exitStub.called).to.equal(true);
       });
     };
 

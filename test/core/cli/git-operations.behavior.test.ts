@@ -85,32 +85,6 @@ import {
           cleanupTempDir(homeDir);
         }
       });
-
-      it("copies template using git commands", async () => {
-        const moduleDir = makeTempDir();
-        const restoreHome = redirectHome(moduleDir);
-        try {
-          const gitOps = await loadGitOps();
-          const execStub = sinon
-            .stub(command, "ExecuteCMD")
-            .resolves({ code: 0, stdout: "", stderr: "" });
-
-          await gitOps.copyTemplate(
-            {
-              name: "tpl",
-              description: "tpl",
-              repository: "https://example.com/repo.git",
-              branch: "main",
-            },
-            moduleDir,
-          );
-
-          expect(execStub.called).to.equal(true);
-        } finally {
-          restoreHome();
-          cleanupTempDir(moduleDir);
-        }
-      });
     };
 
   const checkThrowsWhenGitCloneFails: (this: Mocha.Suite) => void =
@@ -131,7 +105,7 @@ import {
             caught = error;
           }
 
-          expect(caught).to.be.instanceOf(Error);
+          expect(String(caught)).to.include("Command 'git clone");
         } finally {
           restoreHome();
           cleanupTempDir(homeDir);
@@ -156,7 +130,7 @@ import {
             caught = error;
           }
 
-          expect(caught).to.be.instanceOf(Error);
+          expect(String(caught)).to.include("Command 'git sparse-checkout");
         } finally {
           restoreHome();
           cleanupTempDir(homeDir);
@@ -182,7 +156,7 @@ import {
             caught = error;
           }
 
-          expect(caught).to.be.instanceOf(Error);
+          expect(String(caught)).to.include("Command 'git checkout");
         } finally {
           restoreHome();
           cleanupTempDir(homeDir);

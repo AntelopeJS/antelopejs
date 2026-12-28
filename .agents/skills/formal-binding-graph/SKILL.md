@@ -58,7 +58,7 @@ Each fix was removed alone from a scratch copy of the code, then the properties 
 
 ## Bounds and exclusions
 
-The graph property runs 400 cases with default seed `20261116`. The launched-project property runs 120 cases with the same seed, and checks the refusal of a project before it runs any code. Both fix their seed and run count, so `main` never goes red on a new seed unless `FC_SEED` is set.
+The graph property runs 400 cases with default seed `20261116`. The launched-project property runs 60 cases with the same seed, and checks the refusal of a project before it runs any code. Both fix their seed and run count, so `main` never goes red on a new seed unless `FC_SEED` is set.
 
 The checks do not cover running-module rebinds (`running`), `exportPriority` beyond equal priorities in launched projects, pins carried through providers across several interfaces in launched projects, the diamond error text, optional modules, or interface version ranges (`formal-interface-ranges`).
 

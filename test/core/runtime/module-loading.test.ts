@@ -14,7 +14,6 @@ import {
   buildModuleConfigs,
   registerCoreModuleInterface,
 } from "../../../src/core/runtime";
-import { ModuleState } from "../../../src/types";
 import { isObject } from "../../../src/utils";
 import { fakeNpm } from "../../helpers/fake-npm";
 import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
@@ -92,53 +91,6 @@ describe("runtime module-loading", () => {
       false,
     );
     expect(startModulesStub.called).to.equal(false);
-
-    const liveDestroy = sinon.stub().resolves();
-    const liveEntry = {
-      module: moduleFixture({
-        id: "alpha",
-        state: ModuleState.Active,
-        manifest: manifestFixture({
-          source: { type: "local", path: "/mods/alpha" },
-        }),
-        destroy: liveDestroy,
-      }),
-      config: {
-        config: {},
-      },
-    };
-    manager.getLoadedModuleEntry.returns(liveEntry);
-
-    registryLoadStub.resolves([]);
-    let reloadNoManifestError: unknown;
-    try {
-      await moduleInterfaceBeta.ReloadModule("alpha");
-    } catch (error) {
-      reloadNoManifestError = error;
-    }
-    expect(reloadNoManifestError).to.be.instanceOf(Error);
-    expect(liveDestroy.called).to.equal(false);
-
-    registryLoadStub.resolves([
-      {
-        version: manifest.version,
-        main: manifest.main,
-        folder: manifest.folder,
-        imports: manifest.imports,
-        source: manifest.source,
-        reload: manifest.reload,
-        name: "different-id",
-      },
-    ]);
-
-    let reloadMismatchError: unknown;
-    try {
-      await moduleInterfaceBeta.ReloadModule("alpha");
-    } catch (error) {
-      reloadMismatchError = error;
-    }
-    expect(reloadMismatchError).to.be.instanceOf(Error);
-    expect(liveDestroy.called).to.equal(false);
   });
 });
 

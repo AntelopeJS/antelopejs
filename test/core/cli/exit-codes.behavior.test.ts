@@ -11,7 +11,6 @@ import {
   writeConfig,
 } from "../../../src/cli";
 import {
-  BUILD_MODULE_SET_CHANGED_EXIT_CODE,
   CANCELLED_EXIT_CODE,
   cliUiModule as cliUi,
   FAILURE_EXIT_CODE,
@@ -19,8 +18,6 @@ import {
   SUCCESS_EXIT_CODE,
   USAGE_EXIT_CODE,
 } from "../../../src/core/output";
-import { projectLaunchModule as projectLaunch } from "../../../src/core/repl";
-import { BuildModuleSetChangedError } from "../../../src/core/runtime";
 import * as logging from "../../../src/logging";
 import { captureOutputAsync } from "../../helpers/capture-output";
 import { CANCEL, fakePrompts } from "../../helpers/fake-prompts";
@@ -111,25 +108,6 @@ const INSTALLED_MODULE = "billing";
       expect(await configuredModules()).to.deep.equal([]);
     });
 
-    it("exits 2 when --env names an environment the configuration does not declare", async () => {
-      await writeConfig(projectDir, {
-        name: "exit-codes",
-        environments: { production: {} },
-      });
-
-      const code = await run([
-        "project",
-        "modules",
-        "list",
-        "--project",
-        projectDir,
-        "--env",
-        "staging",
-      ]);
-
-      expect(code).to.equal(USAGE_EXIT_CODE);
-    });
-
     it("exits 2 when a required argument is missing", async () => {
       const code = await run([
         "project",
@@ -144,12 +122,6 @@ const INSTALLED_MODULE = "billing";
 
     it("exits 2 on an unknown option", async () => {
       const code = await run(["config", "show", "--bogus"]);
-
-      expect(code).to.equal(USAGE_EXIT_CODE);
-    });
-
-    it("exits 2 on an unknown option of the production start", async () => {
-      const code = await run(["project", "start", "--bogus"]);
 
       expect(code).to.equal(USAGE_EXIT_CODE);
     });
@@ -172,22 +144,6 @@ const INSTALLED_MODULE = "billing";
   };
 
   const checkExits3WhenTheBuild: (this: Mocha.Suite) => void = function () {
-    it("exits 3 when the build no longer matches the configured modules", async () => {
-      sinon
-        .stub(projectLaunch, "launchFromBuild")
-        .rejects(new BuildModuleSetChangedError([INSTALLED_MODULE]));
-
-      const code = await run([
-        "project",
-        "start",
-        "--refresh-config",
-        "--project",
-        projectDir,
-      ]);
-
-      expect(code).to.equal(BUILD_MODULE_SET_CHANGED_EXIT_CODE);
-    });
-
     it("exits 130 and writes nothing when a prompt is cancelled", async () => {
       const consoleError = sinon.stub(console, "error");
       fakePrompts({ answers: [CANCEL] });

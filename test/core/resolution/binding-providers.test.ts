@@ -2,6 +2,8 @@ import { expect } from "chai";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 
+import { COMPILE_ONCE } from "../../helpers/typescript-child";
+
 const RESOLUTION = path.resolve(__dirname, "../../../src/core/resolution");
 
 describe("the default provider of an interface", () => {
@@ -15,7 +17,7 @@ process.stdout.write(table.defaultProvider("db"));`;
     const defaultIn = (locale: string) =>
       execFileSync(
         process.execPath,
-        ["--require", "ts-node/register", "--eval", script],
+        ["--require", COMPILE_ONCE, "--eval", script],
         { encoding: "utf8", env: { ...process.env, LC_ALL: locale } },
       );
 

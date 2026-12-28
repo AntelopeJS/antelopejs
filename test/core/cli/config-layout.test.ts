@@ -4,6 +4,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { readConfig, writeConfig } from "../../../src/cli";
+import { textWidth } from "../../../src/core/output";
 import { cleanupTempDir, makeTempDir, readText } from "../../helpers/temp";
 import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
 import { oxfmt as oxfmtFile, oxfmtAll } from "../../helpers/oxfmt";
@@ -24,6 +25,7 @@ const PLANES: readonly (readonly [
 const LAST_FITTING_PAD = 58;
 const PROBES_PER_FILE = 8192;
 const TOKENS = [
+  "\\",
   "नमस्ते दुनिया",
   "क्षमा",
   "مرحبا",
@@ -115,19 +117,31 @@ function firstDifference(written: string, formatted: string): string {
         JSON.stringify(formattedLines.slice(index, index + 2));
 }
 
-/**
- * A module config holding each of `texts` behind every dash padding that can
- * put its end at column 80, for any width up to three columns per code point.
- */
-function boundaryProbes(texts: readonly string[]): Partial<AntelopeConfig> {
-  const entries = texts.flatMap((text, index) => {
-    const widest = 3 * Array.from(text).length;
-    return Array.from({ length: widest + 1 }, (_, offset) => {
-      const pad = Math.max(LAST_FITTING_PAD - widest + offset, 2);
+/** Every padding that can put the end of `text` at column 80, for any width up to three columns per code point. */
+function everyPadding(text: string): number[] {
+  const widest = 3 * Array.from(text).length;
+  return Array.from({ length: widest + 1 }, (_, offset) =>
+    Math.max(LAST_FITTING_PAD - widest + offset, 2),
+  );
+}
+
+/** The paddings that end `text` at column 80 and one past it as the writer measures it: a formatter that measures it wider breaks the first line, a narrower one joins the second. */
+function writerBoundary(text: string): number[] {
+  const fitting = LAST_FITTING_PAD - textWidth(text);
+  return [fitting, fitting + 1];
+}
+
+/** A module config holding each of `texts` behind the dash paddings `paddingsOf` gives. */
+function boundaryProbes(
+  texts: readonly string[],
+  paddingsOf: (text: string) => number[],
+): Partial<AntelopeConfig> {
+  const entries = texts.flatMap((text, index) =>
+    paddingsOf(text).map((pad) => {
       const key = `k${index.toString(16).padStart(6, "0")}${pad}`;
       return [key, ["-".repeat(pad - 2) + text]] as const;
-    });
-  });
+    }),
+  );
   return {
     name: "app",
     modules: { app: { config: Object.fromEntries(entries) } },
@@ -250,7 +264,6 @@ const initModule = (): Partial<AntelopeConfig> => ({
 
 const CASES = {
   "a new project": { name: "my-project", modules: {} },
-  "a template's local module": localModule(["src"]),
   "an array too wide for its line": localModule([LONG, "lib"]),
   "a string too wide for its key's line": {
     name: "app",
@@ -319,7 +332,7 @@ describe("antelope.config.ts written by the CLI", () => {
     const sources: string[] = [];
     for (let start = 0; start < codePoints.length; start += PROBES_PER_FILE) {
       const probes = codePoints.slice(start, start + PROBES_PER_FILE);
-      sources.push(await writtenConfig(boundaryProbes(probes)));
+      sources.push(await writtenConfig(boundaryProbes(probes, writerBoundary)));
     }
     const formatted = oxfmtAll(sources, "antelope.config.ts");
     expect(
@@ -328,7 +341,7 @@ describe("antelope.config.ts written by the CLI", () => {
   });
 
   it("measures emoji sequences, flags and joined scripts the way oxfmt does", async () => {
-    const source = await writtenConfig(boundaryProbes(TOKENS));
+    const source = await writtenConfig(boundaryProbes(TOKENS, everyPadding));
     expect(firstDifference(source, oxfmt(source))).to.equal("");
   });
 
