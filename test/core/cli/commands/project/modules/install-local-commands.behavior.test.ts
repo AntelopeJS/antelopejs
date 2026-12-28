@@ -21,19 +21,21 @@ import {
 import {
   cleanupTempDir,
   makeTempDir,
+  readText,
   writeJson,
 } from "../../../../../helpers/temp";
 import { rejectionOf } from "../../../fixtures";
 import { stubTaskOutput } from "./install-fixtures";
 
 const RUN_ONCE_COMMAND = `node -e "require('node:fs').mkdirSync('installed')"`;
+const COUNT_RUN_COMMAND = `node -e "require('node:fs').appendFileSync('runs', '1')"`;
 const INTERFACE = "@test-scope/interface-auth";
 const WRITE_INTERFACE_COPY = `
 const fs = require("node:fs");
 const path = require("node:path");
 const folder = path.join(process.cwd(), "node_modules", ${JSON.stringify(INTERFACE)});
 fs.mkdirSync(folder, { recursive: true });
-fs.writeFileSync(path.join(folder, "package.json"), JSON.stringify({ name: ${JSON.stringify(INTERFACE)}, version: process.argv[2], main: "index.js" }));
+fs.writeFileSync(path.join(folder, "package.json"), JSON.stringify({ name: ${JSON.stringify(INTERFACE)}, version: process.argv[2] ?? process.env.AJS_TEST_COPY, main: "index.js" }));
 fs.writeFileSync(path.join(folder, "index.js"), "module.exports = {};");
 `;
 
@@ -92,6 +94,29 @@ async function writeProjectWithEnvironmentCommands(projectFolder: string) {
     },
     environments: { a: { modules: { provider: provider("0.1.0") } }, b: {} },
   });
+}
+
+/**
+ * The same copies as {@link writeProjectWithEnvironmentCommands}, from one
+ * command that reads a variable the configuration sets for each environment.
+ */
+async function writeProjectWithEnvironmentVariable(projectFolder: string) {
+  await writeProjectWithEnvironmentCommands(projectFolder);
+  const config: AntelopeConfig = {
+    name: "proj",
+    modules: {
+      provider: localModule("./provider", "node ../write-interface-copy.js"),
+      consumer: localModule("./consumer", copyCommand("0.0.9")),
+    },
+    environments: { a: {}, b: {} },
+  };
+  await writeFile(
+    path.join(projectFolder, "antelope.config.ts"),
+    `export default ({ env }) => {
+  process.env.AJS_TEST_COPY = env === "a" ? "0.1.0" : "0.0.9";
+  return ${JSON.stringify(config)};
+};\n`,
+  );
 }
 
 /**
@@ -227,6 +252,40 @@ describe("project modules install behavior: runs a local module's install comman
     expect(output.summary.firstCall.args[0]).to.deep.include({
       headline: "All interfaces are implemented",
     });
+  });
+
+  it("runs the commands once per environment, not again for the check, when every environment has the same ones", async () => {
+    writeJson(path.join(projectFolder, "app", "package.json"), {
+      name: "app",
+      version: "1.0.0",
+      main: "index.js",
+    });
+    await writeConfig(projectFolder, {
+      name: "proj",
+      modules: { app: localModule("./app", COUNT_RUN_COMMAND) },
+      environments: { production: {} },
+    });
+
+    await cmdInstall().parseAsync(["node", "test", "--project", projectFolder]);
+
+    expect(readText(path.join(projectFolder, "app", "runs"))).to.equal("11");
+  });
+
+  it("checks each environment against its own install when only a variable the configuration sets differs", async () => {
+    sinon.stub(process, "env").value({ ...process.env });
+    await writeProjectWithEnvironmentVariable(projectFolder);
+
+    const failure = await rejectionOf(
+      cmdInstall().parseAsync(["node", "test", "--project", projectFolder]),
+    );
+
+    assert.ok(failure instanceof InterfaceResolutionError);
+    expect(
+      failure.conflicts.rangeConflicts.map((conflict) => [
+        conflict.moduleId,
+        conflict.canonical.version,
+      ]),
+    ).to.deep.equal([["consumer", "0.1.0"]]);
   });
 
   it("checks each environment against what its own install commands install", async () => {

@@ -215,6 +215,19 @@ async function analyzeConfig(
   };
 }
 
+/**
+ * The local modules of an environment with their install commands, and the
+ * variables those commands get: a configuration function can set them.
+ */
+function localInstalls(config: LoadedConfig): string {
+  return JSON.stringify([
+    process.env,
+    Object.values(config.modules)
+      .map(({ source }) => source)
+      .filter(({ type }) => type === "local" || type === "local-folder"),
+  ]);
+}
+
 interface InstallContext {
   options: InstallOptions;
   prompter: Prompter;
@@ -224,6 +237,8 @@ interface InstallContext {
   loader: ConfigLoader;
   registry: DownloaderRegistry;
   locks: ModuleLockStore;
+  /** The distinct {@link localInstalls} of the analyzed environments. */
+  installs: Set<string>;
   modulesToInstall: ModuleToInstall[];
   unresolvedImportCount: number;
   unimplementedImportCount: number;
@@ -255,6 +270,7 @@ async function createInstallContext(
     loader: new ConfigLoader(fs),
     registry: createModuleRegistry(locks, "record", fs),
     locks,
+    installs: new Set(),
     modulesToInstall: [],
     unresolvedImportCount: 0,
     unimplementedImportCount: 0,
@@ -277,6 +293,7 @@ async function analyzeEnvironment(
 ): Promise<UnresolvedImport[]> {
   const { options, registry, fs } = context;
   const config = await context.loader.load(options.project, env);
+  context.installs.add(localInstalls(config));
   const cache = await openModuleCache(options.project, config);
   let analysis: ConfigAnalyze;
   try {
@@ -510,7 +527,9 @@ export async function installModules(options: InstallOptions): Promise<void> {
     ...options,
     environments,
     command: INSTALL_COMMAND,
-    installCommands: environments.length > 1,
+    installCommands:
+      environments.length > 1 &&
+      (context.installs.size > 1 || outcome.added > 0),
   });
   getProcessUi().summary({
     headline: installHeadline(context, outcome),
