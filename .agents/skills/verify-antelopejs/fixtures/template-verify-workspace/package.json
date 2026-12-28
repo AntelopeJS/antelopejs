@@ -13,7 +13,7 @@
     "@antelopejs/interface-core": "~0.5.6"
   },
   "devDependencies": {
-    "@types/node": "22.20.7",
+    "@types/node": "24.19.5",
     "antelopejs-sync": "file:tools/sync",
     "typescript": "5.9.3"
   },
