@@ -132,29 +132,35 @@ export function mapArtifactModuleEntries(
   });
 }
 
-function createMissingBuildError(projectFolder: string): CliError {
-  const buildPath = path.relative(
-    path.resolve(projectFolder),
-    getBuildArtifactPath(projectFolder),
-  );
-  const messagePath =
-    buildPath && buildPath.length > 0
-      ? buildPath
-      : ".antelope/build/build.json";
-  return new CliError({
-    title: `No build found at ${messagePath}`,
-    fixes: [BUILD_MISSING_REBUILD_HINT],
-  });
-}
-
+/**
+ * Reads the project's build artifact.
+ *
+ * @throws CliError when there is no `build.json`, or when it cannot be read or
+ * is not a build artifact, with the reason.
+ */
 export async function readBuildArtifactOrThrow(
   projectFolder: string,
   fs: IFileSystem,
 ): Promise<BuildArtifact> {
   try {
     return await readBuildArtifact(projectFolder, fs);
-  } catch {
-    throw createMissingBuildError(projectFolder);
+  } catch (error) {
+    const buildPath = getBuildArtifactPath(projectFolder);
+    const shownPath = path.relative(path.resolve(projectFolder), buildPath);
+    if (!(await fs.exists(buildPath))) {
+      throw new CliError({
+        title: `No build found at ${shownPath}`,
+        fixes: [BUILD_MISSING_REBUILD_HINT],
+      });
+    }
+    throw new CliError(
+      {
+        title: `The build at ${shownPath} cannot be used`,
+        reason: error instanceof Error ? error.message : String(error),
+        fixes: [BUILD_MISSING_REBUILD_HINT],
+      },
+      { cause: error },
+    );
   }
 }
 

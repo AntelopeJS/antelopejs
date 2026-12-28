@@ -1,9 +1,10 @@
 import { Logging } from "@antelopejs/interface-core/logging";
 import { expect } from "chai";
 import assert from "node:assert/strict";
+import path from "node:path";
 import sinon from "sinon";
 import { NodeFileSystem } from "../../../src/core/filesystem";
-import { describeFailure } from "../../../src/core/output";
+import { CliError, describeFailure } from "../../../src/core/output";
 import { manifestFixture } from "../../helpers/module-fixtures";
 
 import type {
@@ -402,16 +403,25 @@ describe("readBuildArtifactOrThrow on a build file of the wrong shape", () => {
     }
   }
 
-  function noBuildFound(read: BuildArtifact | Error): boolean {
-    return read instanceof Error && read.message.includes("No build found");
+  function refusalReason(read: BuildArtifact | Error): string | undefined {
+    assert.ok(read instanceof CliError);
+    expect(read.problem.title).to.equal(
+      `The build at ${path.join(".antelope", "build", "build.json")} cannot be used`,
+    );
+    expect(read.problem.fixes).to.deep.equal([
+      "Run 'ajs project build --env <env>' first.",
+    ]);
+    return read.problem.reason;
   }
 
-  it("reports a build file that is not an artifact as a missing build", async () => {
-    expect(noBuildFound(await readStored('{"version":"1"}'))).to.equal(true);
-    expect(noBuildFound(await readStored("[]"))).to.equal(true);
+  it("says why a build file that is not an artifact cannot be used", async () => {
+    expect(refusalReason(await readStored('{"version":"1"}'))).to.include(
+      "buildTime",
+    );
+    expect(refusalReason(await readStored('{"version":'))).to.include("JSON");
   });
 
-  it("reports a module entry whose paths are not a list as a missing build", async () => {
+  it("names the paths of a module entry that are not a list", async () => {
     const entry = createBuildModuleEntry();
     const stored = createArtifact({});
     const text = JSON.stringify({
@@ -419,10 +429,12 @@ describe("readBuildArtifactOrThrow on a build file of the wrong shape", () => {
       modules: { alpha: { ...entry, paths: "src" } },
     });
 
-    expect(noBuildFound(await readStored(text))).to.equal(true);
+    expect(refusalReason(await readStored(text))).to.include(
+      "modules.alpha.paths",
+    );
   });
 
-  it("reports a module entry without a manifest as a missing build", async () => {
+  it("refuses a module entry without a manifest", async () => {
     const entry = Object.fromEntries(
       Object.entries(createBuildModuleEntry()).filter(
         ([key]) => key !== "manifest",
@@ -433,7 +445,7 @@ describe("readBuildArtifactOrThrow on a build file of the wrong shape", () => {
       modules: { alpha: entry },
     });
 
-    expect(noBuildFound(await readStored(text))).to.equal(true);
+    expect(refusalReason(await readStored(text))).to.be.a("string");
   });
 
   it("reads back a full artifact the build wrote", async () => {

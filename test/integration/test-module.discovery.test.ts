@@ -129,6 +129,25 @@ describe("the tests that TestModule runs", () => {
     expect(log).to.have.members(["a", "z"]);
   });
 
+  it("are found once through links that lead back to a folder above them", async () => {
+    writeFiles(root, {
+      ...provider("mine", [], { test: "antelope.test.config.ts" }),
+      "mine/test/a.test.js": `it("a", () => { ${LOG}.push("a"); });`,
+    });
+    for (const link of ["loop", "other-loop"]) {
+      symlinkSync(
+        path.join(root, "mine"),
+        path.join(root, "mine", "test", link),
+        "junction",
+      );
+    }
+
+    const failures = await runTestsOfMine({ mine: local("./") });
+
+    expect(failures).to.equal(0);
+    expect(log).to.deep.equal(["a"]);
+  });
+
   it("come from an absolute test folder", async () => {
     writeFiles(root, {
       ...provider("mine", [], { test: "antelope.test.config.ts" }),

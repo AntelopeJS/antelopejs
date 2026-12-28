@@ -105,10 +105,6 @@ export function describeUnprovidedCycle(
   return `Module '${moduleId}' cannot import ${imported}: the interfaces ${cycle.join(PATH_SEPARATOR)} depend on each other and no module provides any of them.`;
 }
 
-export function describeUnsettledCycle(modules: readonly string[]): string {
-  return `Interface bindings do not settle in the module cycle ${modules.join(", ")}.`;
-}
-
 /** A module that resolved an interface by default among several providers. */
 export interface AmbiguousDefault {
   moduleId: string;

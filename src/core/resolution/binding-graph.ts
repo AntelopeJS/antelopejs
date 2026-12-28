@@ -6,7 +6,6 @@ import {
   describeRunningProviderGone,
   describeRunningRebind,
   describeUnprovidedCycle,
-  describeUnsettledCycle,
 } from "./binding-diagnostics";
 import { connectionOverrides } from "./binding-connections";
 import { InstanceTable } from "./binding-graph-instances";
@@ -26,8 +25,6 @@ import {
   collectUnusedPins,
 } from "./binding-graph-warnings";
 import { compareModuleIds, ProviderTable } from "./binding-providers";
-
-const MAX_CYCLE_ROUNDS = 10;
 
 type Scope = Map<string, InterfaceBinding>;
 type Pins = ReadonlyMap<string, string>;
@@ -192,17 +189,19 @@ class BindingGraphBuilder {
     return candidates;
   }
 
+  /**
+   * Resolves the modules of `component` until a round changes nothing. Every
+   * component gets there: carried bindings only grow, and a module keeps one
+   * per value, source and origin.
+   */
   private settle(component: readonly string[]): void {
-    for (let round = 0; round < MAX_CYCLE_ROUNDS; round += 1) {
-      const before = this.snapshot(component);
-      const nodes = this.nodesOf(component);
+    const nodes = this.nodesOf(component);
+    let before: string;
+    do {
+      before = this.snapshot(component);
       nodes.forEach((node) => this.resolveModule(node));
       nodes.forEach((node) => this.pushDown(node));
-      if (this.snapshot(component) === before) {
-        return;
-      }
-    }
-    this.errors.add(describeUnsettledCycle(component));
+    } while (this.snapshot(component) !== before);
   }
 
   private nodesOf(component: readonly string[]): ModuleNode[] {

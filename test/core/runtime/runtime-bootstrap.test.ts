@@ -316,6 +316,27 @@ function installedBy(register: () => void): BootstrapHandlers {
       expect(thrown).to.be.instanceOf(Error);
       expect(EventEmitter.defaultMaxListeners).to.equal(7);
 
+      let endFirst = () => {};
+      const first = bootstrap.withRaisedMaxListeners(
+        () =>
+          new Promise<void>((resolve) => {
+            endFirst = resolve;
+          }),
+      );
+      let endSecond = () => {};
+      const second = bootstrap.withRaisedMaxListeners(
+        () =>
+          new Promise<void>((resolve) => {
+            endSecond = resolve;
+          }),
+      );
+      endFirst();
+      await first;
+      expect(EventEmitter.defaultMaxListeners).to.equal(50);
+      endSecond();
+      await second;
+      expect(EventEmitter.defaultMaxListeners).to.equal(7);
+
       EventEmitter.defaultMaxListeners = originalMax;
     });
   };

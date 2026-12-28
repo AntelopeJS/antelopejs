@@ -186,6 +186,16 @@ describe("GitDownloader on a real remote", function () {
     expect(await loadLabel({ branch: "docs" })).to.equal("DOCS");
   });
 
+  it("checks out a branch and a tag whose names hold a plus sign", async () => {
+    git(remote, "tag", "v1.0.0+build.5");
+    git(remote, "checkout", "--quiet", "-b", "release+1");
+    commit(remote, "RELEASE");
+    git(remote, "checkout", "--quiet", "main");
+
+    expect(await loadLabel({ branch: "release+1" })).to.equal("RELEASE");
+    expect(await loadLabel({ commit: "v1.0.0+build.5" })).to.equal("A");
+  });
+
   it("runs an install command added to a module whose commit did not change, once", async () => {
     await load({ branch: "main" });
 

@@ -111,7 +111,11 @@ export class Resolver {
   /** Adopts the bindings computed for the loaded modules. */
   setBindings(graph: BindingGraph): void {
     this.bindings = graph;
-    this.instances.update(graph, this.canonicalPackages(), this.fixedRoots());
+    this.instances.update(
+      graph,
+      this.canonicalPackages(),
+      this.fixedRoots(graph),
+    );
   }
 
   resolve(request: string, parent?: ResolverParent): ResolveResult | undefined {
@@ -342,15 +346,15 @@ export class Resolver {
     return canonical;
   }
 
-  private fixedRoots(): Map<string, string> {
+  private fixedRoots(graph: BindingGraph): Map<string, string> {
     const roots = new Map<string, string>();
-    for (const name of this.lifecycleInterfacePackages) {
-      for (const key of this.instances.keysOf(name)) {
-        const provider = this.instances.describe(key)?.provider;
-        const module = provider ? this.modulesById.get(provider) : undefined;
-        if (module?.manifest.manifest.name === name) {
-          roots.set(key, normalizeExistingPath(module.manifest.folder));
-        }
+    for (const [key, { interfaceName, provider }] of graph.instances) {
+      const module = provider ? this.modulesById.get(provider) : undefined;
+      if (
+        this.lifecycleInterfacePackages.has(interfaceName) &&
+        module?.manifest.manifest.name === interfaceName
+      ) {
+        roots.set(key, normalizeExistingPath(module.manifest.folder));
       }
     }
     return roots;
