@@ -16,6 +16,7 @@ import { ExecError, ExecuteCMD, getModuleCacheInstallCommand } from "../output";
 import { type PackageLockPolicy, PackageLocks } from "./package-locks";
 import { manifestToInstall } from "./packed-manifest";
 import { extractPackage, PACKAGE_FOLDER } from "./package-extract";
+import { withProjectRegistries } from "./project-registries";
 import type { DownloaderRegistry } from "./registry";
 import type { CommandRunner } from "./types";
 import {
@@ -32,11 +33,15 @@ export interface PackageDownloaderDeps {
   extract?: (from: string, to: string) => Promise<void>;
   getInstallCommand?: (folder: string) => Promise<string>;
   getTemp?: () => Promise<string>;
+  /** The project whose `.npmrc` names the registries; none by default. */
+  project?: string;
   /** Module locks of the project to replay and record; none by default. */
   lock?: PackageLockPolicy;
 }
 
-type PackageLoaderContext = Required<Omit<PackageDownloaderDeps, "lock">> & {
+type PackageLoaderContext = Required<
+  Omit<PackageDownloaderDeps, "lock" | "project">
+> & {
   locks: PackageLocks;
 };
 
@@ -428,7 +433,7 @@ export function registerPackageDownloader(
   const fs = deps.fs ?? new NodeFileSystem();
   const ctx: PackageLoaderContext = {
     fs,
-    exec: deps.exec ?? ExecuteCMD,
+    exec: withProjectRegistries(deps.exec ?? ExecuteCMD, deps.project, fs),
     extract: deps.extract ?? extractPackage,
     getInstallCommand: deps.getInstallCommand ?? getModuleCacheInstallCommand,
     getTemp: deps.getTemp ?? (() => ModuleCache.getTemp()),

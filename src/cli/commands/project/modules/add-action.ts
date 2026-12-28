@@ -123,7 +123,7 @@ async function createAddContext(
   const antelopeConfig = await loader.load(options.project, environment);
   return {
     options,
-    registry: createModuleRegistry(locks, "record"),
+    registry: createModuleRegistry(options.project, locks, "record"),
     cache: await openModuleCache(options.project, antelopeConfig),
     existingModules: antelopeConfig.modules,
     declaredModules: { ...config.modules, ...environmentConfig.modules },

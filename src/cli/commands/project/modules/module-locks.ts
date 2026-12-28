@@ -49,10 +49,11 @@ function isPackageSource(
 }
 
 /**
- * The downloaders a modules command loads modules with. Package modules use
- * the module locks in `locks` in `mode`.
+ * The downloaders a modules command loads the modules of `project` with.
+ * Package modules use the module locks in `locks` in `mode`.
  */
 export function createModuleRegistry(
+  project: string,
   locks: ModuleLockStore,
   mode: ModuleLockMode,
   fs: NodeFileSystem = new NodeFileSystem(),
@@ -63,6 +64,7 @@ export function createModuleRegistry(
   registerPackageDownloader(registry, {
     fs,
     exec: ExecuteCMD,
+    project,
     lock: { store: locks, mode },
   });
   registerGitDownloader(registry, { fs, exec: ExecuteCMD });
@@ -263,7 +265,11 @@ export async function refreshModuleLocks(
     project,
     store: new ModuleLockStore(project),
     cache: await openModuleCache(project, config),
-    registry: createModuleRegistry(new ModuleLockStore(project), "refresh"),
+    registry: createModuleRegistry(
+      project,
+      new ModuleLockStore(project),
+      "refresh",
+    ),
   };
   const refreshed = await runTask(
     "Resolving module dependencies",

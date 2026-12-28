@@ -23,6 +23,7 @@ export * from "./package-manager";
 export * as packageManagerModule from "./package-manager";
 export * from "./package-json-layout";
 export * from "./package-manager-name";
+export * from "./pnpm-workspace";
 export * from "./prompt";
 export * from "./redact";
 export * from "./symbols";

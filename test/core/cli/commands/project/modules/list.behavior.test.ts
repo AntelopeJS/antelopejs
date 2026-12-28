@@ -56,7 +56,8 @@ const INCOMPLETE_SOURCES = {
 type ModuleListFixture =
   | (typeof MIXED_MODULES)[keyof typeof MIXED_MODULES]
   | (typeof INCOMPLETE_SOURCES)[keyof typeof INCOMPLETE_SOURCES]
-  | (typeof PROTOTYPE_NAMED_SOURCES)[keyof typeof PROTOTYPE_NAMED_SOURCES];
+  | (typeof PROTOTYPE_NAMED_SOURCES)[keyof typeof PROTOTYPE_NAMED_SOURCES]
+  | { source: { type: string; remote: string; branch?: string } };
 
 function stubProject(
   modules: Record<string, ModuleListFixture>,
@@ -119,6 +120,22 @@ describe("project modules list behavior", () => {
       "",
     ]);
     expect(feedback.text).to.equal("ℹ 9 modules in test-project (staging)\n");
+  });
+
+  it("hides the credentials of a git remote, and of a source it cannot read", async () => {
+    const remote = "https://bot:hunter2@git.example.com/org/repo.git";
+    stubProject({
+      billing: { source: { type: "git", remote, branch: "main" } },
+      broken: { source: { type: "gti", remote } },
+    });
+
+    const { result } = await runList([]);
+
+    expect(result.text.split("\n")).to.deep.equal([
+      "billing\tgit\thttps://***@git.example.com/org/repo.git branch main",
+      'broken\tunknown\t{"type":"gti","remote":"https://***@git.example.com/org/repo.git"}',
+      "",
+    ]);
   });
 
   it("lists a source whose type is named like an Object.prototype member as unknown", async () => {

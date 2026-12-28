@@ -1,5 +1,5 @@
 import { expect } from "chai";
-import { renameSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import * as fsPromises from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -68,7 +68,7 @@ import {
           });
 
           sinon
-            .stub(command, "ExecuteCMD")
+            .stub(command, "ExecuteFile")
             .resolves({ code: 0, stdout: "", stderr: "" });
 
           const manifest = await gitOps.loadManifestFromGit(gitUrl);
@@ -95,7 +95,7 @@ import {
         try {
           const gitOps = await loadGitOps();
           sinon
-            .stub(command, "ExecuteCMD")
+            .stub(command, "ExecuteFile")
             .resolves({ code: 1, stdout: "", stderr: "fail" });
 
           let caught: unknown;
@@ -117,7 +117,7 @@ import {
         const restoreHome = redirectHome(homeDir);
         try {
           const gitOps = await loadGitOps();
-          const execStub = sinon.stub(command, "ExecuteCMD");
+          const execStub = sinon.stub(command, "ExecuteFile");
           execStub.onFirstCall().resolves({ code: 0, stdout: "", stderr: "" });
           execStub
             .onSecondCall()
@@ -142,7 +142,7 @@ import {
         const restoreHome = redirectHome(homeDir);
         try {
           const gitOps = await loadGitOps();
-          const execStub = sinon.stub(command, "ExecuteCMD");
+          const execStub = sinon.stub(command, "ExecuteFile");
           execStub.onCall(0).resolves({ code: 0, stdout: "", stderr: "" });
           execStub.onCall(1).resolves({ code: 0, stdout: "", stderr: "" });
           execStub
@@ -238,5 +238,85 @@ describe("Cached catalog", function () {
 
     expect(names).to.deep.equal([TEMPLATE_NAME]);
     expect(stderr).to.include(url).and.to.include("may be out of date");
+  });
+});
+
+describe("Git operations on a catalog whose values hold shell syntax", () => {
+  let root: string;
+  let marker: string;
+  let restoreHome: () => void;
+
+  const withShellCommand = (value: string) =>
+    `${value} & echo probe > ${marker} `;
+
+  beforeEach(() => {
+    root = makeTempDir("ajs-catalog-");
+    marker = path.join(makeTempDir("ajs-marker-"), "marker");
+    restoreHome = isolateHome(root);
+  });
+
+  afterEach(() => {
+    restoreHome();
+    cleanupTempDir(root);
+    cleanupTempDir(path.dirname(marker));
+  });
+
+  it("runs none of it from an interface folder", async () => {
+    const catalog = `file://${buildRegistry(root)}`;
+
+    await gitOperationsModule
+      .loadInterfacesFromGit(catalog, [withShellCommand("foo")])
+      .catch(() => undefined);
+    expect(existsSync(marker)).to.equal(false);
+  });
+
+  for (const field of ["branch", "repository"] as const) {
+    it(`runs none of it from the ${field} of a template`, async () => {
+      buildRegistry(root);
+      const template = {
+        name: "tpl",
+        repository: path.join(root, "template"),
+        branch: "main",
+      };
+
+      await gitOperationsModule
+        .copyTemplate(
+          { ...template, [field]: withShellCommand(template[field]) },
+          path.join(root, "project"),
+        )
+        .catch(() => undefined);
+
+      expect(existsSync(marker)).to.equal(false);
+    });
+  }
+
+  it("runs none of it from the catalog address", async () => {
+    const catalog = `file://${buildRegistry(root)}`;
+
+    await gitOperationsModule
+      .loadManifestFromGit(withShellCommand(catalog))
+      .catch(() => undefined);
+
+    expect(existsSync(marker)).to.equal(false);
+  });
+
+  it("reads a catalog and copies a template whose paths hold a space", async () => {
+    const spaced = path.join(root, "my catalogs");
+    mkdirSync(spaced);
+    const catalog = buildRegistry(spaced);
+    const project = path.join(root, "project");
+
+    const manifest = await gitOperationsModule.loadManifestFromGit(catalog);
+    await gitOperationsModule.copyTemplate(
+      {
+        name: "tpl",
+        repository: path.join(spaced, "template"),
+        branch: "main",
+      },
+      project,
+    );
+
+    expect(manifest.projectTemplates).to.have.length(1);
+    expect(existsSync(path.join(project, "package.json"))).to.equal(true);
   });
 });

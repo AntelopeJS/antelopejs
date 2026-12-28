@@ -64,6 +64,7 @@ export async function createLoaderContext(
   localFolder.registerLocalFolderDownloader(registry, { fs, installCommands });
   packageDownloader.registerPackageDownloader(registry, {
     fs,
+    project: config.projectFolder,
     lock: { store: locks, mode: config.moduleLocks ?? "record" },
   });
   git.registerGitDownloader(registry, { fs });

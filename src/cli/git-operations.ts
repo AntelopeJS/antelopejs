@@ -4,8 +4,9 @@ import { homedir } from "node:os";
 import path from "node:path";
 
 import {
+  type CommandResult,
   ExecError,
-  ExecuteCMD,
+  ExecuteFile,
   getProcessUi,
   remoteFolderName,
 } from "../core/output";
@@ -25,10 +26,18 @@ export type {
 } from "./catalog-manifest";
 import { acquireLock } from "./lock";
 
-async function runGitCommand(command: string, cwd: string): Promise<void> {
-  const result = await ExecuteCMD(command, { cwd });
+/**
+ * Runs git with `args` as separate arguments and no shell, since a catalog
+ * names the repositories, branches and folders among them.
+ */
+function execGit(args: string[], cwd: string): Promise<CommandResult> {
+  return ExecuteFile("git", args, { cwd });
+}
+
+async function runGitCommand(args: string[], cwd: string): Promise<void> {
+  const result = await execGit(args, cwd);
   if (result.code !== 0) {
-    throw new ExecError({ ...result, command });
+    throw new ExecError({ ...result, command: ["git", ...args].join(" ") });
   }
 }
 
@@ -38,17 +47,26 @@ async function setupGit(
   folderName: string,
   branch?: string,
 ) {
-  const branchArgument = branch ? `--branch ${branch} ` : "";
   await runGitCommand(
-    `git clone --filter=blob:none --no-checkout --depth 1 --sparse ${branchArgument}${git} ${folderName}`,
+    [
+      "clone",
+      "--filter=blob:none",
+      "--no-checkout",
+      "--depth=1",
+      "--sparse",
+      ...(branch ? [`--branch=${branch}`] : []),
+      "--",
+      git,
+      folderName,
+    ],
     cachePath,
   );
   const folderPath = path.join(cachePath, folderName);
   await runGitCommand(
-    "git sparse-checkout add manifest.json --skip-checks",
+    ["sparse-checkout", "add", "manifest.json", "--skip-checks"],
     folderPath,
   );
-  await runGitCommand("git checkout", folderPath);
+  await runGitCommand(["checkout"], folderPath);
 }
 
 const reportedStaleCatalogs = new Set<string>();
@@ -70,10 +88,13 @@ function reportStaleCatalog(git: string): void {
  */
 async function updateGit(folderPath: string, branch = "HEAD"): Promise<void> {
   await runGitCommand(
-    `git --git-dir=.git fetch --depth 1 origin ${branch}`,
+    ["--git-dir=.git", "fetch", "--depth=1", "--", "origin", branch],
     folderPath,
   );
-  await runGitCommand("git --git-dir=.git reset --hard FETCH_HEAD", folderPath);
+  await runGitCommand(
+    ["--git-dir=.git", "reset", "--hard", "FETCH_HEAD"],
+    folderPath,
+  );
 }
 
 async function loadGit(git: string, branch?: string): Promise<string> {
@@ -179,13 +200,13 @@ export async function loadInterfacesFromGit(
   try {
     const folderPath = await loadGit(git);
 
-    const sparseCheckoutPaths = interfaces
-      .map((interface_) => `interfaces/${interface_}/manifest.json`)
-      .join(" ");
+    const sparseCheckoutPaths = interfaces.map(
+      (interface_) => `interfaces/${interface_}/manifest.json`,
+    );
 
-    await ExecuteCMD(
-      `git sparse-checkout add ${sparseCheckoutPaths} --skip-checks`,
-      { cwd: folderPath },
+    await execGit(
+      ["sparse-checkout", "add", ...sparseCheckoutPaths, "--skip-checks"],
+      folderPath,
     );
 
     const interfacesInfo: Record<string, InterfaceInfo> = {};
@@ -232,22 +253,22 @@ function scaffoldSparsePatterns(): string {
 
 export async function copyTemplate(template: Template, distPath: string) {
   mkdirSync(distPath, { recursive: true });
-  await ExecuteCMD("git init", {
-    cwd: distPath,
-  });
-
-  await ExecuteCMD(`git remote add origin ${template.repository}`, {
-    cwd: distPath,
-  });
-
-  await ExecuteCMD(
-    `git fetch --depth 1 --no-tags origin +refs/heads/${template.branch}:refs/remotes/origin/${template.branch}`,
-    { cwd: distPath },
-  ).catch(() => ExecuteCMD("git fetch", { cwd: distPath }));
-
-  await ExecuteCMD("git config core.sparseCheckout true", {
-    cwd: distPath,
-  });
+  await execGit(["init"], distPath);
+  await execGit(
+    ["remote", "add", "--", "origin", template.repository],
+    distPath,
+  );
+  await execGit(
+    [
+      "fetch",
+      "--depth=1",
+      "--no-tags",
+      "origin",
+      `+refs/heads/${template.branch}:refs/remotes/origin/${template.branch}`,
+    ],
+    distPath,
+  ).catch(() => execGit(["fetch"], distPath));
+  await execGit(["config", "core.sparseCheckout", "true"], distPath);
   const gitInfo = path.join(distPath, ".git", "info");
   mkdirSync(gitInfo, { recursive: true });
   writeFileSync(
@@ -255,9 +276,7 @@ export async function copyTemplate(template: Template, distPath: string) {
     scaffoldSparsePatterns(),
   );
 
-  await ExecuteCMD(`git reset --hard origin/${template.branch}`, {
-    cwd: distPath,
-  });
+  await execGit(["reset", "--hard", `origin/${template.branch}`], distPath);
 
   rmSync(path.join(distPath, ".git"), { recursive: true, force: true });
 }

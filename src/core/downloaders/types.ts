@@ -6,7 +6,7 @@ export interface CommandResult {
 
 export type CommandRunner = (
   command: string,
-  options: { cwd?: string },
+  options: { cwd?: string; env?: NodeJS.ProcessEnv },
 ) => Promise<CommandResult>;
 
 export interface DebugLogger {

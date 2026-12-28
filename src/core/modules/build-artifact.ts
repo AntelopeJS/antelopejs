@@ -4,6 +4,7 @@ import type {
 } from "@antelopejs/interface-core/config";
 import crypto from "node:crypto";
 import path from "node:path";
+import { isRegExp } from "node:util/types";
 
 import type { ConfigValue, IFileSystem } from "../../types";
 import {
@@ -21,6 +22,7 @@ import {
   anyValue,
   type FieldCheck,
   flag,
+  isObject,
   isObjectOrNull,
   isString,
   leaf,
@@ -41,6 +43,7 @@ const HASH_SEPARATOR = "\n--antelope-build-hash--\n";
 const JSON_INDENT = 2;
 const TEMP_EXTENSION = ".tmp";
 const STALE_TEMP_MS = 60_000;
+const REGEXP_KEY = "$regexp";
 
 export interface BuildPathEntry {
   key: string;
@@ -107,12 +110,35 @@ function isRawProjectConfig(
   return isObjectOrNull(value) && value !== null;
 }
 
+/**
+ * A `JSON.stringify` replacer that writes a RegExp, which JSON turns into
+ * `{}`, as `{ "$regexp": [source, flags] }`.
+ */
+function storeRegExp(_key: string, value: ConfigValue): ConfigValue {
+  return isRegExp(value)
+    ? { [REGEXP_KEY]: [value.source, value.flags] }
+    : value;
+}
+
+/** The `JSON.parse` reviver that reads back what {@link storeRegExp} wrote. */
+function restoreRegExp(_key: string, value: ConfigValue): ConfigValue {
+  const stored = isObject(value) ? value[REGEXP_KEY] : undefined;
+  if (!Array.isArray(stored)) {
+    return value;
+  }
+  const parts: unknown[] = stored;
+  const [source, flags] = parts;
+  return isString(source) && isString(flags)
+    ? new RegExp(source, flags)
+    : value;
+}
+
 function toStableHashValue(value: ConfigValue): ConfigValue {
   if (Array.isArray(value)) {
     const items: unknown[] = value;
     return items.map((item) => toStableHashValue(item));
   }
-  if (!isRawProjectConfig(value)) {
+  if (!isRawProjectConfig(value) || isRegExp(value)) {
     return value;
   }
   const keys = Object.keys(value).sort();
@@ -126,7 +152,7 @@ function toStableHashValue(value: ConfigValue): ConfigValue {
  * the same string whatever their key insertion order.
  */
 export function toStableJson(value: LoadedConfig | ModuleSource): string {
-  return JSON.stringify(toStableHashValue(value));
+  return JSON.stringify(toStableHashValue(value), storeRegExp);
 }
 
 export function getBuildFolderPath(projectFolder: string): string {
@@ -250,7 +276,7 @@ export async function writeBuildArtifact(
   try {
     await fs.writeFile(
       temp,
-      `${JSON.stringify(artifact, null, JSON_INDENT)}\n`,
+      `${JSON.stringify(artifact, storeRegExp, JSON_INDENT)}\n`,
     );
     await fs.rename(temp, artifactPath);
   } catch (error) {
@@ -349,7 +375,7 @@ export async function readBuildArtifactFile(
   fs: IFileSystem,
 ): Promise<BuildArtifact> {
   const content = await fs.readFileString(artifactPath, "utf-8");
-  const stored: unknown = JSON.parse(content);
+  const stored: unknown = JSON.parse(content, restoreRegExp);
   storedArtifact(stored, "");
   const modules = Object.entries(stored.modules).map(
     ([id, entry]): [string, BuildModuleEntry] => [
