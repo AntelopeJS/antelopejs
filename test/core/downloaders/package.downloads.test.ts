@@ -239,7 +239,7 @@ describe("PackageDownloader", () => {
       await registry.load("/project", cache, source);
       expect.fail("Expected pack failure");
     } catch (err) {
-      expect(err).to.be.instanceOf(Error);
+      expect(String(err)).to.include("npm pack");
     }
   });
 
@@ -351,9 +351,7 @@ describe("PackageDownloader", () => {
     await cache.load();
 
     const registry = new DownloaderRegistry();
-    const execCalls: Array<{ command: string; cwd?: string }> = [];
-    const exec = async (command: string, options: { cwd?: string }) => {
-      execCalls.push({ command, cwd: options?.cwd });
+    const exec = async (command: string) => {
       if (command.startsWith("npm pack")) {
         return { stdout: "pkg-1.0.0.tgz", stderr: "", code: 0 };
       }
@@ -382,7 +380,7 @@ describe("PackageDownloader", () => {
     };
     const result = await registry.load("/project", cache, source);
 
-    expect(result[0].manifest.name).to.equal("pkg");
+    expect(result[0].name).to.equal("pkg");
   });
 });
 

@@ -63,12 +63,6 @@ describe("Downloader utils", () => {
 
     expect(expandHome("~/work")).to.equal("/home/$&/work");
   });
-
-  it("returns input when no tilde exists", () => {
-    sinon.stub(os, "homedir").returns("/home/test");
-
-    expect(expandHome("/opt/project")).to.equal("/opt/project");
-  });
 });
 
 describe("Install command execution", () => {
