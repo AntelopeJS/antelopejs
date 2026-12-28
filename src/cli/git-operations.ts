@@ -263,9 +263,10 @@ export async function copyTemplate(template: Template, distPath: string) {
     cwd: distPath,
   });
 
-  await ExecuteCMD("git fetch", {
-    cwd: distPath,
-  });
+  await ExecuteCMD(
+    `git fetch --depth 1 --no-tags origin +refs/heads/${template.branch}:refs/remotes/origin/${template.branch}`,
+    { cwd: distPath },
+  ).catch(() => ExecuteCMD("git fetch", { cwd: distPath }));
 
   await ExecuteCMD("git config core.sparseCheckout true", {
     cwd: distPath,
