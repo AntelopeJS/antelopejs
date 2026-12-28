@@ -1,3 +1,4 @@
+import "./helpers/compile-once.cjs";
 import "@antelopejs/interface-core/logging";
 
 import { setImmediate as nextCheckPhase } from "node:timers/promises";
