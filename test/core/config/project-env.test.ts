@@ -2,7 +2,7 @@ import eventLog, {
   type Log,
 } from "@antelopejs/interface-core/logging/listener";
 import { expect } from "chai";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import {
@@ -109,5 +109,20 @@ describe("project .env files that are not plain UTF-8 text", () => {
     mkdirSync(path.join(project, ".env"));
 
     expect(() => loadProjectEnv(project)).to.throw(path.join(project, ".env"));
+  });
+
+  it("keeps the variables of the last load while the file cannot be read", () => {
+    const envPath = path.join(project, ".env");
+    writeFileSync(envPath, `${SET_NAME}=1\n`);
+    loadProjectEnv(project);
+    rmSync(envPath);
+    mkdirSync(envPath);
+
+    expect(() => loadProjectEnv(project)).to.throw(envPath);
+    expect(process.env[SET_NAME]).to.equal("1");
+
+    rmSync(envPath, { recursive: true });
+    loadProjectEnv(project);
+    expect(process.env[SET_NAME]).to.equal(undefined);
   });
 });
