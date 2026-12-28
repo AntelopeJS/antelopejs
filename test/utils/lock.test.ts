@@ -11,7 +11,11 @@ describe("Lock Utilities", () => {
 
     afterEach(() => {
       sinon.restore();
-      process.env.HOME = originalHome;
+      if (originalHome === undefined) {
+        delete process.env.HOME;
+      } else {
+        process.env.HOME = originalHome;
+      }
     });
 
     it("ignores unlock failures", async () => {

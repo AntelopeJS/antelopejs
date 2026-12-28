@@ -57,11 +57,16 @@ await runtime.start();
 const greeter = runtime.use("iface-pkg");
 check("use() returns the interface object", hasGreet(greeter.Greeter), true);
 
+/** @type {NodeJS.Timeout | undefined} */
+let hangTimer;
 /** @type {unknown} */
 const greeting = await Promise.race([
   greeter.Greeter.greet("esm"),
-  new Promise((_, reject) => setTimeout(() => reject(new Error("HANG")), 5000)),
+  new Promise((_, reject) => {
+    hangTimer = setTimeout(() => reject(new Error("HANG")), 5000);
+  }),
 ]);
+clearTimeout(hangTimer);
 check(
   "interface call routes to the module implementation",
   greeting,
