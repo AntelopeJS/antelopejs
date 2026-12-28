@@ -321,4 +321,27 @@ describe("buildBindingGraph over generated module graphs", function () {
       parameters,
     );
   });
+
+  it("reports a dependency cycle no module provides instead of overflowing the stack", () => {
+    const spec: Project = {
+      dependencies: tableOf({ i0: ["i1"], i1: ["i0"], i2: [], i3: [] }),
+      modules: new Map(
+        MODULES.map((id) => [
+          id,
+          {
+            implemented: [],
+            disabled: [],
+            uses: id === "m0" ? ["i0"] : [],
+            entries: {},
+            priorities: {},
+          },
+        ]),
+      ),
+    };
+    const graph = buildBindingGraph({
+      interfaces: bindingInterfaces(spec),
+      modules: bindingModules(spec),
+    });
+    assert.ok(graph.errors.length > 0);
+  });
 });
