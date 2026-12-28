@@ -64,8 +64,16 @@ const UNREACHED_REASON =
 const BUMP_REASON =
   "Every module accepts a newer installed copy than the one a launch would share, and the launch fails until each module below gets it:";
 
+/** A bump with the first checked environment that needs it. */
+type EnvironmentBump = InterfaceBump & { environment: string };
+
 function bumpKey(bump: InterfaceBump): string {
-  return JSON.stringify([bump.kind, bump.moduleId, bump.packageName]);
+  return JSON.stringify([
+    bump.kind,
+    bump.moduleId,
+    bump.packageName,
+    bump.kind === "relock" ? bump.source : bump.folder,
+  ]);
 }
 
 function conflictKey(conflict: InterfaceRangeConflict): string {
@@ -77,14 +85,18 @@ function conflictKey(conflict: InterfaceRangeConflict): string {
   ]);
 }
 
+interface EnvironmentsCheck extends ProjectInterfaceCheck {
+  bumps: EnvironmentBump[];
+}
+
 async function checkEnvironments({
   project,
   environments,
   installCommands,
-}: InterfaceCheckOptions): Promise<ProjectInterfaceCheck> {
+}: InterfaceCheckOptions): Promise<EnvironmentsCheck> {
   const unresolved: UnresolvedInterfaceDependency[] = [];
   const conflicts = new Map<string, InterfaceRangeConflict>();
-  const bumps = new Map<string, InterfaceBump>();
+  const bumps = new Map<string, EnvironmentBump>();
   for (const env of environments) {
     const found = await runTask(
       `Checking interface versions in ${env}`,
@@ -98,7 +110,11 @@ async function checkEnvironments({
     found.conflicts.forEach((conflict) =>
       conflicts.set(conflictKey(conflict), conflict),
     );
-    found.bumps.forEach((bump) => bumps.set(bumpKey(bump), bump));
+    for (const bump of found.bumps) {
+      const key = bumpKey(bump);
+      const environment = bumps.get(key)?.environment ?? env;
+      bumps.set(key, { ...bump, environment });
+    }
   }
   return {
     unresolved,
@@ -138,8 +154,8 @@ function fixHint(options: InterfaceCheckOptions): string {
  * its author chose it.
  */
 function isFixable(
-  bump: InterfaceBump,
-): bump is Exclude<InterfaceBump, DependencyBump> {
+  bump: EnvironmentBump,
+): bump is Exclude<EnvironmentBump, DependencyBump> {
   return bump.kind === "relock" || (bump.kind === "range" && bump.required);
 }
 
@@ -149,23 +165,24 @@ function dependencyFix(bump: DependencyBump): string {
 }
 
 function bumpFixes(
-  bumps: InterfaceBump[],
+  bumps: EnvironmentBump[],
   options: InterfaceCheckOptions,
 ): string[] {
-  const relocked = [
-    ...new Set(
-      bumps.filter((bump) => bump.kind === "relock").map((b) => b.moduleId),
-    ),
-  ];
+  const updates = bumps
+    .filter((bump) => bump.kind === "relock")
+    .map(({ moduleId, environment }) =>
+      scopedCommand(`${UPDATE_COMMAND} ${moduleId}`, {
+        ...options,
+        env: environment,
+      }),
+    );
   const dependencies = bumps.filter(
-    (bump): bump is DependencyBump => bump.kind === "dependency",
+    (bump): bump is EnvironmentBump & DependencyBump =>
+      bump.kind === "dependency",
   );
   return [
     ...(bumps.some(isFixable) ? [fixHint(options)] : []),
-    ...relocked.map(
-      (moduleId) =>
-        `Or run ${scopedCommand(`${UPDATE_COMMAND} ${moduleId}`, options)}`,
-    ),
+    ...new Set(updates.map((command) => `Or run ${command}`)),
     ...new Set(dependencies.map(dependencyFix)),
   ];
 }
@@ -256,7 +273,7 @@ async function applyBumps(
     if (bump.kind === "range") {
       ranges.set(bump.folder, [...(ranges.get(bump.folder) ?? []), bump]);
     } else {
-      relocks.set(bump.moduleId, bump);
+      relocks.set(JSON.stringify([bump.moduleId, bump.source]), bump);
     }
   }
   for (const [folder, folderBumps] of ranges) {
@@ -271,7 +288,7 @@ async function applyBumps(
   }
 }
 
-function warnDrift(bumps: InterfaceBump[], options: InterfaceCheckOptions) {
+function warnDrift(bumps: EnvironmentBump[], options: InterfaceCheckOptions) {
   if (bumps.length === 0) {
     return;
   }
@@ -285,7 +302,7 @@ function warnDrift(bumps: InterfaceBump[], options: InterfaceCheckOptions) {
 }
 
 function unreachedFixes(
-  bump: InterfaceBump,
+  bump: EnvironmentBump,
   options: InterfaceCheckOptions,
 ): string[] {
   if (bump.kind === "dependency") {
@@ -295,7 +312,7 @@ function unreachedFixes(
   if (bump.kind === "range") {
     return [
       registry,
-      `Or find what keeps ${bump.packageName} off ${bump.target} in ${displayPath(bump.folder)}, such as an override, a resolution or a dependency that pins another copy, then run ${scopedCommand(`${UPDATE_COMMAND} ${FIX_FLAG}`, options)} again`,
+      `Or find what keeps ${bump.packageName} off ${bump.target} in ${displayPath(bump.folder)}, such as an override, a resolution or a dependency that pins another copy, then run ${scopedCommand(`${UPDATE_COMMAND} ${FIX_FLAG}`, { ...options, env: bump.environment })} again`,
     ];
   }
   return [
@@ -309,7 +326,7 @@ function unreachedFixes(
  * again did not reach the target, so running `--fix` again would not either.
  */
 function unreachedProblem(
-  bumps: InterfaceBump[],
+  bumps: EnvironmentBump[],
   options: InterfaceCheckOptions,
 ): CliProblem {
   return {

@@ -16,6 +16,7 @@ import {
   type Ui,
 } from "../../../../core/output";
 import { isObject, isString } from "../../../../utils";
+import { scopedCommand } from "../../shared/next-steps";
 import { resolveProjectContext } from "../../shared/project-command";
 
 interface ListOptions {
@@ -125,10 +126,14 @@ function renderModuleList(
   modules: ModuleListing[],
   location: string,
   ui: Ui,
+  options: ListOptions,
 ): void {
   if (modules.length === 0) {
     ui.message("info", `No modules in ${location}`);
-    ui.message("hint", `Add one with ${ADD_MODULE_COMMAND}`);
+    ui.message(
+      "hint",
+      `Add one with ${scopedCommand(ADD_MODULE_COMMAND, options)}`,
+    );
     return;
   }
   const rows = modules.map((listing) => ({
@@ -156,7 +161,12 @@ async function listModules(options: ListOptions, ui: Ui): Promise<void> {
     data: modules,
     isJson: options.json,
     render: (target) =>
-      renderModuleList(modules, `${config.name} (${environment})`, target),
+      renderModuleList(
+        modules,
+        `${config.name} (${environment})`,
+        target,
+        options,
+      ),
   });
 }
 

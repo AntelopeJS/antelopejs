@@ -52,24 +52,46 @@ interface RemoveOptions {
   force: boolean;
 }
 
+function isDeclared(module: string, declared: string[]): boolean {
+  return (
+    declared.includes(module) ||
+    declared.includes(`${FOLDER_MODULE_PREFIX}${module}`)
+  );
+}
+
+interface MissingModules {
+  /** Not in the project at all. */
+  unknown: string[];
+  /** Declared by the base configuration, not by the environment. */
+  inherited: string[];
+}
+
 function rejectMissingModules(
-  missingModules: string[],
+  { unknown, inherited }: MissingModules,
   modules: string[],
   envModules: NonNullable<AntelopeConfig["modules"]>,
-  options: RemoveOptions,
+  environment: string,
+  force: boolean,
 ): boolean {
-  if (missingModules.length === modules.length) {
+  const missingCount = unknown.length + inherited.length;
+  if (missingCount < modules.length && (missingCount === 0 || force)) {
+    return false;
+  }
+  if (inherited.length > 0) {
+    error(
+      `Environment ${environment} does not declare ${formatNames(inherited)}`,
+    );
+    info("The base configuration does. Remove them there, without --env");
+  }
+  if (unknown.length === modules.length) {
     error("None of the specified modules are installed in this project.");
     info(`Available modules: ${formatNames(Object.keys(envModules))}`);
-    return true;
-  }
-  if (missingModules.length > 0 && !options.force) {
+  } else if (unknown.length > 0) {
     error(
-      `The following modules are not present in the project: ${formatNames(missingModules)}`,
+      `The following modules are not present in the project: ${formatNames(unknown)}`,
     );
-    return true;
   }
-  return false;
+  return true;
 }
 
 function reportNoOwnModules(environment: string, inherited: string[]): void {
@@ -83,11 +105,19 @@ function reportNoOwnModules(environment: string, inherited: string[]): void {
   );
 }
 
-function reportRemoval(modules: string[], missingModules: string[]): void {
+function reportRemoval(
+  modules: string[],
+  { unknown, inherited }: MissingModules,
+): void {
   modules.forEach((module) => {
     const name = getProcessPalette().bold(module);
-    if (missingModules.includes(module)) {
+    if (unknown.includes(module)) {
       getProcessUi().message("skip", `Skipped ${name}: not in the project`);
+    } else if (inherited.includes(module)) {
+      getProcessUi().message(
+        "skip",
+        `Skipped ${name}: declared in the base configuration`,
+      );
     } else {
       getProcessUi().message("success", `Removed ${name}`);
     }
@@ -113,12 +143,22 @@ export async function projectModulesRemoveCommand(
     return;
   }
   const requested = [...new Set(modules)];
-  const missingModules = requested.filter(
-    (module) =>
-      !Object.hasOwn(envModules, module) &&
-      !Object.hasOwn(envModules, `${FOLDER_MODULE_PREFIX}${module}`),
-  );
-  if (rejectMissingModules(missingModules, requested, envModules, options)) {
+  const own = Object.keys(envModules);
+  const loaded = Object.keys(antelopeConfig.modules);
+  const missingModules = requested.filter((module) => !isDeclared(module, own));
+  const missing = {
+    unknown: missingModules.filter((module) => !isDeclared(module, loaded)),
+    inherited: missingModules.filter((module) => isDeclared(module, loaded)),
+  };
+  if (
+    rejectMissingModules(
+      missing,
+      requested,
+      envModules,
+      environment,
+      options.force,
+    )
+  ) {
     process.exitCode = FAILURE_EXIT_CODE;
     return;
   }
@@ -127,7 +167,7 @@ export async function projectModulesRemoveCommand(
     .filter((module) => !missingModules.includes(module))
     .map((module) => removeModule(envModules, module));
   await writeConfig(options.project, config);
-  reportRemoval(requested, missingModules);
+  reportRemoval(requested, missing);
   await pruneModuleLocks(options.project, config);
   const remainingModules = Object.keys(antelopeConfig.modules).filter(
     (m) => !removedKeys.includes(m),

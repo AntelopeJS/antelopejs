@@ -14,6 +14,7 @@ import {
   type TableColumn,
   type Ui,
 } from "../../../../core/output";
+import { scopedCommand } from "../../shared/next-steps";
 import { resolveProjectContext } from "../../shared/project-command";
 import { moduleCachePath } from "./module-locks";
 
@@ -72,7 +73,7 @@ async function confirmForeign(
   if (!options.foreign) {
     ui.message(
       "hint",
-      `Kept ${pluralize(foreign.length, "foreign lease")}. If those runs are gone, run ${RELEASE_COMMAND} --foreign`,
+      `Kept ${pluralize(foreign.length, "foreign lease")}. If those runs are gone, run ${scopedCommand(`${RELEASE_COMMAND} --foreign`, options)}`,
     );
     return false;
   }

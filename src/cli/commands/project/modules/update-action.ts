@@ -11,6 +11,7 @@ import { NodeFileSystem } from "../../../../core/filesystem";
 import {
   bumpVersionSpec,
   checkOutdatedModules,
+  isUpToDate,
   type OutdatedModule,
 } from "../../../../core/modules";
 import {
@@ -48,15 +49,24 @@ function isPackageSource(source: ModuleSource): source is ModuleSourcePackage {
   return source.type === PACKAGE_SOURCE_TYPE;
 }
 
+/**
+ * Writes the new versions into `envModules`. `fileModules` are the modules as
+ * the configuration file declares them, without the values `envOverrides` read
+ * from the environment of this run, which stay out of the file.
+ */
 function applyUpdates(
   envModules: NonNullable<AntelopeConfig["modules"]>,
   outdated: OutdatedModule[],
-  antelopeModules: Record<string, ExpandedModuleConfig>,
+  fileModules: Record<string, ExpandedModuleConfig>,
 ): void {
-  const configured = new Map(Object.entries(antelopeModules));
+  const configured = new Map(Object.entries(fileModules));
   for (const entry of outdated) {
     const module = configured.get(entry.name);
-    if (!module || !isPackageSource(module.source)) {
+    if (
+      !module ||
+      !isPackageSource(module.source) ||
+      isUpToDate(module.source.version, entry.latest)
+    ) {
       continue;
     }
     envModules[entry.name] = bumpedEntry(
@@ -65,7 +75,7 @@ function applyUpdates(
         : undefined,
       {
         ...module.source,
-        version: bumpVersionSpec(entry.current, entry.latest),
+        version: bumpVersionSpec(module.source.version, entry.latest),
       },
     );
   }
@@ -118,6 +128,7 @@ interface UpdateReport {
   modules: string[];
   outdated: OutdatedModule[];
   checkedCount: number;
+  uncheckedCount: number;
   changedLocks: number;
   keptLocks: number;
   options: UpdateOptions;
@@ -144,17 +155,27 @@ function keptNote(report: UpdateReport): string[] {
   ];
 }
 
+/** The modules npm gave no latest version for, such as `1 module not checked`. */
+function uncheckedNote({ uncheckedCount }: UpdateReport): string[] {
+  return uncheckedCount > 0
+    ? [`${pluralize(uncheckedCount, "module")} not checked`]
+    : [];
+}
+
 function updateHeadline(report: UpdateReport): string {
   const count = pluralize(report.outdated.length, "module");
+  const unchecked = uncheckedNote(report);
   if (report.outdated.length > 0) {
     const { separator } = getProcessUi().symbols;
     return report.options.dryRun
-      ? `Dry run: ${count} can be updated${separator}${TS_CONFIG_FILE} unchanged`
-      : [`${count} updated in ${TS_CONFIG_FILE}`, ...keptNote(report)].join(
-          ", ",
-        );
+      ? `Dry run: ${[`${count} can be updated`, ...unchecked].join(", ")}${separator}${TS_CONFIG_FILE} unchanged`
+      : [
+          `${count} updated in ${TS_CONFIG_FILE}`,
+          ...keptNote(report),
+          ...unchecked,
+        ].join(", ");
   }
-  if (report.checkedCount === 0) {
+  if (report.checkedCount === 0 && report.uncheckedCount === 0) {
     return "Nothing to update: no module comes from npm";
   }
   const checked = `${pluralize(report.checkedCount, "npm module")} checked`;
@@ -164,6 +185,13 @@ function updateHeadline(report: UpdateReport): string {
       : []),
     ...keptNote(report),
   ];
+  if (report.checkedCount === 0) {
+    return [
+      `Could not check ${pluralize(report.uncheckedCount, "npm module")}`,
+      ...outcomes,
+    ].join(", ");
+  }
+  outcomes.push(...unchecked);
   return outcomes.length > 0
     ? `Versions up to date (${checked}), ${outcomes.join(", ")}`
     : `Everything is up to date (${checked})`;
@@ -260,13 +288,23 @@ export async function updateModules(
     return;
   }
 
-  const outdated = await checkOutdatedModules(selectedModules);
+  const { outdated, uncheckedCount } =
+    await checkOutdatedModules(selectedModules);
+  if (uncheckedCount > 0) {
+    process.exitCode = FAILURE_EXIT_CODE;
+  }
   let changedLocks = 0;
   let keptLocks = 0;
   if (!options.dryRun) {
     if (outdated.length > 0) {
+      const fileConfig = await loader.load(
+        options.project,
+        environment,
+        undefined,
+        () => undefined,
+      );
       env.modules ??= {};
-      applyUpdates(env.modules, outdated, antelopeConfig.modules);
+      applyUpdates(env.modules, outdated, fileConfig.modules);
       await assertConfigWritable(options.project, config);
     }
     const refreshed = await refreshModuleLocks(
@@ -292,7 +330,8 @@ export async function updateModules(
   displayResults({
     modules,
     outdated,
-    checkedCount: countPackageModules(selectedModules),
+    checkedCount: countPackageModules(selectedModules) - uncheckedCount,
+    uncheckedCount,
     changedLocks,
     keptLocks,
     options,
