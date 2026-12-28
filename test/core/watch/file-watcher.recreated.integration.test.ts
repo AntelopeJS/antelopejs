@@ -4,8 +4,7 @@ import path from "node:path";
 
 import { expect } from "chai";
 
-import { NodeFileSystem } from "../../../src/core/filesystem";
-import { FileWatcher } from "../../../src/core/runtime";
+import { FileWatcher, ScanFileSystem } from "../../../src/core/runtime";
 import { countFsWatchHandles } from "../../helpers/fs-watch-handles";
 
 const CHANGE_TIMEOUT_MS = 2000;
@@ -55,7 +54,7 @@ describe("FileWatcher Integration with a recreated module folder", () => {
     parentDir = await mkdtemp(path.join(tmpdir(), "ajs-test-"));
     moduleDir = path.join(parentDir, "modules", "test");
     await writeModule(1);
-    watcher = new FileWatcher(new NodeFileSystem());
+    watcher = new FileWatcher(new ScanFileSystem());
     changes = [];
     watcher.onModuleChanged((id) => changes.push(id));
   });
@@ -117,7 +116,7 @@ describe("FileWatcher Integration while waiting for a missing folder", () => {
   const MAX_QUIET_STATS = 20;
   let parentDir: string;
 
-  class SlowCountingFileSystem extends NodeFileSystem {
+  class SlowCountingFileSystem extends ScanFileSystem {
     stats = 0;
 
     constructor(private delayMs = 0) {

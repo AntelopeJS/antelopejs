@@ -18,12 +18,16 @@ import {
   NodeFileSystem,
   WRITE_TEMP_SUFFIX,
 } from "../../../src/core/filesystem";
-import { FileHasher, FileWatcher } from "../../../src/core/runtime";
+import {
+  FileHasher,
+  FileWatcher,
+  ScanFileSystem,
+} from "../../../src/core/runtime";
 import { countFsWatchHandles } from "../../helpers/fs-watch-handles";
 
 const EVENT_SETTLE_MS = 300;
 
-class VanishingFileSystem extends NodeFileSystem {
+class VanishingFileSystem extends ScanFileSystem {
   constructor(private vanishingPaths: string[]) {
     super();
   }
@@ -54,7 +58,7 @@ describe("FileWatcher Integration", () => {
   it("should detect real file changes", async function () {
     this.timeout(5000);
 
-    const watcher = new FileWatcher(new NodeFileSystem());
+    const watcher = new FileWatcher(new ScanFileSystem());
     await watcher.scanModule("test", tempDir);
 
     const changePromise = new Promise<string>((resolve, reject) => {
@@ -110,7 +114,7 @@ describe("FileWatcher Integration", () => {
   it("reloads for a directory created at runtime", async function () {
     this.timeout(5000);
 
-    const watcher = new FileWatcher(new NodeFileSystem());
+    const watcher = new FileWatcher(new ScanFileSystem());
     await watcher.scanModule("test", tempDir);
 
     const changePromise = new Promise<string>((resolve, reject) => {
@@ -139,7 +143,7 @@ describe("FileWatcher Integration", () => {
   it("adopts a file created at runtime so later edits also reload", async function () {
     this.timeout(5000);
 
-    const watcher = new FileWatcher(new NodeFileSystem());
+    const watcher = new FileWatcher(new ScanFileSystem());
     await watcher.scanModule("test", tempDir);
 
     let count = 0;
@@ -207,7 +211,7 @@ describe("FileWatcher Integration with a project root module", () => {
     const watcher = new FileWatcher(fs);
     await watcher.scanModule("project", tempDir);
 
-    const reference = new FileWatcher(new NodeFileSystem());
+    const reference = new FileWatcher(new ScanFileSystem());
     await reference.scanModule("project", tempDir);
     expect(watcher.getModuleSignature("project")).to.equal(
       reference.getModuleSignature("project"),
@@ -222,7 +226,7 @@ describe("FileWatcher Integration with a project root module", () => {
     await symlink(tempDir, path.join(nested, "again"), "junction");
 
     const handlesBefore = countFsWatchHandles();
-    const watcher = new FileWatcher(new NodeFileSystem());
+    const watcher = new FileWatcher(new ScanFileSystem());
     await watcher.scanModule("test", tempDir);
     watcher.startWatching();
     try {
@@ -239,7 +243,7 @@ describe("FileWatcher Integration with a project root module", () => {
     await symlink(tempDir, path.join(moduleDir, "project"), "junction");
 
     const handlesBefore = countFsWatchHandles();
-    const watcher = new FileWatcher(new NodeFileSystem());
+    const watcher = new FileWatcher(new ScanFileSystem());
     await watcher.scanModule("test", moduleDir);
     watcher.startWatching();
     try {
@@ -254,12 +258,12 @@ describe("FileWatcher Integration with a project root module", () => {
       this.skip();
     }
     this.timeout(5000);
-    const reference = new FileWatcher(new NodeFileSystem());
+    const reference = new FileWatcher(new ScanFileSystem());
     await reference.scanModule("test", tempDir);
     const pipe = path.join(tempDir, "events.pipe");
     execFileSync("mkfifo", [pipe]);
 
-    const watcher = new FileWatcher(new NodeFileSystem());
+    const watcher = new FileWatcher(new ScanFileSystem());
     await watcher.scanModule("test", tempDir);
 
     expect(watcher.getModuleSignature("test")).to.equal(
@@ -276,7 +280,7 @@ describe("FileWatcher Integration with a project root module", () => {
     await chmod(locked, 0o000);
     const warn = sinon.stub(console, "warn");
 
-    const watcher = new FileWatcher(new NodeFileSystem());
+    const watcher = new FileWatcher(new ScanFileSystem());
     try {
       await watcher.scanModule("test", tempDir);
       expect(warn.args.flat().join(" ")).to.include(locked);
@@ -285,7 +289,7 @@ describe("FileWatcher Integration with a project root module", () => {
       await chmod(locked, 0o700);
     }
 
-    const readable = new FileWatcher(new NodeFileSystem());
+    const readable = new FileWatcher(new ScanFileSystem());
     await rm(locked, { recursive: true });
     await readable.scanModule("test", tempDir);
     expect(watcher.getModuleSignature("test")).to.equal(
@@ -298,7 +302,7 @@ describe("FileWatcher Integration with a project root module", () => {
     await mkdir(stateDir);
     await writeFile(path.join(stateDir, "dev.json"), "{}");
 
-    const watcher = new FileWatcher(new NodeFileSystem());
+    const watcher = new FileWatcher(new ScanFileSystem());
     watcher.excludePath(stateDir);
     await watcher.scanModule("project", tempDir);
     const baseline = watcher.getModuleSignature("project");
@@ -321,6 +325,68 @@ describe("FileWatcher Integration with a project root module", () => {
   });
 });
 
+describe("FileWatcher Integration with a scan made while watching", () => {
+  let tempDir: string;
+  let file: string;
+  let watcher: FileWatcher;
+
+  beforeEach(async () => {
+    tempDir = await mkdtemp(path.join(tmpdir(), "ajs-test-"));
+    file = path.join(tempDir, "test.js");
+    await writeFile(file, "export const v = 1;");
+    watcher = new FileWatcher(new ScanFileSystem());
+    watcher.startWatching();
+  });
+
+  afterEach(async () => {
+    watcher.stopWatching();
+    await rm(tempDir, { recursive: true, force: true });
+  });
+
+  it("checks a watched file whose folder the scan already watches (fails on a check made only when the folder starts being watched)", async () => {
+    await watcher.scanModule("test", tempDir);
+
+    const seen = new Promise<string>((resolve) => {
+      watcher.watchFile(file, resolve, {
+        readHashes: new Map([[file, "the hash of what the project read"]]),
+      });
+    });
+
+    expect(await seen).to.equal(file);
+  });
+
+  it("leaves out a file it may not read (fails on a scan that keeps the entry of a file it could not hash)", async function () {
+    if (process.platform === "win32" || process.getuid?.() === 0) {
+      this.skip();
+    }
+    const reference = new FileWatcher(new ScanFileSystem());
+    await reference.scanModule("test", tempDir);
+    const locked = path.join(tempDir, "locked.js");
+    await writeFile(locked, "secret", { mode: 0o000 });
+    const warn = sinon.stub(console, "warn");
+
+    try {
+      await watcher.scanModule("test", tempDir);
+      expect(warn.args.flat().join(" ")).to.include(locked);
+    } finally {
+      warn.restore();
+    }
+
+    expect(watcher.getModuleSignature("test")).to.equal(
+      reference.getModuleSignature("test"),
+    );
+  });
+
+  it("opens no watcher once stopped (fails on a scan that goes on watching)", async () => {
+    const baseline = countFsWatchHandles();
+    watcher.stopWatching();
+
+    await watcher.scanModule("test", tempDir);
+
+    expect(countFsWatchHandles()).to.equal(baseline);
+  });
+});
+
 describe("FileWatcher Integration with a module that has no src folder", () => {
   let tempDir: string;
 
@@ -339,7 +405,7 @@ describe("FileWatcher Integration with a module that has no src folder", () => {
     await writeFile(libFile, "export const a = 1;");
     const consoleError = sinon.stub(console, "error");
 
-    const watcher = new FileWatcher(new NodeFileSystem());
+    const watcher = new FileWatcher(new ScanFileSystem());
     try {
       await watcher.scanModule("test", tempDir, ["src", "lib"]);
       const changePromise = new Promise<string>((resolve, reject) => {
@@ -418,7 +484,7 @@ describe("FileWatcher Integration with a deleted watched folder", () => {
 
   it("closes the watchers of a module folder deleted while watching", async function () {
     this.timeout(5000);
-    const watcher = new FileWatcher(new NodeFileSystem());
+    const watcher = new FileWatcher(new ScanFileSystem());
     await watcher.scanModule("test", watchedDir);
     try {
       expect(await changesAfterDeletion(watcher, 1)).to.equal(0);
@@ -429,7 +495,7 @@ describe("FileWatcher Integration with a deleted watched folder", () => {
 
   it("closes the watcher of a project folder deleted while watching", async function () {
     this.timeout(5000);
-    const watcher = new FileWatcher(new NodeFileSystem());
+    const watcher = new FileWatcher(new ScanFileSystem());
     const configPath = path.join(watchedDir, "antelope.config.ts");
     watcher.watchFile(configPath, () => {}, {
       readHashes: new Map([

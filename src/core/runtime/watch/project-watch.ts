@@ -1,6 +1,5 @@
 import path from "node:path";
 
-import type { IFileSystem } from "../../../types";
 import {
   getProjectEnvPath,
   PROJECT_STATE_DIR,
@@ -12,6 +11,7 @@ import { getWatchDirs } from "../module-loading";
 import type { LoaderContext, LoaderContextProvider } from "../runtime-types";
 import { FileHasher } from "./file-hasher";
 import { FileWatcher } from "./file-watcher";
+import { ScanFileSystem } from "./scan-file-system";
 
 /**
  * Hashes `antelope.config.ts` and the project `.env` before the launch reads
@@ -39,11 +39,10 @@ export async function hashRestartFiles(
  * It watches nothing until a scan and `startWatching`.
  */
 export function createProjectWatcher(
-  fs: IFileSystem,
   projectFolder: string,
   loaderContext: LoaderContext,
 ): FileWatcher {
-  const watcher = new FileWatcher(fs);
+  const watcher = new FileWatcher(new ScanFileSystem());
   watcher.excludePath(path.resolve(projectFolder, PROJECT_STATE_DIR));
   watcher.excludePath(path.resolve(projectFolder, loaderContext.cache.path));
   return watcher;
@@ -76,12 +75,11 @@ export async function scanLocalModules(
  * @returns the signature of each local module, by module name.
  */
 export async function hashLocalModules(
-  fs: IFileSystem,
   projectFolder: string,
   loaderContext: LoaderContext,
   manifests: Iterable<ModuleManifest>,
 ): Promise<Map<string, string>> {
-  const watcher = createProjectWatcher(fs, projectFolder, loaderContext);
+  const watcher = createProjectWatcher(projectFolder, loaderContext);
   const scanned = await scanLocalModules(watcher, manifests);
   return new Map(
     scanned.map((name) => [name, watcher.getModuleSignature(name)]),
@@ -96,13 +94,12 @@ export async function hashLocalModules(
  */
 export function recordLocalModules({
   moduleSignatures,
-  project: { dev, fs, loadContext },
+  project: { dev, loadContext },
   request: { projectFolder, options },
 }: {
   moduleSignatures: Map<string, string>;
   project: {
     dev: boolean;
-    fs: IFileSystem;
     loadContext: LoaderContextProvider;
   };
   request: { projectFolder: string; options: { watch?: boolean } };
@@ -112,7 +109,6 @@ export function recordLocalModules({
       return;
     }
     const hashed = await hashLocalModules(
-      fs,
       projectFolder,
       await loadContext(),
       manifests,

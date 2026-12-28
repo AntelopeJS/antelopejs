@@ -23,3 +23,4 @@ export * from "./watch/project-watch";
 export * as watchHotReloadModule from "./watch/hot-reload";
 export * from "./watch/reload-holds";
 export * from "./watch/missing-folders";
+export * from "./watch/scan-file-system";

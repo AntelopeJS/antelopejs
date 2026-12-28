@@ -429,6 +429,52 @@ import { readNow } from "../../helpers/read-hashes";
   });
 }
 
+describe("FileWatcher scan while watching", () => {
+  async function expectScanToSee(
+    change: (fs: InMemoryFileSystem) => Promise<string>,
+  ): Promise<void> {
+    const fs = new InMemoryFileSystem();
+    await fs.writeFile("/mod/dir/a.txt", "old");
+    const watcher = new FileWatcher(fs);
+    const readFile = fs.readFile.bind(fs);
+    const read = sinon.stub(fs, "readFile").callsFake(readFile);
+    read.onFirstCall().callsFake(async (filePath) => {
+      const old = await readFile(filePath);
+      await watcher.handleFileChange(await change(fs));
+      return old;
+    });
+
+    await watcher.scanModule("mod", "/mod");
+
+    const reference = new FileWatcher(fs);
+    await reference.scanModule("mod", "/mod");
+    expect(watcher.getModuleSignature("mod")).to.equal(
+      reference.getModuleSignature("mod"),
+    );
+  }
+
+  it("keeps an edit handled while the scan reads the file (fails on a scan that stores the content it read before)", async () => {
+    await expectScanToSee(async (fs) => {
+      await fs.writeFile("/mod/dir/a.txt", "new");
+      return "/mod/dir/a.txt";
+    });
+  });
+
+  it("forgets a file deleted while the scan reads it (fails on a scan that stores a file whose deletion was handled)", async () => {
+    await expectScanToSee(async (fs) => {
+      await fs.rm("/mod/dir/a.txt");
+      return "/mod/dir/a.txt";
+    });
+  });
+
+  it("forgets a file whose folder is moved away while the scan reads it (fails on a scan that only checks for a change of the file)", async () => {
+    await expectScanToSee(async (fs) => {
+      await fs.rename("/mod/dir", "/away");
+      return "/mod/dir";
+    });
+  });
+});
+
 describe("FileWatcher path spelling", () => {
   it("matches a change reported under another spelling of a scanned path", async () => {
     const fs = new InMemoryFileSystem();

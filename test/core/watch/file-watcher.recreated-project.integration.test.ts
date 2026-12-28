@@ -5,8 +5,7 @@ import path from "node:path";
 
 import { expect } from "chai";
 
-import { NodeFileSystem } from "../../../src/core/filesystem";
-import { FileWatcher } from "../../../src/core/runtime";
+import { FileWatcher, ScanFileSystem } from "../../../src/core/runtime";
 
 const CHANGE_TIMEOUT_MS = 2000;
 const SETTLE_MS = 200;
@@ -48,7 +47,7 @@ describe("FileWatcher Integration with a recreated project folder", () => {
     projectDir = path.join(parentDir, "package", "project");
     configPath = path.join(projectDir, "antelope.config.ts");
     await writeProject("one");
-    watcher = new FileWatcher(new NodeFileSystem());
+    watcher = new FileWatcher(new ScanFileSystem());
   });
 
   afterEach(async () => {
@@ -74,6 +73,7 @@ describe("FileWatcher Integration with a recreated project folder", () => {
   it("still watches the module that holds the recreated folder of a watched file", async () => {
     const changes: string[] = [];
     watcher.onModuleChanged((id) => changes.push(id));
+    watcher.startWatching();
     await watcher.scanModule("outer", path.dirname(projectDir));
     const hashes = watchConfig("one");
     watcher.startWatching();

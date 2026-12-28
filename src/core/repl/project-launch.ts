@@ -67,7 +67,7 @@ async function setupWatching(
     import("../runtime").then((entry) => entry.watchHotReloadModule),
     import("../runtime").then((entry) => entry.moduleLoadingModule),
   ]);
-  const watcher = createProjectWatcher(fs, projectFolder, loaderContext);
+  const watcher = createProjectWatcher(projectFolder, loaderContext);
   const loadedSignatures = new Map(moduleSignatures);
   const hotReload = new HotReload(
     async (moduleId) => {
@@ -135,6 +135,7 @@ async function setupWatching(
   }, SHUTDOWN_PRIORITY_RESOURCES);
   keepRunningThroughFailedReloads(shutdownManager);
 
+  watcher.startWatching();
   const scanned = await scanLocalModules(
     watcher,
     Array.from(manager.getLoadedModules(), ({ module }) => module.manifest),

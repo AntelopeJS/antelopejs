@@ -42,6 +42,8 @@ interface WatchedFile {
 }
 
 const EXCLUDED_WATCH_DIRS = [".git", "node_modules"];
+/** The hash of a file the scan is reading. No content has it. */
+const UNREAD_HASH = "";
 
 function isInsideDir(filePath: string, dirPath: string): boolean {
   const relative = path.relative(dirPath, filePath);
@@ -128,6 +130,9 @@ export class FileWatcher {
     });
     this.watchedFileDirs.add(dir);
     this.watchedDirs.add(dir);
+    if (this.watchers.has(dir)) {
+      this.enqueueChange(dir, resolved);
+    }
   }
 
   /**
@@ -136,6 +141,10 @@ export class FileWatcher {
    * watcher ran reaches its listeners. The missing folder of a watched file is
    * watched again once it exists. A scanned folder that is missing is
    * scanned and watched again once it exists.
+   *
+   * A scan made after this call watches each folder before it reads it, so it
+   * misses no edit made meanwhile. Call this again once the scan ends, to
+   * watch what the scan could not.
    */
   startWatching(): void {
     if (this.stopped) {
@@ -152,24 +161,43 @@ export class FileWatcher {
         continue;
       }
       try {
-        const watcher = watch(dir, (event, filename) => {
-          if (!filename || (event !== "change" && event !== "rename")) {
-            return;
-          }
-          const fileName = Buffer.isBuffer(filename)
-            ? filename.toString()
-            : filename;
-          const filePath = path.join(dir, fileName);
-          this.enqueueChange(dir, filePath);
-        });
-        watcher.on("error", (err) => {
-          console.error(`FileWatcher error for ${dir}:`, err);
-        });
-        this.watchers.set(dir, watcher);
-        this.checkWatchedFilesIn(dir);
+        this.watchDir(dir);
       } catch (err) {
         console.error(`Failed to watch directory ${dir}:`, err);
       }
+    }
+  }
+
+  private watchDir(dir: string): void {
+    const watcher = watch(dir, (event, filename) => {
+      if (!filename || (event !== "change" && event !== "rename")) {
+        return;
+      }
+      const fileName = Buffer.isBuffer(filename)
+        ? filename.toString()
+        : filename;
+      const filePath = path.join(dir, fileName);
+      this.enqueueChange(dir, filePath);
+    });
+    watcher.on("error", (err) => {
+      console.error(`FileWatcher error for ${dir}:`, err);
+    });
+    this.watchers.set(dir, watcher);
+    this.checkWatchedFilesIn(dir);
+  }
+
+  /**
+   * Watches a folder that is about to be read. One that cannot be watched is
+   * left to `startWatching`, which reports it.
+   */
+  private watchBeforeReading(dir: string): void {
+    if (!this.watching || this.stopped || this.watchers.has(dir)) {
+      return;
+    }
+    try {
+      this.watchDir(dir);
+    } catch {
+      return;
     }
   }
 
@@ -425,6 +453,7 @@ export class FileWatcher {
   private async exploreDir(moduleId: string, dirPath: string): Promise<void> {
     this.watchedDirs.add(dirPath);
     this.dirModules.set(dirPath, moduleId);
+    this.watchBeforeReading(dirPath);
     const entries = await this.fs.readdir(dirPath);
     for (const entry of entries) {
       await this.exploreEntry(moduleId, path.join(dirPath, entry));
@@ -445,6 +474,7 @@ export class FileWatcher {
       }
       console.warn(`FileWatcher does not watch ${fullPath}: ${error.message}`);
       this.pruneDir(fullPath);
+      this.deleteFileEntry(fullPath);
     }
   }
 
@@ -469,8 +499,12 @@ export class FileWatcher {
     }
     const stat = await this.fs.stat(fullPath);
     if (stat.isFile()) {
+      this.setFileEntry(fullPath, moduleId, UNREAD_HASH);
+      const unread = this.filesHash.get(fullPath);
       const hash = await this.hasher.hashFile(fullPath);
-      this.setFileEntry(fullPath, moduleId, hash);
+      if (this.filesHash.get(fullPath) === unread) {
+        this.setFileEntry(fullPath, moduleId, hash);
+      }
       return;
     }
     if (
