@@ -20,6 +20,11 @@ export function cloneValue(value: ConfigValue): ConfigValue {
   return value;
 }
 
+/**
+ * A copy of `target` with each of `sources` merged over it in turn. Two plain
+ * objects at the same key are merged. Any other value, such as an array, a
+ * RegExp or a class instance, replaces the one at its key.
+ */
 export function mergeDeep<T extends object>(
   target: T,
   ...sources: Array<Partial<T> | undefined>
@@ -37,7 +42,7 @@ export function mergeDeep<T extends object>(
 
       Object.defineProperty(result, key, {
         value:
-          isObject(sourceValue) && isObject(targetValue)
+          isPlainObject(sourceValue) && isPlainObject(targetValue)
             ? mergeDeep(targetValue, sourceValue)
             : sourceValue,
         enumerable: true,

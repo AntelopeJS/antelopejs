@@ -11,6 +11,7 @@ import { NodeFileSystem } from "../../../../core/filesystem";
 import {
   getProcessUi,
   pluralize,
+  redactSecrets,
   writeData,
   type TableColumn,
   type Ui,
@@ -119,7 +120,7 @@ function summarizeSource(listing: ModuleListing): SourceSummary {
 const MODULE_COLUMNS: TableColumn<ModuleRow>[] = [
   { header: "Name", value: (row) => row.name },
   { header: "Source", value: (row) => row.kind },
-  { header: "Reference", value: (row) => row.reference },
+  { header: "Reference", value: (row) => redactSecrets(row.reference) },
 ];
 
 function renderModuleList(

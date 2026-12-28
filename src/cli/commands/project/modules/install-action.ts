@@ -264,7 +264,7 @@ async function createInstallContext(
     git,
     fs,
     loader: new ConfigLoader(fs),
-    registry: createModuleRegistry(locks, "record", fs),
+    registry: createModuleRegistry(options.project, locks, "record", fs),
     locks,
     installs: new Set(),
     modulesToInstall: [],

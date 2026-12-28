@@ -290,6 +290,69 @@ describe("writeBuildArtifact on the real file system", () => {
   });
 });
 
+describe("a RegExp in the configuration of a module", () => {
+  const config = {
+    cors: { allowedOrigins: ["https://a.example", /\.example\.com$/i] },
+    path: /^\/v1\//,
+  };
+
+  it("is read back from build.json as the same RegExp", async () => {
+    const fs = new InMemoryFileSystem();
+    const artifact = {
+      ...sampleArtifact("abc"),
+      modules: {
+        api: {
+          folder: "/project/api",
+          source: { type: "local" as const, id: "api" },
+          name: "api",
+          main: "/project/api/index.js",
+          manifest: { name: "api", version: "1.0.0" },
+          baseUrl: "/project/api",
+          paths: [],
+          config,
+        },
+      },
+    };
+
+    await writeBuildArtifact("/project", artifact, fs);
+
+    expect(
+      (await readBuildArtifact("/project", fs)).modules.api.config,
+    ).to.deep.equal(config);
+  });
+
+  it("changes the configuration hash when its pattern or its flags change", async () => {
+    const fs = new InMemoryFileSystem();
+    await fs.writeFile("/project/antelope.config.ts", "");
+    const load = sinon.stub(tsConfigFile, "loadTsConfigFile");
+    const hashWith = (allowedOrigins: RegExp) => {
+      load.resolves({
+        name: "sample",
+        modules: {
+          api: {
+            source: { type: "local", path: "./api" },
+            config: { allowedOrigins },
+          },
+        },
+      });
+      return computeConfigHash("/project", "default", fs);
+    };
+
+    const hashes = [
+      await hashWith(/a/),
+      await hashWith(/b/),
+      await hashWith(/a/i),
+    ];
+
+    expect(new Set(hashes).size).to.equal(3);
+    expect(await hashWith(/a/)).to.equal(hashes[0]);
+  });
+
+  afterEach(() => {
+    sinon.restore();
+  });
+});
+
 describe("toStableJson", () => {
   it("serialises every object by its own keys in sorted order, a Date and a class instance included", () => {
     class Credentials {

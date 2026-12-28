@@ -4,13 +4,18 @@ const REDACTED = "***";
 const FOLDER_HASH_LENGTH = 12;
 
 const SECRET_NAME =
-  "(?:token|password|passwd|secret|api[-_]?key|_auth|_pat(?![a-z]))";
+  "(?:token|password|passwd|passphrase|secret|api[-_]?key|_auth|authident|_pat(?![a-z])|[-_]pwd|(?<![a-z])pass(?![a-z-]))";
 const SECRET_VALUE = `(?:"[^"]*"|'[^']*'|[^\\s"'&;]+)`;
+const SECRET_HEADER = "(?:(?<=-)(?:token|secret|password)|api-key)";
+const AUTHORIZATION =
+  "\\bauthorization:\\s*(?:(?:bearer|basic|token|digest)\\s+)?";
 
 /**
- * Secrets in URL userinfo and query strings, flags, assignments,
- * `Authorization` headers and `curl -u`. Each pattern keeps its first group and
- * replaces the rest of its match.
+ * Secrets in URL userinfo and query strings, flags, assignments, `config set`
+ * commands, `Authorization` and token headers, and `curl -u`. Each pattern
+ * keeps its first group and replaces the rest of its match. An
+ * `Authorization` value that opens after a quote ends at that quote, and any
+ * other at the end of its line or at a quote that opens no parameter value.
  */
 const SECRET_PATTERNS = [
   /(\bhttps?:\/\/|\b[a-z][a-z0-9+.-]*:\/\/(?=[^/\s'"@]*:))[^/\s'"]+(?=@)/gi,
@@ -20,9 +25,23 @@ const SECRET_PATTERNS = [
   ),
   new RegExp(`(${SECRET_NAME}[\\w-]*=)${SECRET_VALUE}`, "gi"),
   new RegExp(`(_auth[a-z]*\\s+)${SECRET_VALUE}`, "gi"),
-  /([?&](?:key|auth|sig|signature)=)[^\s"'&]+/gi,
-  /(\bauthorization:\s*(?:(?:bearer|basic|token)\s+)?|\bbearer\s+)[^\s"']+/gi,
-  /((?:^|\s)(?:-u|--user)[\s=]+["']?[^\s"':]+:)[^\s"']+/g,
+  new RegExp(
+    `(\\bconfig\\s+set\\s+(?:-\\S+\\s+)*[^\\s=]*${SECRET_NAME}[^\\s=]*\\s+)${SECRET_VALUE}`,
+    "gi",
+  ),
+  /([?&](?:key|auth|sig|[\w-]*signature)=)[^\s"'&]+/gi,
+  new RegExp(
+    `((["'])(?:proxy-)?${AUTHORIZATION})(?:\\\\.|(?!\\2)[^\\\\\\r\\n])+`,
+    "gi",
+  ),
+  new RegExp(
+    `((?<!["'](?:proxy-)?)${AUTHORIZATION})(?:[^\\s"']|[ \\t]+(?=[^\\s"'])|"[^"\\r\\n]*"(?=\\s*(?:,|$)))+`,
+    "gim",
+  ),
+  /(\bbearer\s+)[^\s"']+/gi,
+  new RegExp(`(${SECRET_HEADER}:\\s+)[^\\s"']+`, "gi"),
+  new RegExp(`(["'][\\w-]*${SECRET_HEADER}:)[^\\s"']+`, "gi"),
+  /((?:^|\s)(?:-u[\s=]*|--user[\s=]+)["']?[^\s"':]+:)[^\s"']+/g,
 ];
 
 /**

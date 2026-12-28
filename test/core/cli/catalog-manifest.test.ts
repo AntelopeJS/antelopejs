@@ -45,7 +45,7 @@ describe("catalog manifests read from a git catalog", () => {
       recursive: true,
     });
     sinon
-      .stub(command, "ExecuteCMD")
+      .stub(command, "ExecuteFile")
       .resolves({ code: 0, stdout: "", stderr: "" });
   });
 

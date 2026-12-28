@@ -47,6 +47,20 @@ describe("Object Utilities", () => {
       expect(result.constructor).to.deep.equal({ name: "mine" });
     });
 
+    it("replaces a value that is not a plain object whole, and never merges it into an empty object", () => {
+      const pattern = /^https:\/\/app\.example\.com$/;
+      const since = new Date(0);
+      const base = { pattern: /staging/, since: new Date(1), plain: /x/ };
+      const source = { pattern, since, plain: { a: 1 } };
+
+      const result = mergeDeep<object>({ nested: base }, { nested: source });
+
+      expect(result).to.deep.equal({ nested: { ...source } });
+      expect(mergeDeep<object>({ since: { a: 1 } }, { since })).to.deep.equal({
+        since,
+      });
+    });
+
     it("skips undefined sources", () => {
       const result = merge({ a: 1 }, undefined, { b: 2 });
 
