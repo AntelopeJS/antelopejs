@@ -23,6 +23,7 @@ export function start(): void {
 
 export function stop(): void {
   server?.close();
+  server?.closeAllConnections();
   server = undefined;
 }
 
