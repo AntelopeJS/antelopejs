@@ -7,12 +7,12 @@ import {
   getColoredText,
   getLevelInfo,
   isTerminalOutput,
-  loggingUtilsModule as loggingUtils,
   serializeLogValue,
   stringVisualWidth,
   stripAnsi,
   stripAnsiCodes,
 } from "../../../src/core/output";
+import { useColorLevel } from "../../helpers/color-environment";
 
 interface SelfReferencing {
   self?: SelfReferencing;
@@ -108,13 +108,15 @@ function setTTY(stdout: boolean, stderr: boolean, columns?: number) {
   let registerGetColoredText: (this: Mocha.Suite) => void;
   {
     registerGetColoredText = () => {
+      useColorLevel(true);
+
       it("returns text unchanged for unknown color", () => {
         expect(getColoredText("hello", "unknown")).to.equal("hello");
       });
 
       it("applies color when known", () => {
-        expect(stripAnsiCodes(getColoredText("hello", "red"))).to.equal(
-          "hello",
+        expect(getColoredText("hello", "red")).to.equal(
+          "\u001b[31mhello\u001b[39m",
         );
       });
     };
@@ -184,6 +186,15 @@ function setTTY(stdout: boolean, stderr: boolean, columns?: number) {
         expect(result).to.include("at ");
         const date = new Date("2024-01-15T10:30:45Z");
         expect(serializeLogValue(date)).to.equal(date.toISOString());
+      });
+
+      it("should serialize an invalid date, and one that caused an error", () => {
+        const invalid = new Date("nope");
+
+        expect(serializeLogValue(invalid)).to.equal("Invalid Date");
+        expect(
+          serializeLogValue(new Error("late", { cause: invalid })),
+        ).to.include("Caused by: Invalid Date");
       });
 
       it("should serialize errors without a stack", () => {
@@ -388,16 +399,17 @@ function setTTY(stdout: boolean, stderr: boolean, columns?: number) {
           const date = new Date(2024, 0, 15, 10, 30, 0);
           const output = formatLogMessageWithRightAlignedDate(
             { moduleTracking: { enabled: true } },
-            { levelId: -1, args: ["first\\nsecond"], time: date.getTime() },
+            { levelId: -1, args: ["first\nsecond"], time: date.getTime() },
             "modA",
           );
 
           const plain = stripAnsi(output);
-          const lines = plain.split("\\n");
+          const lines = plain.split("\n");
           const expectedDate = formatDate(date, "yyyy-MM-dd HH:mm:ss");
 
           expect(lines[0]).to.equal("(modA) first");
-          expect(lines[1]).to.include("second");
+          expect(lines[1]).to.match(/^second /);
+          expect(lines[1]).to.have.length(38);
           expect(lines[1]).to.include(`[${expectedDate}]`);
         } finally {
           restore();
@@ -412,13 +424,13 @@ function setTTY(stdout: boolean, stderr: boolean, columns?: number) {
             { moduleTracking: { enabled: false } },
             {
               levelId: 20,
-              args: ["first\\nmiddle\\nlast"],
+              args: ["first\nmiddle\nlast"],
               time: date.getTime(),
             },
           );
 
           const plain = stripAnsi(output);
-          const lines = plain.split("\\n");
+          const lines = plain.split("\n");
           const expectedDate = formatDate(date, "yyyy-MM-dd HH:mm:ss");
 
           expect(lines).to.have.length(3);
@@ -442,27 +454,6 @@ function setTTY(stdout: boolean, stderr: boolean, columns?: number) {
           expect(stripAnsi(output)).to.match(/x \[\d{4}-/);
         } finally {
           restore();
-        }
-      });
-
-      it("handles multi-line output when terminal detection is stubbed", () => {
-        const stub = sinon.stub(loggingUtils, "isTerminalOutput").returns(true);
-        try {
-          const date = new Date(2024, 0, 15, 10, 30, 0);
-          const output = loggingUtils.formatLogMessageWithRightAlignedDate(
-            { moduleTracking: { enabled: false } },
-            {
-              levelId: 20,
-              args: ["alpha\\nbeta\\ngamma"],
-              time: date.getTime(),
-            },
-          );
-
-          const lines = stripAnsi(output).split("\\n");
-          expect(lines).to.have.length(3);
-          expect(lines[1]).to.equal("beta");
-        } finally {
-          stub.restore();
         }
       });
     };

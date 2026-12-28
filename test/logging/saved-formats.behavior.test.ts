@@ -140,3 +140,40 @@ describe("saved logging formats", () => {
     expect(output.stdout).to.equal("{{UNKNOWN}} {{chalk.sparkly}} kept\n");
   });
 });
+
+describe("colors of a log line whose stream is a file", () => {
+  beforeEach(() => {
+    const { CI, FORCE_COLOR, NO_COLOR, ...env } = process.env;
+    sinon.stub(process, "env").value({ ...env, TERM: "xterm" });
+  });
+
+  afterEach(() => {
+    sinon.restore();
+    setLogAudience("app");
+    setupAntelopeProjectLogging({ enabled: false });
+  });
+
+  for (const [format, formatter] of [
+    ["built-in", {}],
+    ["saved", { "20": "{{chalk.red}}{{ARGS}}", "40": "{{chalk.red}}{{ARGS}}" }],
+  ] as const) {
+    for (const [file, terminal] of [
+      ["stdout", "stderr"],
+      ["stderr", "stdout"],
+    ] as const) {
+      it(`follow that stream, not the other one: ${file} to a file, ${format} format`, () => {
+        setupWithFormatter(formatter);
+        sinon.define(process[file], "isTTY", false);
+        sinon.define(process[terminal], "isTTY", true);
+
+        const output = captureOutput(() => {
+          Logging.Info("on stdout");
+          Logging.Error("on stderr");
+        });
+
+        expect(output[file]).to.include("on ").and.not.include("\u001b[");
+        expect(output[terminal]).to.include("\u001b[");
+      });
+    }
+  }
+});
