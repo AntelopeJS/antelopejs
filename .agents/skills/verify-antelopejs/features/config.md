@@ -3,7 +3,7 @@ covers:
   - src/cli/commands/config/**
   - src/cli/common.ts
   - src/cli/config-layout.ts
-  - src/cli/text-width*.ts
+  - src/core/output/text-width*.ts
   - src/cli/git-url.ts
 docs:
   - docs/5.cli/6.config.md

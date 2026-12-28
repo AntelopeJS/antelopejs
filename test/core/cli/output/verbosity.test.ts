@@ -50,6 +50,20 @@ describe("isQuietRun", () => {
     );
   });
 
+  for (const [argument, expected] of [
+    ["-qp", true],
+    ["-yq", true],
+    ["-pq", false],
+    ["-equal", false],
+    ["--query", false],
+  ] as const) {
+    it(`is ${expected ? "" : "not "}quiet with ${argument}`, () => {
+      expect(
+        isQuietRun({ argv: [...BASE_ARGV, argument, "."], env: {} }),
+      ).to.equal(expected);
+    });
+  }
+
   it("is quiet when ANTELOPEJS_QUIET is on", () => {
     expect(
       isQuietRun({ argv: BASE_ARGV, env: { ANTELOPEJS_QUIET: "1" } }),

@@ -24,6 +24,8 @@ describe("output format", () => {
 
   it("humanizes durations", () => {
     expect(formatDuration(850)).to.equal("850ms");
+    expect(formatDuration(999.4)).to.equal("999ms");
+    expect(formatDuration(999.6)).to.equal("1.0s");
     expect(formatDuration(2100)).to.equal("2.1s");
     expect(formatDuration(59_949)).to.equal("59.9s");
     expect(formatDuration(59_950)).to.equal("1m 00s");
@@ -55,6 +57,17 @@ describe("output format", () => {
     expect(truncate("Installing", 2, SYMBOL_SETS.ascii.ellipsis)).to.equal(
       "...",
     );
+  });
+
+  it("counts and cuts in terminal columns, never inside a character", () => {
+    const family = "👨‍👩‍👧";
+
+    expect(visibleWidth("模块")).to.equal(4);
+    expect(padVisible("模块", 6)).to.equal("模块  ");
+    expect(truncate("模块名称", 8, "…")).to.equal("模块名称");
+    expect(truncate("模块名称", 7, "…")).to.equal("模块名…");
+    expect(truncate("模块名称", 6, "…")).to.equal("模块…");
+    expect(truncate(`${family}${family}`, 3, "…")).to.equal(`${family}…`);
   });
 
   it("paints nothing when colors are off", () => {

@@ -2,6 +2,7 @@ import { isAbsolute, relative, sep } from "node:path";
 import { createColors } from "picocolors";
 
 import { stripAnsi } from "./logging-utils";
+import { textWidth } from "./text-width";
 import type { Palette } from "./types";
 
 const MILLISECONDS_PER_SECOND = 1000;
@@ -51,8 +52,9 @@ function formatMinutes(durationMs: number): string {
  * Humanizes a duration: `850ms`, `2.1s`, `1m 05s`.
  */
 export function formatDuration(durationMs: number): string {
-  if (durationMs < MILLISECONDS_PER_SECOND) {
-    return `${Math.round(durationMs)}ms`;
+  const milliseconds = Math.round(durationMs);
+  if (milliseconds < MILLISECONDS_PER_SECOND) {
+    return `${milliseconds}ms`;
   }
   const seconds = (durationMs / MILLISECONDS_PER_SECOND).toFixed(
     SECOND_FRACTION_DIGITS,
@@ -63,12 +65,27 @@ export function formatDuration(durationMs: number): string {
   return formatMinutes(durationMs);
 }
 
+/** The columns `text` takes on a terminal, without its colors: a wide character, such as a Chinese one or an emoji, takes two. */
 export function visibleWidth(text: string): number {
-  return stripAnsi(text).length;
+  return textWidth(stripAnsi(text));
+}
+
+/** The start of `text` that fits in `width` columns, cut between characters. */
+function fitting(text: string, width: number): string {
+  let kept = "";
+  let columns = 0;
+  for (const { segment } of new Intl.Segmenter().segment(text)) {
+    columns += textWidth(segment);
+    if (columns > width) {
+      return kept;
+    }
+    kept += segment;
+  }
+  return kept;
 }
 
 /**
- * Cuts `text` to `width` visible characters, `ellipsis` included, when it is
+ * Cuts `text` to `width` columns, `ellipsis` included, when it is
  * longer. A cut text loses its colors.
  */
 export function truncate(
@@ -80,7 +97,7 @@ export function truncate(
     return text;
   }
   const kept = Math.max(0, width - visibleWidth(ellipsis));
-  return `${stripAnsi(text).slice(0, kept)}${ellipsis}`;
+  return `${fitting(stripAnsi(text), kept)}${ellipsis}`;
 }
 
 /** `text` with its spaces kept on one line by {@link wrapText}. */
@@ -107,7 +124,7 @@ function wrapParagraph(paragraph: string, width: number): string[] {
 }
 
 /**
- * Breaks `text` into lines of at most `width` visible characters, between
+ * Breaks `text` into lines of at most `width` columns, between
  * words and at its own line breaks; colors do not count. A word longer than
  * `width` stays whole, and the words of an {@link unbreakable} run stay on
  * one line.

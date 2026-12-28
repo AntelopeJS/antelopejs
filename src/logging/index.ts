@@ -4,7 +4,7 @@ import eventLog, {
   type Log,
 } from "@antelopejs/interface-core/logging/listener";
 
-import type { OutputChannel } from "../core/output";
+import type { OutputChannel, OutputStream } from "../core/output";
 import {
   formatLogMessageWithRightAlignedDate,
   getProcessTasks,
@@ -184,16 +184,26 @@ function findSavedTemplate(levelId: number): string | undefined {
   return template;
 }
 
-function formatLogLine(log: Log, module?: string): string {
+function formatLogLine(
+  log: Log,
+  stream: OutputStream,
+  module?: string,
+): string {
   const template = findSavedTemplate(log.levelId);
   if (template === undefined) {
-    return formatLogMessageWithRightAlignedDate(loggingConfig, log, module);
+    return formatLogMessageWithRightAlignedDate(
+      loggingConfig,
+      log,
+      module,
+      stream,
+    );
   }
   return renderLogTemplate(template, {
     log,
     module,
     levelName: levelNames.get(log.levelId) ?? DEFAULT_LEVEL_NAME,
     dateFormat: loggingConfig.dateFormat || DEFAULT_DATE_FORMAT,
+    stream,
   });
 }
 
@@ -207,11 +217,11 @@ function logChannel(levelId: number): OutputChannel {
  * may print a token on purpose, as the DMS does with its setup address.
  */
 function writeLogLine(log: Log, module?: string): void {
-  const line = formatLogLine(log, module);
+  const stream = processStreams()[logChannel(log.levelId)];
+  const line = formatLogLine(log, stream, module);
   const message = COMMAND_CHANNEL.test(log.channel)
     ? redactSecrets(line)
     : line;
-  const stream = processStreams()[logChannel(log.levelId)];
   getProcessTasks().write(stream, `${message}\n`);
 }
 

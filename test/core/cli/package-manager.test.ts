@@ -502,15 +502,14 @@ import {
 
       it("warns with non-error throw payloads", () => {
         const tempDir = makeTempDir();
-        const readStub = sinon.stub(nodeFs, "readFileSync").throws("bad-read");
+        sinon.stub(nodeFs, "readFileSync").throws(() => "bad-read");
         const warnStub = sinon.stub(cliUi, "warning");
         try {
           writeJson(`${tempDir}/package.json`, { name: "test" });
           savePackageManagerToPackageJson("npm", tempDir);
-          expect(warnStub.called).to.equal(true);
+          expect(warnStub.firstCall.args[0]).to.match(/: bad-read$/);
         } finally {
-          readStub.restore();
-          warnStub.restore();
+          sinon.restore();
           cleanupTempDir(tempDir);
         }
       });

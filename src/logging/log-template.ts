@@ -4,6 +4,7 @@ import { inspect } from "node:util";
 import {
   formatDate,
   hasProcessColorSupport,
+  type OutputStream,
   serializeLogValue,
 } from "../core/output";
 
@@ -18,6 +19,8 @@ export interface LogTemplateContext {
   module?: string;
   levelName: string;
   dateFormat: string;
+  /** The stream the line is written to, which decides whether it gets colors. */
+  stream: OutputStream;
 }
 
 type PlaceholderRenderer = (context: LogTemplateContext) => string;
@@ -34,10 +37,6 @@ const PLACEHOLDERS = new Map<string, PlaceholderRenderer>([
   ["LEVEL_NAME", ({ levelName }) => levelName],
 ]);
 
-function areColorsEnabled(): boolean {
-  return hasProcessColorSupport(process.stdout);
-}
-
 function styleSequence(styleName: string): string | undefined {
   const codes = Object.hasOwn(inspect.colors, styleName)
     ? inspect.colors[styleName]
@@ -45,12 +44,15 @@ function styleSequence(styleName: string): string | undefined {
   return codes ? `\u001b[${codes[0]}m` : undefined;
 }
 
-function renderStyle(styleChain: string): string | undefined {
+function renderStyle(
+  styleChain: string,
+  stream: OutputStream,
+): string | undefined {
   const sequences = styleChain.split(STYLE_SEPARATOR).map(styleSequence);
   if (sequences.some((sequence) => sequence === undefined)) {
     return undefined;
   }
-  return areColorsEnabled() ? sequences.join("") : "";
+  return hasProcessColorSupport(stream) ? sequences.join("") : "";
 }
 
 function renderPlaceholder(
@@ -58,7 +60,7 @@ function renderPlaceholder(
   context: LogTemplateContext,
 ): string | undefined {
   if (token.startsWith(STYLE_PREFIX)) {
-    return renderStyle(token.slice(STYLE_PREFIX.length));
+    return renderStyle(token.slice(STYLE_PREFIX.length), context.stream);
   }
   return PLACEHOLDERS.get(token)?.(context);
 }
@@ -81,5 +83,7 @@ export function renderLogTemplate(
     (placeholder: string, token: string) =>
       renderPlaceholder(token.trim(), context) ?? placeholder,
   );
-  return areColorsEnabled() ? `${line}${RESET_SEQUENCE}` : line;
+  return hasProcessColorSupport(context.stream)
+    ? `${line}${RESET_SEQUENCE}`
+    : line;
 }
