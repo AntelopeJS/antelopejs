@@ -136,20 +136,17 @@ class ManifestReader {
     return aliases;
   }
 
-  /**
-   * The implemented interfaces. A string is read character by character, as
-   * the runtime always has; an entry that is not a string names no interface.
-   */
+  /** The implemented interfaces. An entry that is not a string names no interface. */
   implements(antelopeJs: RawAntelopeJs): string[] | undefined {
     const value = antelopeJs.implements;
     if (value === undefined || value === null) {
       return undefined;
     }
-    if (isString(value)) {
-      return Array.from(value);
-    }
     if (!Array.isArray(value)) {
-      throw this.refuse("antelopeJs.implements", "a list of strings");
+      throw this.refuse(
+        "antelopeJs.implements",
+        'a list of package names, such as ["@antelopejs/interface-core"]',
+      );
     }
     return value.filter(isString);
   }
