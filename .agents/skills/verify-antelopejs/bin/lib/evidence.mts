@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, openSync, readdirSync, readFileSync, statSync, writeFileSync, closeSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, writeFileSync, closeSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import path from "node:path";
 
@@ -179,13 +180,17 @@ function listTree(root: string, relative = ""): string[] {
       if (entry.isDirectory()) {
         return [`${child}/`, ...listTree(root, child)];
       }
-      return [`${child} ${statSync(path.join(root, child)).size}`];
+      if (entry.isSymbolicLink()) {
+        return [`${child} -> ${readlinkSync(path.join(root, child))}`];
+      }
+      const content = readFileSync(path.join(root, child));
+      return [`${child} ${content.length} ${createHash("sha256").update(content).digest("hex").slice(0, 12)}`];
     });
 }
 
 /**
- * Writes `name`: every path under `root` with its size, node_modules and
- * .git left out. Returns the lines, or an empty list when `root` cannot be read.
+ * Writes `name`: every path under `root`, a file with its size and the start
+ * of its SHA-256, a symlink with its target, node_modules and .git left out. Returns the lines, or an empty list when `root` cannot be read.
  */
 export function recordTree(folder: string, root: string, name = "tree.txt"): string[] {
   mkdirSync(folder, { recursive: true });

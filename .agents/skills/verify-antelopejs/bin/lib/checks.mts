@@ -71,13 +71,16 @@ export function answers(result: HttpResult, key: string, expected: Json): Check 
   };
 }
 
-/** The GET got no HTTP answer. */
+/** The GET met a closed port. A listener that never answers does not pass. */
 export function refused(result: HttpResult): Check {
-  return { name: `GET ${result.url} is refused`, pass: result.status === null, detail: result.error ?? `status ${result.status}` };
+  return { name: `GET ${result.url} is refused`, pass: result.error?.includes("ECONNREFUSED") ?? false, detail: result.error ?? `status ${result.status}` };
 }
 
-/** No tree line was added or removed. */
+/** No tree line was added or removed. An empty `before` fails: a root that could not be read has no lines. */
 export function unchanged(before: string[], after: string[]): Check {
+  if (before.length === 0) {
+    return { name: "file tree unchanged", pass: false, detail: "no file to compare before the step" };
+  }
   const added = after.filter((line) => !before.includes(line));
   const removed = before.filter((line) => !after.includes(line));
   return {

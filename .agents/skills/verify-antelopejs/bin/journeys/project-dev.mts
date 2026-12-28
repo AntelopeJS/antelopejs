@@ -236,7 +236,8 @@ export const journeys: Journey[] = [
       const dev = await context.background("project dev --project", ["project", "dev", "--project", "./app"]);
       const ready = await context.waitReady("ready", dev);
       context.expect(ready.folder, [answers(ready, "message", FIXTURE_MESSAGE)]);
-      await context.stop("stop with SIGINT", dev);
+      const stop = await context.stop("stop with SIGINT", dev);
+      context.expect(stop.folder, [exitIs(stop, 130)]);
     },
   },
   {
