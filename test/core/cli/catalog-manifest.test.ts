@@ -92,7 +92,7 @@ describe("catalog manifests read from a git catalog", () => {
     });
     const gitOps = await loadGitOps();
     const error = await rejectionOf(
-      gitOps.loadInterfaceFromGit(GIT_URL, "foo"),
+      gitOps.loadInterfacesFromGit(GIT_URL, ["foo"]),
     );
     expect(error.message).to.match(/modules\[0\]\.source\.type must be one of/);
   });
@@ -101,7 +101,7 @@ describe("catalog manifests read from a git catalog", () => {
     writeCatalog({ interfaces: {}, starredInterfaces: [], templates: [] });
     writeInterface(5);
     const gitOps = await loadGitOps();
-    const info = await gitOps.loadInterfaceFromGit(GIT_URL, "foo");
-    expect(info?.manifest.modules ?? []).to.deep.equal([]);
+    const { foo } = await gitOps.loadInterfacesFromGit(GIT_URL, ["foo"]);
+    expect(foo.manifest.modules ?? []).to.deep.equal([]);
   });
 });

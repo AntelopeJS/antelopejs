@@ -35,18 +35,17 @@ import {
 import { findUnresolvedInterfaces } from "../../../../core/resolution";
 import { displayNonDefaultGitWarning, resolveGit } from "../../../common";
 import {
-  loadInterfaceFromGit,
   loadManifestFromGit,
   type GitManifest,
   type ModuleInterfaceInfo,
 } from "../../../git-operations";
-import { requireCatalogMember } from "../../../catalog-manifest";
 import { scopedCommand } from "../../shared/next-steps";
 import {
   listKnownEnvironments,
   resolveProjectContext,
 } from "../../shared/project-command";
 import { addModules, type AddCommandResult } from "./add-action";
+import { type Implementations, loadImplementations } from "./implementations";
 import { ownVersion } from "./own-version";
 import { assertRunningCoreMatchesProject } from "./fix-core-guard";
 import { checkInterfaceVersions } from "./interface-check";
@@ -303,35 +302,14 @@ async function analyzeEnvironment(
   return analysis.unresolvedImports;
 }
 
-async function findImplementations(
-  context: InstallContext,
-  interfaceName: string,
-): Promise<ModuleInterfaceInfo[]> {
-  const interfaces = requireCatalogMember(
-    context.gitManifest,
-    "interfaces",
-    context.git,
-  );
-  const interfaceDirName = Object.hasOwn(interfaces, interfaceName)
-    ? interfaces[interfaceName]
-    : undefined;
-  if (!interfaceDirName) {
-    return [];
-  }
-  const interfaceInfo = await loadInterfaceFromGit(
-    context.git,
-    interfaceDirName,
-  );
-  return interfaceInfo?.manifest.modules ?? [];
-}
-
 async function selectImplementation(
   context: InstallContext,
   env: string,
   imp: UnresolvedImport,
+  implementations: Implementations,
 ): Promise<void> {
   const interfaceName = imp.interfacePackage;
-  const candidates = await findImplementations(context, interfaceName);
+  const candidates = implementations.get(interfaceName) ?? [];
   const names = candidates.map((candidate) => candidate.name);
   const implementing = context.modulesToInstall.filter((module) =>
     names.includes(module.moduleName),
@@ -372,26 +350,41 @@ async function selectImplementation(
 type UnresolvedByEnvironment = Map<string, UnresolvedImport[]>;
 
 /**
- * The analyzed environments that do not miss an interface the base
- * configuration misses. They inherit the modules of the base configuration,
- * so a module added there could compete with the one they already use.
+ * The analyzed environments that keep an import of the base configuration
+ * from being resolved, because they do not miss its interface. They inherit
+ * the modules of the base configuration, so a module added there could
+ * compete with the one they already use.
  */
 function environmentsWithout(
   { interfacePackage }: UnresolvedImport,
+  env: string,
   unresolved: UnresolvedByEnvironment,
 ): string[] {
+  if (env !== DEFAULT_ENVIRONMENT) {
+    return [];
+  }
   return [...unresolved]
     .filter(
       ([, imports]) =>
         !imports.some((imp) => imp.interfacePackage === interfacePackage),
     )
-    .map(([env]) => env);
+    .map(([name]) => name);
+}
+
+/** The interfaces that some environment adds a module for. */
+function interfacesToImplement(unresolved: UnresolvedByEnvironment): string[] {
+  return [...unresolved].flatMap(([env, imports]) =>
+    imports
+      .filter((imp) => environmentsWithout(imp, env, unresolved).length === 0)
+      .map((imp) => imp.interfacePackage),
+  );
 }
 
 async function resolveEnvironment(
   context: InstallContext,
   env: string,
   unresolved: UnresolvedByEnvironment,
+  loadOnce: () => Promise<Implementations>,
 ): Promise<void> {
   const unresolvedImports = unresolved.get(env) ?? [];
   if (unresolvedImports.length === 0) {
@@ -403,16 +396,16 @@ async function resolveEnvironment(
     `${pluralize(unresolvedImports.length, "unresolved import")} in ${env}:`,
     { details: unresolvedImports.map(describeUnresolvedImport) },
   );
+  const implementations = await loadOnce();
   for (const imp of unresolvedImports) {
-    const complete =
-      env === DEFAULT_ENVIRONMENT ? environmentsWithout(imp, unresolved) : [];
+    const complete = environmentsWithout(imp, env, unresolved);
     if (complete.length > 0) {
       warning(
         `${describeUnresolvedImport(imp)}: missing in ${env} but not in ${complete.join(", ")}, so no module was added to the base configuration. Run '${INSTALL_COMMAND} --env ${env}' to add one for every environment`,
       );
       context.unimplementedImportCount += 1;
     } else {
-      await selectImplementation(context, env, imp);
+      await selectImplementation(context, env, imp, implementations);
     }
   }
 }
@@ -501,8 +494,15 @@ export async function installModules(options: InstallOptions): Promise<void> {
   for (const env of environments) {
     unresolved.set(env, await analyzeEnvironment(context, env));
   }
+  let implementations: Promise<Implementations> | undefined;
+  const loadOnce = () =>
+    (implementations ??= loadImplementations(
+      context.git,
+      context.gitManifest,
+      interfacesToImplement(unresolved),
+    ));
   for (const env of environments) {
-    await resolveEnvironment(context, env, unresolved);
+    await resolveEnvironment(context, env, unresolved, loadOnce);
   }
   const outcome = await installSelectedModules(context);
   reportRecordedLocks(context.locks);
