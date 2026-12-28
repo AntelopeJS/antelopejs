@@ -240,7 +240,7 @@ async function waitForAsyncWork(): Promise<void> {
           "--inspect",
         ]);
 
-        callbacks.error?.();
+        callbacks.error?.(new Error("spawn EAGAIN"));
         await waitForAsyncWork();
         callbacks.exit?.(1);
         await waitForAsyncWork();

@@ -1,6 +1,6 @@
 import type { AntelopeConfig } from "@antelopejs/interface-core/config";
 import { expect } from "chai";
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import sinon from "sinon";
 
@@ -183,6 +183,16 @@ exports.construct = (config) =>
     expect(output.stderr).to.contain(
       `ajs project start --project ${project} --env production`,
     );
+  });
+
+  it("starts a build deployed without the configuration of its project", async () => {
+    await run(cmdBuild, "--env", "production");
+    rmSync(path.join(project, "antelope.config.ts"));
+
+    await run(cmdStart, "--env", "production");
+
+    expectJsonFile(startedFile()).to.deep.equal({ from: "production" });
+    expect(process.exitCode).to.equal(UNSET_EXIT_CODE);
   });
 
   it("starts the modules with the configuration of the build", async () => {

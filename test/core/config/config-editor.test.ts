@@ -255,4 +255,28 @@ describe("config editor around comments and line ends", () => {
     expect(edited).to.equal(crlf(modules('    api: "1",', ...added)));
     expect(removeModuleEntry(ts, FILE, edited, "dms")).to.equal(source);
   });
+
+  for (const [name, head, tail] of [
+    ["satisfies", "export default {", "} satisfies AntelopeConfig;"],
+    ["as", "export default {", "} as AntelopeConfig;"],
+    [
+      "satisfies inside defineConfig()",
+      "export default defineConfig({",
+      "} satisfies AntelopeConfig);",
+    ],
+    ["a constant", "const config = {", "};\nexport default config;"],
+  ]) {
+    it(`edits the modules of a configuration exported through ${name}`, () => {
+      const config = (entries: string) =>
+        `${head}\n  name: "demo",\n  modules: {\n${entries}  },\n${tail}\n`;
+      const source = config('    api: "1",\n');
+
+      const edited = setModuleEntry(ts, FILE, source, "dms", change);
+
+      expect(edited).to.equal(
+        config(`${['    api: "1",', ...added].join("\n")}\n`),
+      );
+      expect(removeModuleEntry(ts, FILE, edited, "dms")).to.equal(source);
+    });
+  }
 });

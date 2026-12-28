@@ -1,5 +1,5 @@
 import { expect } from "chai";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import sinon from "sinon";
 
@@ -76,7 +76,7 @@ describe("module init on a template's package.json", () => {
       expect(failure.problem.title).to.include("package.json");
       expect(failure.problem.reason).to.include(field);
       expect(stubs.exec.called).to.equal(false);
-      expect(readText(path.join(moduleDir, "package.json"))).to.equal(text);
+      expect(existsSync(path.join(moduleDir, "package.json"))).to.equal(false);
     });
   }
 

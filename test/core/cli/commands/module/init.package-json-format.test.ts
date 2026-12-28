@@ -98,4 +98,30 @@ describe("module init on a formatted template's package.json", () => {
       expect(written).to.equal(oxfmt(written, "package.json"));
     });
   }
+
+  it("names the interface it cannot add, and counts only the one it adds", async () => {
+    sinon.restore();
+    stubs = stubModuleInit({
+      ...INTERFACE_CATALOG,
+      auth: {
+        ...INTERFACE_CATALOG.api,
+        name: "auth",
+        manifest: { description: "Auth", modules: [] },
+      },
+    });
+    fakePrompts({ isInteractive: false });
+
+    await moduleInitCommand(moduleDir, {
+      template: "basic",
+      interfaces: ["auth", "api"],
+      pm: "pnpm",
+      gitInit: false,
+      yes: true,
+    });
+
+    expect(stubs.warning.args.join()).to.include("no npm package for auth");
+    expect(stubs.success.args).to.deep.equal([
+      ["Added 1 interface(s) to dependencies"],
+    ]);
+  });
 });
