@@ -441,7 +441,7 @@ describe("FileWatcher Integration with a deleted watched folder", () => {
     });
     const consoleWarn = sinon.stub(console, "warn");
     try {
-      expect(await changesAfterDeletion(watcher)).to.equal(0);
+      expect(await changesAfterDeletion(watcher, 1)).to.equal(0);
     } finally {
       watcher.stopWatching();
       consoleWarn.restore();

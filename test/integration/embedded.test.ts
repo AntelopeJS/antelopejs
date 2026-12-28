@@ -1,7 +1,9 @@
 import { internal } from "@antelopejs/interface-core/internal";
 import { expect } from "chai";
+import { EventEmitter } from "node:events";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { Writable } from "node:stream";
 
 import { type AntelopeRuntime, createRuntime } from "../../src";
 import { HOST_MODULE_ID } from "../../src/core/embedded";
@@ -240,6 +242,12 @@ function withHangGuard<T>(promise: Promise<T>): Promise<T> {
       expect(error).to.have.nested.property(
         "errors[0].message",
         `${PROVIDER_MODULE} requires absent, which is not installed. Add it to the dependencies of the host application and install them, or install the dependencies of the module if it is a local one.`,
+      );
+    });
+
+    it("leaves the listener limit of the host's streams alone", () => {
+      expect(new Writable().getMaxListeners()).to.equal(
+        EventEmitter.defaultMaxListeners,
       );
     });
 
