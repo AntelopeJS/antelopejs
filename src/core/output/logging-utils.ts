@@ -3,6 +3,7 @@ import { inspect } from "node:util";
 import { createColors } from "picocolors";
 
 import { hasProcessColorSupport } from "./capabilities";
+import type { OutputStream } from "./types";
 import {
   isBoolean,
   isFunction,
@@ -40,8 +41,8 @@ type LogColor = (typeof LOG_COLORS)[number];
 
 type LogPalette = ReturnType<typeof createColors>;
 
-function logColors(): LogPalette {
-  return createColors(hasProcessColorSupport(process.stdout));
+function logColors(stream: OutputStream): LogPalette {
+  return createColors(hasProcessColorSupport(stream));
 }
 
 function isLogColor(color: string): color is LogColor {
@@ -66,8 +67,13 @@ export const getLevelInfo = (() => {
   };
 })();
 
-export function getColoredText(text: string, color: string): string {
-  return isLogColor(color) ? logColors()[color](text) : text;
+/** `text` in `color`, when `stream`, where it is written, gets colors. */
+export function getColoredText(
+  text: string,
+  color: string,
+  stream: OutputStream = process.stdout,
+): string {
+  return isLogColor(color) ? logColors(stream)[color](text) : text;
 }
 
 /**
@@ -256,7 +262,9 @@ export function serializeLogValue(
       ? CIRCULAR_ERROR
       : serializeError(value, ancestors);
   }
-  if (value instanceof Date) return value.toISOString();
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? String(value) : value.toISOString();
+  }
   if (isSymbol(value) || isFunction(value)) return inspect(value);
 
   try {
@@ -320,14 +328,14 @@ export function formatDate(date: Date, format = "yyyy-MM-dd HH:mm:ss"): string {
  * @param logging - The logging configuration
  * @param log - The log event
  * @param module - Optional module name
- * @param defaultDateFormat - Default date format to use
+ * @param stream - The stream the line is written to, which decides its colors
  * @returns The formatted message with right-aligned date
  */
 export function formatLogMessageWithRightAlignedDate(
   logging: AntelopeLogging,
   log: { levelId: number; args: unknown[]; time: number },
   module?: string,
-  defaultDateFormat = "yyyy-MM-dd HH:mm:ss",
+  stream: OutputStream = process.stdout,
 ): string {
   const levelInfo = getLevelInfo(log.levelId);
   const message = log.args.map((arg) => serializeLogValue(arg)).join(" ");
@@ -337,7 +345,7 @@ export function formatLogMessageWithRightAlignedDate(
     messageWithLevel = message;
   } else {
     const levelText = `[${levelInfo.name}]`;
-    const coloredLevel = getColoredText(levelText, levelInfo.color);
+    const coloredLevel = getColoredText(levelText, levelInfo.color, stream);
     messageWithLevel = `${coloredLevel} ${message}`;
   }
 
@@ -347,9 +355,9 @@ export function formatLogMessageWithRightAlignedDate(
 
   const dateStr = formatDate(
     new Date(log.time),
-    logging.dateFormat || defaultDateFormat,
+    logging.dateFormat || undefined,
   );
-  const dateText = logColors().gray(`[${dateStr}]`);
+  const dateText = logColors(stream).gray(`[${dateStr}]`);
 
   if (!isTerminalOutput()) {
     return `${dateText} ${messageWithLevel}`;

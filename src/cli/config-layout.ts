@@ -8,7 +8,7 @@ import {
   isObject,
   isString,
 } from "../utils";
-import { textWidth } from "./text-width";
+import { textWidth } from "../core/output";
 
 const PRINT_WIDTH = 80;
 const TAB_WIDTH = 2;

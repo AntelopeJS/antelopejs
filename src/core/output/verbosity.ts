@@ -1,7 +1,9 @@
 import { isEnabledFlag } from "./flags";
 
 const VERBOSE_FLAG = "--verbose";
-const QUIET_FLAGS = ["-q", "--quiet"];
+const QUIET_FLAG = "--quiet";
+/** `-q`, alone, before other short options (`-qp .`) or after ones that take no value (`-yq`). */
+const QUIET_SHORT_FLAG = /^-[ijwy]*q/;
 export const QUIET_ENVIRONMENT_VARIABLE = "ANTELOPEJS_QUIET";
 export const VERBOSE_ASSIGNMENT_PREFIX = `${VERBOSE_FLAG}=`;
 export const VERBOSE_ENVIRONMENT_VARIABLE = "ANTELOPEJS_VERBOSE";
@@ -54,7 +56,7 @@ export function isVerboseRun(
 }
 
 export function isQuietArgument(argument: string): boolean {
-  return QUIET_FLAGS.includes(argument);
+  return argument === QUIET_FLAG || QUIET_SHORT_FLAG.test(argument);
 }
 
 /**

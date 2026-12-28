@@ -27,6 +27,7 @@ export * from "./prompt";
 export * from "./redact";
 export * from "./symbols";
 export * from "./tasks";
+export * from "./text-width";
 export * from "./translations";
 export * from "./types";
 export * from "./ui";
