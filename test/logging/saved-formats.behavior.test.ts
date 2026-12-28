@@ -142,6 +142,9 @@ describe("saved logging formats", () => {
 });
 
 describe("colors of a log line whose stream is a file", () => {
+  const isStdoutTerminal = process.stdout.isTTY;
+  const isStderrTerminal = process.stderr.isTTY;
+
   beforeEach(() => {
     const { CI, FORCE_COLOR, NO_COLOR, ...env } = process.env;
     sinon.stub(process, "env").value({ ...env, TERM: "xterm" });
@@ -149,6 +152,8 @@ describe("colors of a log line whose stream is a file", () => {
 
   afterEach(() => {
     sinon.restore();
+    process.stdout.isTTY = isStdoutTerminal;
+    process.stderr.isTTY = isStderrTerminal;
     setLogAudience("app");
     setupAntelopeProjectLogging({ enabled: false });
   });
@@ -163,8 +168,8 @@ describe("colors of a log line whose stream is a file", () => {
     ] as const) {
       it(`follow that stream, not the other one: ${file} to a file, ${format} format`, () => {
         setupWithFormatter(formatter);
-        sinon.define(process[file], "isTTY", false);
-        sinon.define(process[terminal], "isTTY", true);
+        process[file].isTTY = false;
+        process[terminal].isTTY = true;
 
         const output = captureOutput(() => {
           Logging.Info("on stdout");
