@@ -1,4 +1,5 @@
 import { expect } from "chai";
+import { symlinkSync } from "node:fs";
 import path from "node:path";
 
 import type { JsonValue } from "../../helpers/json";
@@ -11,6 +12,7 @@ import {
   createGlobalRootResolver,
   createPackageReader,
 } from "../../helpers/cli-plugins";
+import { cleanupTempDir, makeTempDir, writeJson } from "../../helpers/temp";
 import {
   createInstalledReader,
   createShimReader,
@@ -93,6 +95,7 @@ describe("Plugin package resolution", () => {
         }
         throw new Error("ENOENT");
       },
+      readLinks: async () => [],
     };
 
     const packageJson = await resolvePluginPackage(
@@ -102,6 +105,43 @@ describe("Plugin package resolution", () => {
     );
 
     expect(packageJson?.version).to.equal("5.0.0");
+  });
+
+  it("reads the plugin from the linked installation folder of pnpm 11 and later", async () => {
+    const globalRoot = makeTempDir();
+    const install = (folder: string, version: string) =>
+      writeJson(
+        path.join(
+          globalRoot,
+          folder,
+          "node_modules",
+          DMS_PACKAGE_NAME,
+          "package.json",
+        ),
+        { name: DMS_PACKAGE_NAME, version },
+      );
+    install("1-leftover", "1.0.0");
+    install("2-current", "2.0.0");
+    symlinkSync(
+      path.join(globalRoot, "2-current"),
+      path.join(globalRoot, "hash"),
+      "junction",
+    );
+
+    try {
+      const packageJson = await resolvePluginPackage(
+        DMS_PACKAGE_NAME,
+        GLOBAL_DMS,
+        {
+          packageManager: "pnpm",
+          resolveGlobalRoot: createGlobalRootResolver(globalRoot),
+        },
+      );
+
+      expect(packageJson?.version).to.equal("2.0.0");
+    } finally {
+      cleanupTempDir(globalRoot);
+    }
   });
 });
 

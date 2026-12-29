@@ -179,6 +179,7 @@ export function createPackageReader(
       }
       return content;
     },
+    readLinks: async () => [],
   };
 }
 

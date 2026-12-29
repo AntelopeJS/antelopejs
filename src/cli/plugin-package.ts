@@ -1,4 +1,4 @@
-import { readFile, realpath } from "node:fs/promises";
+import { readdir, readFile, realpath } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import type { PackageManagerName } from "../core/output";
@@ -21,6 +21,8 @@ const MAX_LOOKUP_DEPTH = 12;
 export interface PluginPackageReader {
   realpath(target: string): Promise<string>;
   readFile(target: string): Promise<string>;
+  /** The names of the symbolic links in `directory`. */
+  readLinks(directory: string): Promise<string[]>;
 }
 
 export interface PluginPackage {
@@ -38,6 +40,12 @@ export interface PluginPackageLookup {
 const nodePluginPackageReader: PluginPackageReader = {
   realpath: (target) => realpath(target),
   readFile: (target) => readFile(target, "utf8"),
+  readLinks: async (directory) => {
+    const entries = await readdir(directory, { withFileTypes: true });
+    return entries
+      .filter((entry) => entry.isSymbolicLink())
+      .map((entry) => entry.name);
+  },
 };
 
 function parsePluginPackage(text: string): PluginPackage | undefined {
@@ -134,19 +142,45 @@ async function readPackageFromBinary(
   return undefined;
 }
 
+/**
+ * pnpm 11 and later give each global installation a folder of its own under the
+ * global root, and keep a link to each one still installed. A folder without a
+ * link is a leftover that can hold an older version.
+ */
+async function readPackageFromLinkedInstallations(
+  packageName: string,
+  globalRoot: string,
+  reader: PluginPackageReader,
+): Promise<PluginPackage | undefined> {
+  const links = await reader.readLinks(globalRoot).catch(() => []);
+  for (const link of links) {
+    const packageJson = await readPackageJson(
+      join(globalRoot, link, NODE_MODULES, packageName),
+      reader,
+    );
+    if (packageJson) {
+      return packageJson;
+    }
+  }
+  return undefined;
+}
+
 async function readPackageFromGlobalRoot(
   packageName: string,
   lookup: PluginPackageLookup,
   reader: PluginPackageReader,
 ): Promise<PluginPackage | undefined> {
   const resolveGlobalRoot = lookup.resolveGlobalRoot ?? nodeGlobalRootResolver;
-  const globalRoot = await resolveGlobalRoot(
-    lookup.packageManager ?? detectGlobalPackageManager(),
-  );
+  const packageManager = lookup.packageManager ?? detectGlobalPackageManager();
+  const globalRoot = await resolveGlobalRoot(packageManager);
   if (!globalRoot) {
     return undefined;
   }
-  return readPackageJson(join(globalRoot, packageName), reader);
+  const hoisted = await readPackageJson(join(globalRoot, packageName), reader);
+  if (hoisted || packageManager !== "pnpm") {
+    return hoisted;
+  }
+  return readPackageFromLinkedInstallations(packageName, globalRoot, reader);
 }
 
 /**
