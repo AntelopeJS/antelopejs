@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { type AntelopeRuntime, createRuntime } from "../../src";
 import { HOST_MODULE_ID } from "../../src/core/embedded";
-import { terminalDisplay } from "../../src/core/output";
+import { getProcessTasks } from "../../src/core/output";
 import {
   createEmbeddedFixture,
   type EmbeddedFixture,
@@ -265,7 +265,7 @@ function withHangGuard<T>(promise: Promise<T>): Promise<T> {
       runtime = startEmbedded(fixture, { uses: ["not-installed-pkg"] });
       await runtime.start().catch(() => undefined);
 
-      expect(terminalDisplay.isSilent()).to.equal(false);
+      expect(getProcessTasks().isSilent()).to.equal(false);
     });
 
     it("refuses to provide an interface the host did not declare", async () => {

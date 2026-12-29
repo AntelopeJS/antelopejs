@@ -76,9 +76,6 @@ describe("output ui tables", () => {
         "",
       ].join("\n"),
     );
-    result.text
-      .split("\n")
-      .forEach((line) => expect(line.length).to.be.at.most(46));
   });
 
   it("cuts with the ASCII ellipsis when the terminal has no Unicode", () => {

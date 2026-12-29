@@ -1,9 +1,5 @@
 import { isPromptCancellation, reportCancellation } from "./cancellation";
-import {
-  CANCELLED_EXIT_CODE,
-  SUCCESS_EXIT_CODE,
-  USAGE_EXIT_CODE,
-} from "./exit-codes";
+import { SUCCESS_EXIT_CODE, USAGE_EXIT_CODE } from "./exit-codes";
 import type { FailureTranslator, Ui } from "./types";
 import { isNumber, isString } from "../../utils";
 
@@ -23,11 +19,6 @@ interface CommanderExit {
 }
 
 const COMMANDER_CODE_PREFIX = "commander.";
-
-function reportCancelledRun(): number {
-  reportCancellation();
-  return CANCELLED_EXIT_CODE;
-}
 
 /**
  * Recognizes the errors of any copy of commander by their `commander.*`
@@ -68,7 +59,7 @@ export async function runWithErrorBoundary(
     await main();
   } catch (error) {
     if (isPromptCancellation(error)) {
-      process.exitCode = reportCancelledRun();
+      reportCancellation();
       return;
     }
     if (isCommanderExit(error)) {

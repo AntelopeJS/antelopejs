@@ -1,10 +1,11 @@
 import type {
   ChildProcess,
   CommonOptions,
+  ExecException,
+  ExecFileException,
   ExecFileOptions,
   ExecOptions,
   ExecSyncOptions,
-  ExecSyncOptionsWithBufferEncoding,
   ExecSyncOptionsWithStringEncoding,
   ForkOptions,
   SpawnOptions,
@@ -15,16 +16,11 @@ import type {
 type ChildProcessModule = typeof import("node:child_process");
 
 /** The callback of {@link HiddenChildProcess.exec} and {@link HiddenChildProcess.execFile}. */
-type CommandOutputCallback = (
-  error: Error | null,
+export type CommandOutputCallback = (
+  error: ExecException | ExecFileException | null,
   stdout: string | Buffer,
   stderr: string | Buffer,
 ) => void;
-
-/** `options` with `windowsHide: true`. */
-type HiddenWindowOptions<T extends CommonOptions> = T & {
-  windowsHide: true;
-};
 
 /**
  * The `node:child_process` launchers the core uses. Each one passes
@@ -46,7 +42,6 @@ export interface HiddenChildProcess {
     callback: CommandOutputCallback,
   ): ChildProcess;
   execSync(command: string, options: ExecSyncOptionsWithStringEncoding): string;
-  execSync(command: string, options: ExecSyncOptionsWithBufferEncoding): Buffer;
   /** Node returns `null` when `stdio` ignores the output. */
   execSync(command: string, options?: ExecSyncOptions): string | Buffer | null;
   fork(
@@ -66,9 +61,7 @@ export interface HiddenChildProcess {
   ): SpawnSyncReturns<string>;
 }
 
-function hideWindow<T extends CommonOptions>(
-  options: T,
-): HiddenWindowOptions<T> {
+function hideWindow<T extends CommonOptions>(options: T) {
   return { ...options, windowsHide: true };
 }
 
@@ -80,10 +73,6 @@ function hiddenExecSync(
   command: string,
   options: ExecSyncOptionsWithStringEncoding,
 ): string;
-function hiddenExecSync(
-  command: string,
-  options: ExecSyncOptionsWithBufferEncoding,
-): Buffer;
 function hiddenExecSync(
   command: string,
   options?: ExecSyncOptions,

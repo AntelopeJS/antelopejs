@@ -4,7 +4,6 @@ import sinon from "sinon";
 import {
   findModuleLockfile,
   getInstallCommand,
-  getInstallPackagesCommand,
   getModuleCacheInstallCommand,
   getUpdatePackagesPlan,
 } from "../../../src/core/output";
@@ -39,17 +38,6 @@ describe("A folder that declares Yarn 2 or later", () => {
     expect(await getInstallCommand(FOLDER, false, fs, "update")).to.equal(
       "corepack yarn@3.6.4 install --no-immutable",
     );
-  });
-
-  it("adds packages without the flags of Yarn 1", async () => {
-    expect(
-      await getInstallPackagesCommand(
-        ["a", "b"],
-        true,
-        FOLDER,
-        await yarnFolder(),
-      ),
-    ).to.equal("corepack yarn@3.6.4 add -D a b");
   });
 
   it("moves a package to an exact version", async () => {

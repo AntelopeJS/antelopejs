@@ -1,6 +1,5 @@
 import type { CliProblem } from "./types";
 
-const UNRESOLVED_INTERFACES_ERROR_NAME = "UnresolvedInterfacesError";
 const UNRESOLVED_INTERFACES_TITLE = "Unresolved interface dependencies";
 const UNRESOLVED_INTERFACES_REASON =
   "No loaded module implements these required interfaces:";
@@ -33,7 +32,7 @@ export class UnresolvedInterfacesError extends Error {
   ) {
     const lines = unresolved.map((entry) => `  - ${describeDependency(entry)}`);
     super(`${UNRESOLVED_INTERFACES_TITLE}:\n${lines.join("\n")}\n\n${fix}`);
-    this.name = UNRESOLVED_INTERFACES_ERROR_NAME;
+    this.name = "UnresolvedInterfacesError";
   }
 }
 

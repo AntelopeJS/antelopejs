@@ -38,7 +38,6 @@ type ChannelState = "empty" | "heading" | "content";
 const LINE_END = "\n";
 const DETAIL_INDENT = "  ";
 const COLUMN_GAP = "  ";
-const TAB_SEPARATOR = "\t";
 const DEFAULT_CHANNEL: OutputChannel = "feedback";
 const JSON_INDENTATION = 2;
 const NEXT_STEPS_TITLE = "Next steps";
@@ -179,9 +178,7 @@ class StreamUi implements Ui {
     const cells = rows.map((row) => columns.map((column) => column.value(row)));
     if (!this.capabilities.terminals.result) {
       this.separateBlock("result");
-      cells.forEach((line) =>
-        this.writeLine("result", line.join(TAB_SEPARATOR)),
-      );
+      cells.forEach((line) => this.writeLine("result", line.join("\t")));
       return;
     }
     this.writeTerminalTable(

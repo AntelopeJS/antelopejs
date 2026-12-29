@@ -6,7 +6,6 @@ import type { CliProblem } from "./types";
 
 const COMMANDER_ERROR_PREFIX = /^error:\s*/;
 const COMMANDER_NOTE_PATTERN = /^\((.*)\)$/;
-const LINE_BREAK = "\n";
 const HELP_OUTPUT_CODES = new Set([
   "commander.help",
   "commander.helpDisplayed",
@@ -30,7 +29,7 @@ function capitalize(text: string): string {
  * as fixes, with the usage exit code.
  */
 function describeUsageError(message: string, command: Command): CliProblem {
-  const [headline, ...notes] = message.trim().split(LINE_BREAK);
+  const [headline, ...notes] = message.trim().split("\n");
   const path = commandPath(command);
   return {
     title: capitalize(headline.replace(COMMANDER_ERROR_PREFIX, "")),

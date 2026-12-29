@@ -130,13 +130,12 @@ export function detectCapabilities(
  */
 export function hasLiveProgress(context: CapabilityContext): boolean {
   const { env } = context;
-  const verbosity = { argv: context.argv, env };
   return (
     context.streams.feedback.isTTY === true &&
     env.TERM !== DUMB_TERMINAL &&
     !isEnabledFlag(env.CI) &&
-    !isVerboseRun(verbosity) &&
-    !isQuietRun(verbosity)
+    !isVerboseRun(context) &&
+    !isQuietRun(context)
   );
 }
 
