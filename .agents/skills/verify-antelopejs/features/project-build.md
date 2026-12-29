@@ -33,8 +33,6 @@ docs:
 node .agents/skills/verify-antelopejs/bin/verify-ajs.mts journey "$RUN" project-build [journey-id...]
 ```
 
-Each journey's steps, checks and evidence are in `bin/journeys/` and under `$RUN/evidence/project-build/<journey>/`.
-
 ## Gotchas
 
 - `build.json` is a Format surface: its shape must stay readable by the next `start`. `project-start` checks a base-branch build against the head.

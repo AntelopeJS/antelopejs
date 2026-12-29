@@ -1,31 +1,11 @@
 import process from "node:process";
 import { createRequire } from "node:module";
 
+import { fixtureMessage } from "./fixture-message.mjs";
+
 const [coreEntry, projectFolder] = process.argv.slice(2);
 const port = process.env.VERIFY_FIXTURE_PORT;
 const observations = {};
-
-/**
- * @param {unknown} body
- * @returns {body is { message: unknown }}
- */
-function hasMessage(body) {
-  return body instanceof Object && Object.hasOwn(body, "message");
-}
-
-async function fixtureMessage() {
-  try {
-    const response = await fetch(`http://127.0.0.1:${port}/`);
-    /** @type {unknown} */
-    const body = await response.json();
-    if (body === null) {
-      return null;
-    }
-    return hasMessage(body) ? body.message : undefined;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * @typedef {object} LaunchedManager
@@ -71,12 +51,12 @@ if (!isCoreEntry(core)) {
 }
 const launched = await core.launch(projectFolder);
 observations.launchIsDefault = core.default === core.launch;
-observations.afterLaunch = await fixtureMessage();
+observations.afterLaunch = await fixtureMessage(port);
 await stopManager(launched);
-observations.afterLaunchStop = await fixtureMessage();
+observations.afterLaunchStop = await fixtureMessage(port);
 await core.build(projectFolder);
 const fromBuild = await core.launchFromBuild(projectFolder);
-observations.afterLaunchFromBuild = await fixtureMessage();
+observations.afterLaunchFromBuild = await fixtureMessage(port);
 await stopManager(fromBuild);
-observations.afterBuildStop = await fixtureMessage();
+observations.afterBuildStop = await fixtureMessage(port);
 process.stdout.write(`${JSON.stringify(observations)}\n`);

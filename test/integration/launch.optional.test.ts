@@ -5,7 +5,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import launch from "../../src";
-import type { JsonValue } from "../helpers/json";
+import { createModule, writeProjectConfig } from "../helpers/launch-project";
 
 interface CapturedInterface {
   Iface: { fetch: () => Promise<void> };
@@ -18,21 +18,33 @@ const fixtureGlobals: typeof globalThis & {
   __antelopeOptionalConstructed?: boolean;
 } = global;
 
-async function createModule(folder: string, name: string) {
-  await fs.mkdir(folder, { recursive: true });
-  await fs.writeFile(
-    path.join(folder, "package.json"),
-    JSON.stringify({ name, version: "1.0.0", main: "index.js" }, null, 2),
-  );
-  await fs.writeFile(path.join(folder, "index.js"), "module.exports = {};");
+async function expectNeutralizedInterface(
+  captured: CapturedInterface,
+  packageName: string,
+): Promise<void> {
+  let registered = false;
+  captured.OnThing.onRegister(() => {
+    registered = true;
+  }, true);
+  captured.OnThing.register("id-1");
+  expect(registered, "RegisteringProxy is not neutralized").to.equal(true);
+
+  let asyncError: Error | undefined;
+  try {
+    await Promise.race([
+      captured.Iface.fetch(),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("HANG")), 1000),
+      ),
+    ]);
+  } catch (e) {
+    assert.ok(e instanceof Error);
+    asyncError = e;
+  }
+  expect(asyncError?.message ?? "").to.include(packageName);
+  expect(asyncError?.message ?? "").to.not.match(/HANG/);
 }
 
-async function writeProjectConfig(projectFolder: string, config: JsonValue) {
-  await fs.writeFile(
-    path.join(projectFolder, "antelope.config.ts"),
-    `export default ${JSON.stringify(config, null, 2)};\n`,
-  );
-}
 describe("Launch Function", () => {
   it("loads an unimplemented optional interface and stubs its AsyncProxies", async () => {
     const projectFolder = await fs.mkdtemp(
@@ -122,30 +134,7 @@ describe("Launch Function", () => {
         expect(captured).to.not.equal(undefined);
         assert.ok(captured);
         expect(captured.Iface.fetch).to.be.a("function");
-
-        let registered = false;
-        captured.OnThing.onRegister(() => {
-          registered = true;
-        }, true);
-        captured.OnThing.register("id-1");
-        expect(registered, "RegisteringProxy is not neutralized").to.equal(
-          true,
-        );
-
-        let asyncError: Error | undefined;
-        try {
-          await Promise.race([
-            captured.Iface.fetch(),
-            new Promise((_, reject) =>
-              setTimeout(() => reject(new Error("HANG")), 1000),
-            ),
-          ]);
-        } catch (e) {
-          assert.ok(e instanceof Error);
-          asyncError = e;
-        }
-        expect(asyncError?.message ?? "").to.match(/iface-pkg/);
-        expect(asyncError?.message ?? "").to.not.match(/HANG/);
+        await expectNeutralizedInterface(captured, "iface-pkg");
       } finally {
         delete fixtureGlobals.__antelopeStubTest;
         await manager.stopAll();
@@ -315,30 +304,7 @@ describe("Launch Function", () => {
         const captured = fixtureGlobals.__antelopeStandaloneTest;
         expect(captured).to.not.equal(undefined);
         assert.ok(captured);
-
-        let registered = false;
-        captured.OnThing.onRegister(() => {
-          registered = true;
-        }, true);
-        captured.OnThing.register("id-1");
-        expect(registered, "RegisteringProxy is not neutralized").to.equal(
-          true,
-        );
-
-        let asyncError: Error | undefined;
-        try {
-          await Promise.race([
-            captured.Iface.fetch(),
-            new Promise((_, reject) =>
-              setTimeout(() => reject(new Error("HANG")), 1000),
-            ),
-          ]);
-        } catch (e) {
-          assert.ok(e instanceof Error);
-          asyncError = e;
-        }
-        expect(asyncError?.message ?? "").to.match(/iface-standalone/);
-        expect(asyncError?.message ?? "").to.not.match(/HANG/);
+        await expectNeutralizedInterface(captured, "iface-standalone");
       } finally {
         delete fixtureGlobals.__antelopeStandaloneTest;
         await manager.stopAll();

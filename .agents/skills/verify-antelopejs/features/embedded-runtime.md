@@ -26,8 +26,6 @@ docs:
 node .agents/skills/verify-antelopejs/bin/verify-ajs.mts journey "$RUN" embedded-runtime [journey-id...]
 ```
 
-Each journey's steps, checks and evidence are in `bin/journeys/` and under `$RUN/evidence/embedded-runtime/<journey>/`.
-
 ## Gotchas
 
 - The host script is `fixtures/hosts/embedded-host.mjs`, run with the built `dist/index.js`, the file a consumer imports.

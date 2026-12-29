@@ -46,8 +46,6 @@ docs:
 node .agents/skills/verify-antelopejs/bin/verify-ajs.mts journey "$RUN" project-modules [journey-id...]
 ```
 
-Each journey's steps, checks and evidence are in `bin/journeys/` and under `$RUN/evidence/project-modules/<journey>/`.
-
 ## Gotchas
 
 - Every install runs with `npm_config_offline=true`; a package not in the warm store is an error path, not a product failure.

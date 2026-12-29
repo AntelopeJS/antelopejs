@@ -151,6 +151,10 @@ async function writeProject(projectFolder: string): Promise<void> {
   );
 }
 
+function instanceCopiesFolder(projectFolder: string, moduleId: string): string {
+  return path.join(projectFolder, ".antelope", "cache", ".instances", moduleId);
+}
+
 for (const layout of LAYOUTS) {
   describe(`Module isolation (${layout} dependencies)`, () => {
     let projectFolder: string;
@@ -187,18 +191,13 @@ for (const layout of LAYOUTS) {
     });
 
     it("reloads one instance without touching the other, in a fresh copy", async () => {
-      const instances = path.join(
-        projectFolder,
-        ".antelope",
-        "cache",
-        ".instances",
-      );
-      const [before] = await fs.readdir(path.join(instances, "instance-b"));
+      const copies = instanceCopiesFolder(projectFolder, "instance-b");
+      const [before] = await fs.readdir(copies);
       const previousA = seen().a;
 
       await ReloadModule("instance-b");
 
-      const after = await fs.readdir(path.join(instances, "instance-b"));
+      const after = await fs.readdir(copies);
       expect(after).to.have.length(1);
       expect(after[0]).to.not.equal(before);
       expect(seen().a).to.equal(previousA);
@@ -208,22 +207,14 @@ for (const layout of LAYOUTS) {
     });
 
     it("deletes the instance copies when the project is torn down", async () => {
-      const instances = path.join(
-        projectFolder,
-        ".antelope",
-        "cache",
-        ".instances",
-      );
-      const copies = await fs.readdir(path.join(instances, "instance-b"));
-      expect(copies).to.have.length(1);
+      const copies = instanceCopiesFolder(projectFolder, "instance-b");
+      expect(await fs.readdir(copies)).to.have.length(1);
 
       await manager?.stopAll();
       await manager?.destroyAll();
       manager = undefined;
 
-      expect(
-        await fs.readdir(path.join(instances, "instance-b")),
-      ).to.deep.equal([]);
+      expect(await fs.readdir(copies)).to.deep.equal([]);
     });
   });
 }

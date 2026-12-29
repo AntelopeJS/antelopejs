@@ -11,8 +11,8 @@ import {
   describeFailure,
   displayPath,
 } from "../../../../../src/core/output";
+import { resolvePackage } from "../../../../../src/utils";
 import {
-  installedVersion,
   type PackageRegistry,
   redirectPackageManagers,
   startPackageRegistry,
@@ -347,7 +347,7 @@ describe("project modules update behavior: --fix with a real package manager", (
     await installWithOutput(install, folder);
     const manifest = await declareRange(folder, RANGE);
     await installWithOutput(install, folder);
-    expect(installedVersion(DATA_API, folder)).to.equal(OLD);
+    expect(resolvePackage(DATA_API, folder)?.version).to.equal(OLD);
     return { folder, manifest };
   }
 
@@ -367,7 +367,7 @@ describe("project modules update behavior: --fix with a real package manager", (
 
       await env.update("--fix");
 
-      expect(installedVersion(DATA_API, folder)).to.equal(TARGET);
+      expect(resolvePackage(DATA_API, folder)?.version).to.equal(TARGET);
       expect(await readFile(manifest.path, "utf8")).to.equal(manifest.content);
       if (lock) {
         expect(await readFile(path.join(folder, lock), "utf8")).to.contain(

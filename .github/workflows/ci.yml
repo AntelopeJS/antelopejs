@@ -68,11 +68,22 @@ jobs:
       - run: node .agents/skills/verify-antelopejs/bin/verify-ajs.mts map
       - run: node --test .agents/skills/verify-antelopejs/bin/lib/*.test.mts
 
-  formal-module-lifecycle:
+  formal:
+    name: ${{ matrix.skill }}
     needs: select
     if: needs.select.outputs.tier != 'none'
     runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - skill: formal-module-lifecycle
+            test: node --test .agents/skills/formal-module-lifecycle/*.test.mjs
+          - skill: formal-module-cache-lock
+          - skill: formal-build-start
+          - skill: formal-project-env
+            test: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test .agents/skills/formal-project-env/*.test.mjs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -87,80 +98,11 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/antelopejs-formal
-          key: formal-module-lifecycle-${{ hashFiles('.agents/skills/formal-module-lifecycle/**', 'pnpm-lock.yaml') }}
-          restore-keys: formal-module-lifecycle-
-      - run: node --test .agents/skills/formal-module-lifecycle/*.test.mjs
-      - run: node .agents/skills/formal-module-lifecycle/check.mjs
-
-  formal-module-cache-lock:
-    needs: select
-    if: needs.select.outputs.tier != 'none'
-    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-      - run: corepack enable
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/antelopejs-formal
-          key: formal-module-cache-lock-${{ hashFiles('.agents/skills/formal-module-cache-lock/**', 'pnpm-lock.yaml') }}
-          restore-keys: formal-module-cache-lock-
-      - run: node .agents/skills/formal-module-cache-lock/check.mjs
-
-  formal-build-start:
-    needs: select
-    if: needs.select.outputs.tier != 'none'
-    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-      - run: corepack enable
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/antelopejs-formal
-          key: formal-build-start-${{ hashFiles('.agents/skills/formal-build-start/**', 'pnpm-lock.yaml') }}
-          restore-keys: formal-build-start-
-      - run: node .agents/skills/formal-build-start/check.mjs
-
-  formal-project-env:
-    needs: select
-    if: needs.select.outputs.tier != 'none'
-    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-      - run: corepack enable
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/antelopejs-formal
-          key: formal-project-env-${{ hashFiles('.agents/skills/formal-project-env/**', 'pnpm-lock.yaml') }}
-          restore-keys: formal-project-env-
-      - run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test .agents/skills/formal-project-env/*.test.mjs
-      - run: node .agents/skills/formal-project-env/check.mjs
+          key: ${{ matrix.skill }}-${{ hashFiles(format('.agents/skills/{0}/**', matrix.skill), 'pnpm-lock.yaml') }}
+          restore-keys: ${{ matrix.skill }}-
+      - if: matrix.test != ''
+        run: ${{ matrix.test }}
+      - run: node .agents/skills/${{ matrix.skill }}/check.mjs
 
   renovate-sync:
     if: >-
@@ -176,15 +118,12 @@ jobs:
       - ci
       - select
       - verify-map
-      - formal-module-lifecycle
-      - formal-module-cache-lock
-      - formal-build-start
-      - formal-project-env
+      - formal
       - renovate-sync
     if: ${{ !cancelled() }}
     permissions: {}
     uses: AntelopeJS/.github/.github/workflows/ci-verdict.yml@v2
     with:
       needs: ${{ toJSON(needs) }}
-      required: ${{ format('["ci"{0}{1}{2}{3}{4}]', (needs.select.outputs.tier != 'none') && ',"verify-map"' || '', (needs.select.outputs.tier != 'none') && ',"formal-module-lifecycle"' || '', (needs.select.outputs.tier != 'none') && ',"formal-module-cache-lock"' || '', (needs.select.outputs.tier != 'none') && ',"formal-build-start"' || '', (needs.select.outputs.tier != 'none') && ',"formal-project-env"' || '') }}
+      required: ${{ format('["ci"{0}{1}]', (needs.select.outputs.tier != 'none') && ',"verify-map"' || '', (needs.select.outputs.tier != 'none') && ',"formal"' || '') }}
       draft: ${{ needs.select.outputs.tier == 'draft' }}

@@ -157,10 +157,8 @@ export const journeys: Journey[] = [
     async run(context) {
       await useOfflineManifest(context);
       const greeter = copyGreeter(context);
-      const consumer = path.join(greeter, "consumer");
-      const packageFile = path.join(consumer, "package.json");
-      writeFileSync(packageFile, readFileSync(packageFile, "utf8").replace('"^1.0.0"', '"file:../verify-greeter"'));
-      await installFixture(context, consumer);
+      setConsumerRange(greeter, "file:../verify-greeter");
+      await installFixture(context, path.join(greeter, "consumer"));
       context.edit("keep only the consumer", path.join(greeter, "antelope.config.ts"), `import { defineConfig } from "@antelopejs/interface-core/config";\n\nexport default defineConfig({\n  name: "greeter",\n  modules: {\n    "greeter-consumer": { source: { type: "local", path: "./consumer" } },\n  },\n});\n`);
       const install = await context.ajs("modules install", ["project", "modules", "install", "--git", context.state.manifestUrl, "--yes"], { cwd: greeter });
       context.expect(install.folder, [exitIs(install, 0), has("stderr", install.stderr, /greeter-provider/)], { critical: true });

@@ -3,10 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { type ModuleManager } from "../../src";
-import {
-  createLoaderContext,
-  reloadWatchedModule,
-} from "../../src/core/runtime";
+import { reloadProjectModule } from "../helpers/reload-module";
 import {
   INTERFACE_NAME,
   ROUTING_CLOSURES_KEY,
@@ -83,11 +80,7 @@ export async function reloadProviderA(
     path.join(project.folder, INTERFACE_NAME, "index.js"),
     providerSource("a-reloaded", 0, "./declaration", "a"),
   );
-  const context = await createLoaderContext({
-    projectFolder: project.folder,
-    cacheFolder: path.join(project.folder, ".cache"),
-  });
-  await reloadWatchedModule(manager, "provider-a", context);
+  await reloadProjectModule(manager, project.folder, "provider-a");
 }
 
 export async function verifyConsumerReloadCleanup(

@@ -3,7 +3,8 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import path from "node:path";
 
-import { isString, resolvePackage } from "../../src/utils";
+import { isString } from "../../src/utils";
+import { saveEnvironment } from "./environment";
 import { writeTarball } from "./tarball";
 
 interface PublishedManifest {
@@ -158,31 +159,13 @@ export function redirectPackageManagers(
   registry: PackageRegistry,
   sandbox: string,
 ): () => void {
-  const saved = new Map<string, string | undefined>();
-  for (const [key, value] of Object.entries({
+  const overrides = {
     ...REGISTRY_ENVIRONMENT,
     npm_config_registry: registry.url,
     npm_config_cache: path.join(sandbox, "npm-cache"),
     npm_config_store_dir: path.join(sandbox, "pnpm-store"),
-  })) {
-    saved.set(key, process.env[key]);
-    process.env[key] = value;
-  }
-  return () => {
-    saved.forEach((value, key) => {
-      if (value === undefined) {
-        delete process.env[key];
-      } else {
-        process.env[key] = value;
-      }
-    });
   };
-}
-
-/** The version of `name` that `folder` resolves, as the interface check reads it. */
-export function installedVersion(
-  name: string,
-  folder: string,
-): string | undefined {
-  return resolvePackage(name, folder)?.version;
+  const restore = saveEnvironment(Object.keys(overrides));
+  Object.assign(process.env, overrides);
+  return restore;
 }

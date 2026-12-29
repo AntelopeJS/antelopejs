@@ -33,8 +33,6 @@ docs:
 node .agents/skills/verify-antelopejs/bin/verify-ajs.mts journey "$RUN" project-start [journey-id...]
 ```
 
-Each journey's steps, checks and evidence are in `bin/journeys/` and under `$RUN/evidence/project-start/<journey>/`.
-
 ## Gotchas
 
 - `start-base-build` needs the base CLI that `verify-ajs new` builds from `--base` (default `origin/main`).

@@ -53,12 +53,3 @@ export async function readPid(pidFile: string): Promise<number | undefined> {
   const content = await fs.readFile(pidFile, "utf8").catch(() => "");
   return content.endsWith("\n") ? Number(content) : undefined;
 }
-
-export function isRunning(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}

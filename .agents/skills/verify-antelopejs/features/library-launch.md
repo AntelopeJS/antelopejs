@@ -25,8 +25,6 @@ docs:
 node .agents/skills/verify-antelopejs/bin/verify-ajs.mts journey "$RUN" library-launch [journey-id...]
 ```
 
-Each journey's steps, checks and evidence are in `bin/journeys/` and under `$RUN/evidence/library-launch/<journey>/`.
-
 ## Gotchas
 
 - The host loads `dist/index.js` with `require`, as a CommonJS consumer does; the named and default `launch` must be the same function.

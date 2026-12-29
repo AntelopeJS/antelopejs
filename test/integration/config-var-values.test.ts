@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import launch from "../../src";
+import { flattenErrors } from "../helpers/flatten-errors";
 import { cleanupTempDir, makeTempDir, writeJson } from "../helpers/temp";
 
 const NONPRIMITIVE_VALUES = [
@@ -47,15 +48,6 @@ async function createProject(publishedSource: string): Promise<string> {
     `export default ${JSON.stringify({ name: "config-var-values", modules })};\n`,
   );
   return projectFolder;
-}
-
-function flattenErrors(error: Error): string[] {
-  if (error instanceof AggregateError) {
-    return error.errors.flatMap((nested) =>
-      nested instanceof Error ? flattenErrors(nested) : [String(nested)],
-    );
-  }
-  return [String(error)];
 }
 
 async function launchFailures(projectFolder: string): Promise<string[]> {

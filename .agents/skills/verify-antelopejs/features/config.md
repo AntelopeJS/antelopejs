@@ -34,8 +34,6 @@ docs:
 node .agents/skills/verify-antelopejs/bin/verify-ajs.mts journey "$RUN" config [journey-id...]
 ```
 
-Each journey's steps, checks and evidence are in `bin/journeys/` and under `$RUN/evidence/config/<journey>/`.
-
 ## Gotchas
 
 - Each journey has its own HOME, so a setting never leaks between journeys.

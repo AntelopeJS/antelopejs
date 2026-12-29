@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-import { FEATURE_JOURNEYS, SERIAL_FEATURES } from "./journeys/index.mts";
+import { FEATURE_JOURNEYS } from "./journeys/index.mts";
 import { parseJourneyResults, runJourney, type JourneyResult } from "./lib/journey.mts";
 import { clean, doctor } from "./lib/lifecycle.mts";
 import { checkMap, planFor } from "./lib/map.mts";
@@ -110,7 +110,7 @@ async function runFeatures(dir: string, requested: string[], jobs: number): Prom
     return 2;
   }
   const state = loadRun(dir);
-  const runs = features.map((feature) => ({ feature, journeys: FEATURE_JOURNEYS.get(feature) ?? [], serial: SERIAL_FEATURES.get(feature) }));
+  const runs = features.map((feature) => ({ feature, journeys: FEATURE_JOURNEYS.get(feature) ?? [] }));
   let worst = 0;
   for (const outcome of scheduleFeatures(runs, jobs, (feature, journey) => runJourney(state, feature, journey), (feature, results) => recordFeature(state, feature, results))) {
     const { feature, results, error } = await outcome;

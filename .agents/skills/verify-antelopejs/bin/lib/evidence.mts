@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, writeFileSync, closeSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
@@ -9,13 +9,9 @@ import { parseJson, type JsonRead } from "./json.mts";
 /** What one driven command produced, read back from its evidence folder. */
 export interface CommandResult {
   folder: string;
-  command: string;
-  cwd: string;
   exitCode: number | null;
-  signal: string | null;
   stdout: string;
   stderr: string;
-  durationMs: number;
 }
 
 /** A command to drive: a program, its arguments and where it runs. */
@@ -50,7 +46,6 @@ function writeCommandFiles(folder: string, spec: CommandSpec, display: string): 
  */
 export function runRecorded(folder: string, spec: CommandSpec, display = spec.program): Promise<CommandResult> {
   writeCommandFiles(folder, spec, display);
-  const started = Date.now();
   return new Promise((resolve) => {
     const child = spawn(spec.program, spec.args, { cwd: spec.cwd, env: spec.env, stdio: ["ignore", "pipe", "pipe"] });
     const out: Buffer[] = [];
@@ -62,13 +57,9 @@ export function runRecorded(folder: string, spec: CommandSpec, display = spec.pr
       clearTimeout(timer);
       const result: CommandResult = {
         folder,
-        command: describe(spec, display),
-        cwd: spec.cwd,
         exitCode: code,
-        signal,
         stdout: Buffer.concat(out).toString("utf8"),
         stderr: Buffer.concat(err).toString("utf8"),
-        durationMs: Date.now() - started,
       };
       writeFileSync(path.join(folder, "stdout.txt"), result.stdout);
       writeFileSync(path.join(folder, "stderr.txt"), result.stderr);
@@ -81,9 +72,7 @@ export function runRecorded(folder: string, spec: CommandSpec, display = spec.pr
 /** A background command whose output streams into its evidence folder. */
 export interface BackgroundHandle {
   folder: string;
-  child: ChildProcess;
   pid: number;
-  command: string;
   exited: Promise<{ exitCode: number | null; signal: string | null }>;
 }
 
@@ -109,7 +98,7 @@ export function startRecorded(folder: string, spec: CommandSpec, display = spec.
     throw new Error(`Could not start ${describe(spec, display)}`);
   }
   writeFileSync(path.join(folder, "pid.txt"), `${child.pid}\n`);
-  return { folder, child, pid: child.pid, command: describe(spec, display), exited };
+  return { folder, pid: child.pid, exited };
 }
 
 /** Reads what a background command has written so far. */

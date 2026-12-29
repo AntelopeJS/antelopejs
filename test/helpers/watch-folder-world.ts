@@ -13,7 +13,7 @@ function errno(code: string, target: string): Error {
   return Object.assign(new Error(`${code}: ${target}`), { code });
 }
 
-function isInside(candidate: string, folder: string): boolean {
+export function isInside(candidate: string, folder: string): boolean {
   return candidate === folder || candidate.startsWith(`${folder}${path.sep}`);
 }
 

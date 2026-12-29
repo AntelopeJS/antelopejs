@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { CANCELLED_EXIT_CODE } from "../../src/core/output";
+import { isProcessAlive } from "../../src/utils";
 import type { JsonValue } from "../helpers/json";
 import { COMPILE_ONCE } from "../helpers/typescript-child";
 
@@ -30,13 +31,10 @@ const RUN_UNTIL_LOOKUP_STARTED = `const poll = setInterval(() => {
   }, 10);`;
 const UNCHECKED_VERSION_WARNING = "Could not check latest version";
 
-interface StopResult {
+interface TimedStopResult {
   code: number | null;
   signal: string | null;
   stderr: string;
-}
-
-interface TimedStopResult extends StopResult {
   stdout: string;
   elapsedMs: number;
 }
@@ -47,9 +45,14 @@ interface TimedStopResult extends StopResult {
  * terminal's Ctrl+C, so only the core can stop it.
  */
 async function createSpawningProject(startDelayMs: number): Promise<string> {
-  const projectFolder = await fs.mkdtemp(
-    path.join(os.tmpdir(), "ajs-dev-stop-"),
-  );
+  const projectFolder = await createProjectFolder({
+    name: "dev-stop",
+    modules: {
+      spawner: {
+        source: { type: "local", path: "./spawner", main: "index.js" },
+      },
+    },
+  });
   const moduleFolder = path.join(projectFolder, "spawner");
   await fs.mkdir(moduleFolder);
   await fs.writeFile(
@@ -72,17 +75,6 @@ exports.start = async () => {
   setTimeout(() => console.log(${JSON.stringify(RUNNING_MARKER)}), ${RUNNING_DELAY_MS});
 };
 `,
-  );
-  await fs.writeFile(
-    path.join(projectFolder, "antelope.config.ts"),
-    `export default ${JSON.stringify({
-      name: "dev-stop",
-      modules: {
-        spawner: {
-          source: { type: "local", path: "./spawner", main: "index.js" },
-        },
-      },
-    })};\n`,
   );
   return projectFolder;
 }
@@ -193,7 +185,7 @@ async function driveUnreachableRegistry(
     lookupPid = Number.parseInt(await fs.readFile(lookupFile, "utf8"), 10);
     return { ...result, isLookupGone: await waitUntilGone(lookupPid) };
   } finally {
-    if (lookupPid !== undefined && isRunning(lookupPid)) {
+    if (lookupPid !== undefined && isProcessAlive(lookupPid)) {
       process.kill(lookupPid, SIGKILL);
     }
     await fs.rm(projectFolder, { recursive: true, force: true });
@@ -212,23 +204,6 @@ function startDev(
       env: { ...env, TS_NODE_TRANSPILE_ONLY: "true" },
     },
   );
-}
-
-function interruptOn(cli: ChildProcess, marker: string): Promise<StopResult> {
-  return new Promise((resolve, reject) => {
-    let stdout = "";
-    let stderr = "";
-    cli.stdout?.on("data", (chunk) => {
-      stdout += String(chunk);
-      if (stdout.includes(marker)) {
-        stdout = "";
-        cli.kill("SIGINT");
-      }
-    });
-    cli.stderr?.on("data", (chunk) => (stderr += String(chunk)));
-    cli.on("error", reject);
-    cli.on("close", (code, signal) => resolve({ code, signal, stderr }));
-  });
 }
 
 function interruptWhen(
@@ -263,21 +238,12 @@ async function fileExists(filePath: string): Promise<boolean> {
     .catch(() => false);
 }
 
-function isRunning(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 async function waitUntilGone(pid: number): Promise<boolean> {
   const deadline = Date.now() + REAP_TIMEOUT_MS;
-  while (isRunning(pid) && Date.now() < deadline) {
+  while (isProcessAlive(pid) && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
   }
-  return !isRunning(pid);
+  return !isProcessAlive(pid);
 }
 
 async function readChildPid(projectFolder: string): Promise<number> {
@@ -292,11 +258,14 @@ async function stopDevProject(startDelayMs: number, marker: string) {
   const projectFolder = await createSpawningProject(startDelayMs);
   let childPid: number | undefined;
   try {
-    const result = await interruptOn(startDev(projectFolder), marker);
+    const result = await interruptWhen(
+      startDev(projectFolder),
+      async (stdout) => stdout.includes(marker),
+    );
     childPid = await readChildPid(projectFolder);
     return { ...result, isChildGone: await waitUntilGone(childPid) };
   } finally {
-    if (childPid !== undefined && isRunning(childPid)) {
+    if (childPid !== undefined && isProcessAlive(childPid)) {
       process.kill(childPid, SIGKILL);
     }
     await fs.rm(projectFolder, { recursive: true, force: true });

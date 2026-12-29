@@ -3,11 +3,6 @@
  * Model-checks EnvLoads.tla with TLC through the shared runner of
  * @antelopejs/tooling-configs, once for each configuration in `RUNS`.
  *
- * Every INVARIANT of a configuration must hold, except the findings of its
- * run, which must break with a shortest counterexample of exactly the
- * recorded number of states. Exits 0 when TLC agrees, 1 when a rule changed,
- * and 2 when TLC could not run.
- *
  * @packageDocumentation
  */
 import path from "node:path";

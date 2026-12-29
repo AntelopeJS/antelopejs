@@ -1,13 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { isObject } from "../../src/utils";
+import { isObject, isString } from "../../src/utils";
 
 const FILE_SPEC = "file:";
-
-function isString(value: unknown): value is string {
-  return typeof value === "string";
-}
 
 function isFileSpec(spec: unknown): spec is `file:${string}` {
   return typeof spec === "string" && spec.startsWith(FILE_SPEC);

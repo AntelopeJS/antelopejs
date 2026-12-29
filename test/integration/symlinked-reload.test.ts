@@ -4,11 +4,8 @@ import os from "node:os";
 import path from "node:path";
 
 import launch, { type ModuleManager } from "../../src";
-import {
-  createLoaderContext,
-  getActiveShutdownManager,
-  reloadWatchedModule,
-} from "../../src/core/runtime";
+import { getActiveShutdownManager } from "../../src/core/runtime";
+import { reloadProjectModule } from "../helpers/reload-module";
 
 const STATE_KEY = "__antelopeSymlinkedReload";
 const MODULE_ID = "linked";
@@ -111,11 +108,7 @@ describe("a local module whose code folder links outside it", () => {
     manager = await launch(linked.project, "default", { watch: true });
 
     await writeVersion(linked.checkoutLib, "v2");
-    const loaderContext = await createLoaderContext({
-      projectFolder: linked.project,
-      cacheFolder: path.join(linked.project, ".cache"),
-    });
-    await reloadWatchedModule(manager, MODULE_ID, loaderContext);
+    await reloadProjectModule(manager, linked.project, MODULE_ID);
 
     expect(constructed).to.deep.equal(["v1", "v2"]);
   });

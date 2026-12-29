@@ -11,10 +11,14 @@ const member = (object: string, property: string): AstNode => ({
   property: identifier(property),
 });
 
-function reports(callee: AstNode, argument: AstNode): number {
+function reports(
+  callee: AstNode,
+  argument: AstNode,
+  filename = "src/x.ts",
+): number {
   let count = 0;
   const visitor = plugin.rules["no-direct-child-process"].create({
-    filename: "src/x.ts",
+    filename,
     report: () => {
       count += 1;
     },
@@ -51,18 +55,12 @@ describe("core-local/no-direct-child-process", () => {
   });
 
   it("allows the loader file", () => {
-    let count = 0;
-    const visitor = plugin.rules["no-direct-child-process"].create({
-      filename: "/repo/src/core/output/child-process.ts",
-      report: () => {
-        count += 1;
-      },
-    });
-    visitor.CallExpression({
-      type: "CallExpression",
-      callee: member("process", "getBuiltinModule"),
-      arguments: [literal("node:child_process")],
-    });
-    expect(count).to.equal(0);
+    expect(
+      reports(
+        member("process", "getBuiltinModule"),
+        literal("node:child_process"),
+        "/repo/src/core/output/child-process.ts",
+      ),
+    ).to.equal(0);
   });
 });

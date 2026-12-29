@@ -8,10 +8,8 @@ import os from "node:os";
 import path from "node:path";
 
 import launch from "../../src";
-import { getActiveShutdownManager } from "../../src/core/runtime";
+import { stopProjects, waitFor } from "../helpers/watch-project";
 
-const TIMEOUT_MS = 8000;
-const POLL_MS = 50;
 const EDIT_COUNT = 2;
 const EDIT_INTERVAL_MS = 400;
 const VALUE_VARIABLE = "AJS_RELOAD_HOLD_VALUE";
@@ -104,16 +102,6 @@ async function readStarts(startsPath: string): Promise<string[]> {
   }
 }
 
-async function waitFor(condition: () => Promise<boolean>): Promise<void> {
-  const deadline = Date.now() + TIMEOUT_MS;
-  while (!(await condition())) {
-    if (Date.now() >= deadline) {
-      throw new Error("Condition not met in time");
-    }
-    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-  }
-}
-
 async function launchHeld(project: HeldProject): Promise<string> {
   await launch(project.folder, "default", { watch: true });
   await waitFor(async () => (await readStarts(project.startsPath)).length > 0);
@@ -128,16 +116,6 @@ async function editModuleRepeatedly(project: HeldProject): Promise<void> {
       `${COUNTING_MODULE}exports.edit = ${edit};\n`,
     );
     await new Promise((resolve) => setTimeout(resolve, EDIT_INTERVAL_MS));
-  }
-}
-
-async function stopProjects(): Promise<void> {
-  for (
-    let running = getActiveShutdownManager();
-    running;
-    running = getActiveShutdownManager()
-  ) {
-    await running.shutdown();
   }
 }
 

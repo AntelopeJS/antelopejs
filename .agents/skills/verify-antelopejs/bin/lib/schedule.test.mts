@@ -12,8 +12,8 @@ function result(feature: string, id: string, status: "PASS" | "FAIL" = "PASS"): 
   return { feature, journey: id, title: `title of ${id}`, entryPoint: `entry of ${id}`, status, steps: [], error: null, folder: `${feature}/${id}` };
 }
 
-function feature(name: string, ids: string[], serial?: string): FeatureRun {
-  return { feature: name, journeys: ids.map(journey), serial };
+function feature(name: string, ids: string[]): FeatureRun {
+  return { feature: name, journeys: ids.map(journey) };
 }
 
 function tick(): Promise<void> {
@@ -104,25 +104,6 @@ await test("the pool holds back journeys past its limit and starts them as slots
   }
   await Promise.all(outcomes);
   assert.equal(world.allPeak(), 2);
-});
-
-await test("a feature declared serial runs its journeys one at a time in registered order while others overlap it", async () => {
-  const world = gated();
-  const outcomes = scheduleFeatures([feature("s", ["s1", "s2", "s3"], "s2 reads the project s1 builds"), feature("p", ["p1", "p2"])], 8, world.runOne, () => undefined);
-  await tick();
-  assert.deepEqual(world.started, ["s/s1", "p/p1", "p/p2"]);
-  world.finish("p/p1");
-  world.finish("p/p2");
-  world.finish("s/s1");
-  await tick();
-  assert.deepEqual(world.started.filter((key) => key.startsWith("s/")), ["s/s1", "s/s2"]);
-  world.finish("s/s2");
-  await tick();
-  world.finish("s/s3");
-  const settled = await Promise.all(outcomes);
-  assert.equal(world.peak("s"), 1);
-  assert.equal(world.peak("p"), 2);
-  assert.deepEqual(settled[0].results.map((entry) => entry.journey), ["s1", "s2", "s3"]);
 });
 
 await test("a journey that throws becomes a failed result in its place and the feature is still recorded", async () => {

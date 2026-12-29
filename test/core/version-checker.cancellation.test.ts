@@ -8,12 +8,8 @@ import {
   cliUiModule as cliUi,
   commandModule as command,
 } from "../../src/core/output";
-import {
-  installHangingNpm,
-  isRunning,
-  readPid,
-  waitFor,
-} from "../helpers/hanging-npm";
+import { isProcessAlive } from "../../src/utils";
+import { installHangingNpm, readPid, waitFor } from "../helpers/hanging-npm";
 
 const CANCELLED_CHECK_BUDGET_MS = 1000;
 
@@ -111,9 +107,11 @@ describe("version-checker cancellation", () => {
       expect((await pending).outdated).to.deep.equal([]);
       expect(Date.now() - cancelledAt).to.be.below(CANCELLED_CHECK_BUDGET_MS);
       const startedPid = lookupPid;
-      await waitFor(async () => (isRunning(startedPid) ? undefined : true));
+      await waitFor(async () =>
+        isProcessAlive(startedPid) ? undefined : true,
+      );
     } finally {
-      if (lookupPid !== undefined && isRunning(lookupPid)) {
+      if (lookupPid !== undefined && isProcessAlive(lookupPid)) {
         process.kill(lookupPid, "SIGKILL");
       }
       await registryClient.restore();

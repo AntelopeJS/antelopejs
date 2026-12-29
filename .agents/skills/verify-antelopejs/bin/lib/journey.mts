@@ -327,7 +327,7 @@ export class JourneyContext {
    * Records the checks of a step. A `critical` step that fails ends the
    * journey: later steps would only report the same precondition.
    */
-  expect(folder: string, checks: Check[], options: { critical?: boolean } = {}): boolean {
+  expect(folder: string, checks: Check[], options: { critical?: boolean } = {}): void {
     const name = path.basename(folder);
     this.steps.push({ name, folder: path.relative(this.state.evidence, folder), checks });
     appendFileSync(path.join(folder, "checks.json"), `${JSON.stringify(checks, null, 2)}\n`);
@@ -335,7 +335,6 @@ export class JourneyContext {
     if (!passed && options.critical) {
       throw new JourneyAbort(`critical step ${name} failed`);
     }
-    return passed;
   }
 
   /** Stops every background process the journey left running. */

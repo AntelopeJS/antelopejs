@@ -42,8 +42,6 @@ Every interface package has one shared copy per project. A consumer's range must
 node .agents/skills/verify-antelopejs/bin/verify-ajs.mts journey "$RUN" interface-resolution [journey-id...]
 ```
 
-Each journey's steps, checks and evidence are in `bin/journeys/` and under `$RUN/evidence/interface-resolution/<journey>/`.
-
 ## Gotchas
 
 - The formal check `formal-interface-ranges` covers the range rule for every generated range; these journeys cover what the user sees.

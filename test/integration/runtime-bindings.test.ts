@@ -8,10 +8,6 @@ import path from "node:path";
 import launch, { type ModuleManager } from "../../src";
 import { isObject } from "../../src/utils";
 import {
-  createLoaderContext,
-  reloadWatchedModule,
-} from "../../src/core/runtime";
-import {
   CORE_INTERFACE_NAME,
   createProject,
   DATA_API,
@@ -22,6 +18,7 @@ import {
   type FixturePackage,
   sharedInterface,
 } from "../helpers/interface-project";
+import { reloadProjectModule } from "../helpers/reload-module";
 
 interface TestGlobals {
   [RESULTS_KEY]?: Results;
@@ -224,15 +221,8 @@ require(${JSON.stringify(REGISTRY)}).Entries.register(id);
   return manager;
 }
 
-async function reload(started: ModuleManager, id: string): Promise<void> {
-  await reloadWatchedModule(
-    started,
-    id,
-    await createLoaderContext({
-      projectFolder,
-      cacheFolder: path.join(projectFolder, ".cache"),
-    }),
-  );
+function reload(started: ModuleManager, id: string): Promise<void> {
+  return reloadProjectModule(started, projectFolder, id);
 }
 
 async function detach(started: ModuleManager, id: string): Promise<void> {

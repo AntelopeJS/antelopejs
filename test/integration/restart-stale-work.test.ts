@@ -1,7 +1,5 @@
-import { MODULE_CONTEXT_INVALIDATED_CODE } from "@antelopejs/interface-core";
 import { expect } from "chai";
 import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import sinon from "sinon";
 
@@ -10,6 +8,11 @@ import {
   ShutdownManager,
   getActiveShutdownManager,
 } from "../../src/core/runtime";
+import {
+  CORE_INTERFACE_NAME,
+  createProject,
+} from "../helpers/interface-project";
+import { waitForOrphanedFailure } from "../helpers/orphaned-failure";
 
 interface TestGlobals {
   [STATE_KEY]?: RestartState;
@@ -17,7 +20,6 @@ interface TestGlobals {
 const testGlobals: typeof globalThis & TestGlobals = globalThis;
 
 const STATE_KEY = "__antelopeRestartStaleWork";
-const CORE_INTERFACE_NAME = "@antelopejs/interface-core";
 const MODULE_ID = "lingering";
 const ORPHAN_TIMEOUT_MS = 8000;
 const RESTART_TIMEOUT_MS = 8000;
@@ -58,68 +60,6 @@ exports.destroy = () => {
 `;
 }
 
-function configSource(name: string): string {
-  const modules = {
-    [MODULE_ID]: {
-      source: { type: "local", path: `./${MODULE_ID}`, main: "index.js" },
-    },
-  };
-  return `export default ${JSON.stringify({ name, modules })};\n`;
-}
-
-async function createProject(): Promise<string> {
-  const projectFolder = await fs.mkdtemp(
-    path.join(os.tmpdir(), "ajs-restart-stale-work-"),
-  );
-  const moduleFolder = path.join(projectFolder, MODULE_ID);
-  await fs.mkdir(path.join(moduleFolder, "node_modules", "@antelopejs"), {
-    recursive: true,
-  });
-  await fs.writeFile(
-    path.join(moduleFolder, "package.json"),
-    JSON.stringify({
-      name: MODULE_ID,
-      version: "1.0.0",
-      main: "index.js",
-      dependencies: { [CORE_INTERFACE_NAME]: "*" },
-    }),
-  );
-  await fs.writeFile(path.join(moduleFolder, "index.js"), moduleSource());
-  await fs.symlink(
-    path.dirname(require.resolve(`${CORE_INTERFACE_NAME}/package.json`)),
-    path.join(moduleFolder, "node_modules", CORE_INTERFACE_NAME),
-    "dir",
-  );
-  await fs.writeFile(
-    path.join(projectFolder, "antelope.config.ts"),
-    configSource("restart-stale-work"),
-  );
-  return projectFolder;
-}
-
-/** Resolves once the destroyed generation's work has failed unhandled. */
-function waitForOrphanedFailure(): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const deadline = setTimeout(() => {
-      process.off("unhandledRejection", onRejection);
-      reject(new Error("The destroyed generation's work never failed"));
-    }, ORPHAN_TIMEOUT_MS);
-    const onRejection: NodeJS.UnhandledRejectionListener = (reason) => {
-      if (!(
-        reason instanceof Error &&
-        "code" in reason &&
-        reason.code === MODULE_CONTEXT_INVALIDATED_CODE
-      )) {
-        return;
-      }
-      clearTimeout(deadline);
-      process.off("unhandledRejection", onRejection);
-      setTimeout(resolve, POLL_MS);
-    };
-    process.on("unhandledRejection", onRejection);
-  });
-}
-
 async function waitForStarts(
   state: RestartState,
   count: number,
@@ -153,15 +93,18 @@ describe("a config restart in watch mode", () => {
       }),
     };
     testGlobals[STATE_KEY] = state;
-    projectFolder = await createProject();
+    projectFolder = await createProject(
+      [{ name: MODULE_ID, files: { "index.js": moduleSource() } }],
+      { [MODULE_ID]: {} },
+    );
     await launch(projectFolder, "default", { watch: true });
     const shutdown = sinon.spy(ShutdownManager.prototype, "shutdown");
     const exit = sinon.stub(process, "exit");
 
-    const orphanedFailure = waitForOrphanedFailure();
-    await fs.writeFile(
+    const orphanedFailure = waitForOrphanedFailure(ORPHAN_TIMEOUT_MS);
+    await fs.appendFile(
       path.join(projectFolder, "antelope.config.ts"),
-      configSource("restart-stale-work-edited"),
+      "// edited\n",
     );
     await orphanedFailure;
     releaseSecondConstruct();
