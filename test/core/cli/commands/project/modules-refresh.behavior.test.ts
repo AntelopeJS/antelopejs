@@ -17,6 +17,7 @@ import {
 import { InMemoryFileSystem } from "../../../../helpers/in-memory-filesystem";
 
 const PROJECT = "/project";
+const CONFIG = { name: "proj", cacheFolder: "/cache" };
 
 function packageModule(name: string, version: string) {
   return {
@@ -62,7 +63,7 @@ describe("project modules behavior: refreshModuleLocks", () => {
 
     const refreshed = await moduleLocks.refreshModuleLocks(
       PROJECT,
-      { name: "proj" },
+      CONFIG,
       [
         packageModule("kept", "1.0.0"),
         packageModule("moved", "2.0.0"),
@@ -112,7 +113,7 @@ describe("project modules behavior: refreshModuleLocks", () => {
     const refresh = () =>
       moduleLocks.refreshModuleLocks(
         PROJECT,
-        { name: "proj" },
+        CONFIG,
         [packageModule("built", "1.0.0+b1")],
         context,
       );
@@ -146,7 +147,7 @@ describe("project modules behavior: refreshModuleLocks", () => {
 
     const refreshed = await moduleLocks.refreshModuleLocks(
       PROJECT,
-      { name: "proj" },
+      CONFIG,
       [packageModule("bare", "1.0.0")],
       { project: PROJECT, cache, registry, store },
     );
@@ -194,7 +195,7 @@ describe("project modules behavior: refreshModuleLocks on a folder in use", () =
 
         const refreshed = await moduleLocks.refreshModuleLocks(
           PROJECT,
-          { name: "proj" },
+          CONFIG,
           [packageModule("used", version)],
           context,
         );

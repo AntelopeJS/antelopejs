@@ -24,7 +24,6 @@ describe("project modules behavior: update-config", () => {
     sinon.stub(common, "readConfig").resolves({ name: "proj", modules: {} });
     stubLoadedConfig();
     const errorStub = sinon.stub(cliUi, "error");
-    sinon.stub(cliUi, "info");
 
     const cmd = cmdUpdate();
     await cmd.parseAsync(["node", "test", "--project", "/tmp/project"]);

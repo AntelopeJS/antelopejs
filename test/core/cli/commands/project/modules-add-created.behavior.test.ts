@@ -5,29 +5,21 @@ import sinon from "sinon";
 
 import {
   commonModule as common,
-  handlers,
   projectModulesAddCommand,
 } from "../../../../../src/cli";
 import { DownloaderRegistry } from "../../../../../src/core/downloaders";
 import { ModuleCache } from "../../../../../src/core/modules";
 import {
   CliError,
-  cliUiModule as cliUi,
   commandModule as command,
   FAILURE_EXIT_CODE,
   getProcessUi,
-  stripAnsi,
 } from "../../../../../src/core/output";
 import { collectStderr } from "../../../../helpers/capture-output";
 import { captureCliError } from "../../../../helpers/cli-error";
-import { moduleManifest, stubLoadedConfig } from "../../fixtures";
+import { messageLines, moduleManifest, stubLoadedConfig } from "../../fixtures";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
-function messageLines(stub: sinon.SinonStub): string[] {
-  return stub
-    .getCalls()
-    .map((call) => stripAnsi(`${call.args[0]} ${call.args[1]}`));
-}
 describe("project modules behavior: add-created", () => {
   afterEach(() => {
     sinon.restore();
@@ -48,9 +40,6 @@ describe("project modules behavior: add-created", () => {
     });
 
     sinon.stub(ModuleCache.prototype, "load").resolves();
-    sinon
-      .stub(DownloaderRegistry.prototype, "getLoaderIdentifier")
-      .returns("pkg");
     sinon.stub(DownloaderRegistry.prototype, "load").resolves([
       moduleManifest({
         manifest: {
@@ -64,11 +53,6 @@ describe("project modules behavior: add-created", () => {
     sinon
       .stub(command, "ExecuteFile")
       .resolves({ code: 0, stdout: "1.0.0", stderr: "" });
-
-    sinon.stub(cliUi, "info");
-    sinon.stub(cliUi, "success");
-    sinon.stub(cliUi, "warning");
-    sinon.stub(cliUi, "error");
     collectStderr();
 
     await projectModulesAddCommand(["existing", "newmod"], {
@@ -77,7 +61,7 @@ describe("project modules behavior: add-created", () => {
     });
 
     expect(writeStub.calledOnce).to.equal(true);
-    expect(config.modules).to.have.property("newmod");
+    expect(config.modules).to.have.nested.property("newmod.config.foo", "bar");
   });
 
   it("reports each added module with its source, then one summary", async () => {
@@ -85,28 +69,19 @@ describe("project modules behavior: add-created", () => {
     sinon.stub(common, "readConfig").resolves(config);
     stubLoadedConfig();
     sinon.stub(ModuleCache.prototype, "load").resolves();
+    sinon.stub(DownloaderRegistry.prototype, "load").resolves([]);
     sinon.stub(common, "writeConfig").resolves();
 
     const messageStub = sinon.stub(getProcessUi(), "message");
     const summaryStub = sinon.stub(getProcessUi(), "summary");
 
-    const originalHandler = handlers.get("local");
-    handlers.set("local", async () => ["absMod", "local-src"]);
-    const absPath = "/tmp/abs-module";
-
-    try {
-      await projectModulesAddCommand([absPath], {
-        mode: "local",
-        project: "/tmp/project",
-      });
-    } finally {
-      if (originalHandler) {
-        handlers.set("local", originalHandler);
-      }
-    }
+    await projectModulesAddCommand(["pkg@1.0.0"], {
+      mode: "package",
+      project: "/tmp/project",
+    });
 
     expect(messageLines(messageStub)).to.deep.equal([
-      "success Added absMod local-src",
+      "success Added pkg 1.0.0",
     ]);
     expect(summaryStub.calledOnce).to.equal(true);
     expect(summaryStub.firstCall.args[0]).to.deep.include({
@@ -120,32 +95,24 @@ describe("project modules behavior: add-created", () => {
     });
   });
 
-  it("adds a local module named after an Object.prototype key", async () => {
+  it("adds a module named after an Object.prototype key", async () => {
     const config: AntelopeConfig = { name: "proj", modules: {} };
     sinon.stub(common, "readConfig").resolves(config);
     stubLoadedConfig();
     sinon.stub(ModuleCache.prototype, "load").resolves();
+    sinon.stub(DownloaderRegistry.prototype, "load").resolves([]);
     sinon.stub(common, "writeConfig").resolves();
 
     const messageStub = sinon.stub(getProcessUi(), "message");
     sinon.stub(getProcessUi(), "summary");
 
-    const originalHandler = handlers.get("local");
-    handlers.set("local", async () => ["constructor", "local-src"]);
-
-    try {
-      await projectModulesAddCommand(["./constructor"], {
-        mode: "local",
-        project: "/work/project",
-      });
-    } finally {
-      if (originalHandler) {
-        handlers.set("local", originalHandler);
-      }
-    }
+    await projectModulesAddCommand(["constructor@1.0.0"], {
+      mode: "package",
+      project: "/work/project",
+    });
 
     expect(messageLines(messageStub)).to.deep.equal([
-      "success Added constructor local-src",
+      "success Added constructor 1.0.0",
     ]);
   });
 });

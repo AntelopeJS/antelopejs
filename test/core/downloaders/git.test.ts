@@ -6,11 +6,9 @@ import {
 } from "../../../src/core/downloaders";
 import { ModuleCache } from "../../../src/core/modules";
 import { remoteFolderName } from "../../../src/core/output";
+import { writeClonedManifest } from "../../helpers/cloned-manifest";
 import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
 
-function sanitize(remote: string): string {
-  return remoteFolderName(remote);
-}
 describe("GitDownloader", () => {
   it("uses default dependencies when none are provided", () => {
     const registry = new DownloaderRegistry();
@@ -34,13 +32,7 @@ describe("GitDownloader", () => {
       execCalls.push({ command, cwd: options?.cwd });
 
       if (command.startsWith("git clone")) {
-        const parts = command.split(" ");
-        const folderName = parts[parts.length - 1];
-        const repoPath = `/cache/${folderName}`;
-        await fs.writeFile(
-          `${repoPath}/package.json`,
-          JSON.stringify({ name: "repo", version: "1.0.0" }),
-        );
+        await writeClonedManifest(fs, command);
         return { stdout: "", stderr: "", code: 0 };
       }
 
@@ -86,13 +78,7 @@ describe("GitDownloader", () => {
     const exec = async (command: string, _options: { cwd?: string }) => {
       execCalls.push(command);
       if (command.startsWith("git clone")) {
-        const parts = command.split(" ");
-        const folderName = parts[parts.length - 1];
-        const repoPath = `/cache/${folderName}`;
-        await fs.writeFile(
-          `${repoPath}/package.json`,
-          JSON.stringify({ name: "repo", version: "1.0.0" }),
-        );
+        await writeClonedManifest(fs, command);
       }
       if (command.startsWith("git rev-parse")) {
         return { stdout: "abcdef", stderr: "", code: 0 };
@@ -126,7 +112,7 @@ describe("GitDownloader", () => {
     await cache.load();
 
     const remote = "https://github.com/org/repo.git";
-    const cacheKey = sanitize(remote);
+    const cacheKey = remoteFolderName(remote);
     await cache.getFolder(cacheKey, true, false);
     await fs.writeFile(
       `/cache/${cacheKey}/package.json`,
@@ -139,20 +125,11 @@ describe("GitDownloader", () => {
     const exec = async (command: string, _options: { cwd?: string }) => {
       execCalls.push(command);
 
-      if (command === "git fetch") {
-        return { stdout: "", stderr: "", code: 0 };
-      }
-      if (command === "git checkout --force develop --") {
-        return { stdout: "", stderr: "", code: 0 };
-      }
       if (command.startsWith("git rev-parse origin/develop")) {
         return { stdout: "newcommit", stderr: "", code: 0 };
       }
       if (command.startsWith("git rev-parse HEAD")) {
         return { stdout: "newcommit", stderr: "", code: 0 };
-      }
-      if (command === "npm install") {
-        return { stdout: "", stderr: "", code: 0 };
       }
 
       return { stdout: "", stderr: "", code: 0 };
@@ -184,7 +161,7 @@ describe("GitDownloader", () => {
     await cache.load();
 
     const remote = "https://github.com/org/repo.git";
-    const cacheKey = sanitize(remote);
+    const cacheKey = remoteFolderName(remote);
     await cache.getFolder(cacheKey, true, false);
     await fs.writeFile(
       `/cache/${cacheKey}/package.json`,
@@ -229,7 +206,7 @@ describe("GitDownloader", () => {
     await cache.load();
 
     const remote = "https://github.com/org/repo.git";
-    const cacheKey = sanitize(remote);
+    const cacheKey = remoteFolderName(remote);
     await cache.getFolder(cacheKey, true, false);
     await fs.writeFile(
       `/cache/${cacheKey}/package.json`,
@@ -276,17 +253,14 @@ describe("GitDownloader", () => {
     await cache.load();
 
     const remote = "https://github.com/org/repo.git";
-    const cacheKey = sanitize(remote);
+    const cacheKey = remoteFolderName(remote);
     cache.setVersion(cacheKey, "git:main:oldcommit");
 
     const execCalls: string[] = [];
     const exec = async (command: string, _options: { cwd?: string }) => {
       execCalls.push(command);
       if (command.startsWith("git clone")) {
-        await fs.writeFile(
-          `/cache/${cacheKey}/package.json`,
-          JSON.stringify({ name: "repo", version: "1.0.0" }),
-        );
+        await writeClonedManifest(fs, command);
         return { stdout: "", stderr: "", code: 0 };
       }
       if (command.startsWith("git rev-parse")) {

@@ -10,7 +10,6 @@ import {
 import { DownloaderRegistry } from "../../../../../src/core/downloaders";
 import { ModuleCache } from "../../../../../src/core/modules";
 import {
-  cliUiModule as cliUi,
   commandModule as command,
   getProcessUi,
 } from "../../../../../src/core/output";
@@ -68,16 +67,10 @@ describe("project modules behavior: add-handler-cache-errors", () => {
       .stub(command, "ExecuteFile")
       .resolves({ code: 0, stdout: "1.0.0", stderr: "" });
     sinon
-      .stub(DownloaderRegistry.prototype, "getLoaderIdentifier")
-      .returns("pkg");
-    sinon
       .stub(DownloaderRegistry.prototype, "load")
       .rejects(new Error("download failed"));
 
     const errorStub = sinon.stub(getProcessUi(), "problem");
-    sinon.stub(cliUi, "info");
-    sinon.stub(cliUi, "success");
-    sinon.stub(cliUi, "warning");
     collectStderr();
 
     const result = await projectModulesAddCommand(["pkg"], {

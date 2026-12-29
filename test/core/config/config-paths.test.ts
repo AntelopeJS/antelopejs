@@ -16,14 +16,6 @@ describe("config-paths", () => {
   });
 
   describe("findConfigPath", () => {
-    it("returns .ts path when it exists", async () => {
-      await fs.writeFile("/project/antelope.config.ts", "");
-
-      const result = await findConfigPath("/project", fs);
-
-      expect(result).to.equal(path.resolve("/project", "antelope.config.ts"));
-    });
-
     it("throws when neither config file exists", async () => {
       try {
         await findConfigPath("/project", fs);

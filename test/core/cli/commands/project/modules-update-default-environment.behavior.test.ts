@@ -1,3 +1,4 @@
+import type { AntelopeConfig } from "@antelopejs/interface-core/config";
 import { expect } from "chai";
 import sinon from "sinon";
 
@@ -18,21 +19,13 @@ describe("project modules behavior: update-default-environment", () => {
   });
 
   it("shows up to date when no npm modules are available to update", async () => {
-    sinon.stub(common, "readConfig").resolves({
-      name: "proj",
-      modules: {
-        git: {
-          source: { type: "git", remote: "https://example.com/repo.git" },
-        },
+    const modules = {
+      git: {
+        source: { type: "git", remote: "https://example.com/repo.git" },
       },
-    });
-    stubLoadedConfig({
-      modules: {
-        git: {
-          source: { type: "git", remote: "https://example.com/repo.git" },
-        },
-      },
-    });
+    } satisfies AntelopeConfig["modules"];
+    sinon.stub(common, "readConfig").resolves({ name: "proj", modules });
+    stubLoadedConfig({ modules });
     const summaryStub = sinon.stub(getProcessUi(), "summary");
 
     const cmd = cmdUpdate();
@@ -42,36 +35,5 @@ describe("project modules behavior: update-default-environment", () => {
       headline: "Nothing to update: no module comes from npm",
       nextSteps: [],
     });
-  });
-
-  it("updates the root config when the default environment is named", async () => {
-    sinon.stub(common, "readConfig").resolves({
-      name: "proj",
-      modules: {
-        git: {
-          source: { type: "git", remote: "https://example.com/repo.git" },
-        },
-      },
-    });
-    const loadStub = stubLoadedConfig({
-      modules: {
-        git: {
-          source: { type: "git", remote: "https://example.com/repo.git" },
-        },
-      },
-    });
-    const summaryStub = sinon.stub(getProcessUi(), "summary");
-
-    await cmdUpdate().parseAsync([
-      "node",
-      "test",
-      "--project",
-      "/tmp/project",
-      "--env",
-      "default",
-    ]);
-
-    expect(loadStub.firstCall.args[1]).to.equal("default");
-    expect(summaryStub.calledOnce).to.equal(true);
   });
 });

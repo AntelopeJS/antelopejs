@@ -51,7 +51,6 @@ interface AddOptions {
   mode: string;
   project: string;
   env?: string;
-  ignoreCache?: boolean;
   /**
    * The source an interface repository declares for a module, by the argument
    * that names the module. Its fields win over those the argument gives.
@@ -64,7 +63,7 @@ interface ResolvedModuleConfig extends AntelopeModuleConfig {
   source: NonNullable<AntelopeModuleConfig["source"]>;
 }
 
-type ModuleEntry = [string, ResolvedModuleConfig | string];
+type ModuleEntry = [string, ResolvedModuleConfig];
 
 export const handlers = new Map<
   string,
@@ -83,7 +82,7 @@ type ModuleAddOutcome =
   | {
       status: "added";
       moduleName: string;
-      moduleConfig: ResolvedModuleConfig | string;
+      moduleConfig: ResolvedModuleConfig;
       /** Still running: the module is added once the configuration is written. */
       task: TaskHandle;
     }
@@ -106,10 +105,7 @@ interface SourceReference {
   path?: string;
 }
 
-function sourceReference(moduleConfig: ResolvedModuleConfig | string): string {
-  if (isString(moduleConfig)) {
-    return moduleConfig;
-  }
+function sourceReference(moduleConfig: ResolvedModuleConfig): string {
   const source: SourceReference = moduleConfig.source;
   return source.version ?? source.remote ?? source.path ?? "";
 }
@@ -139,9 +135,6 @@ async function resolveModule(
     throw new CliError({ title: `Unknown module source '${options.mode}'` });
   }
   const [name, entry] = await handler(module, options);
-  if (isString(entry)) {
-    return [name, entry];
-  }
   const declared = Object.fromEntries(
     Object.entries(options.declaredSources?.get(module) ?? {}).filter(
       ([, value]) => value !== undefined,
@@ -156,15 +149,9 @@ async function resolveModule(
 async function downloadModule(
   context: AddContext,
   moduleName: string,
-  moduleConfig: ResolvedModuleConfig | string,
+  moduleConfig: ResolvedModuleConfig,
 ): Promise<void> {
-  if (isString(moduleConfig)) {
-    return;
-  }
   const { source } = moduleConfig;
-  if (!context.registry.getLoaderIdentifier(source)) {
-    return;
-  }
   const manifests = await context.registry.load(
     context.options.project,
     context.cache,
@@ -194,10 +181,6 @@ interface AddRequest {
   earlier: Promise<ModuleEntry>[];
 }
 
-function sourceOf(moduleConfig: ResolvedModuleConfig | string) {
-  return isString(moduleConfig) ? moduleConfig : moduleConfig.source;
-}
-
 /**
  * Whether the command names the same module before `request`. Throws when it
  * names another module there that takes the same name.
@@ -213,7 +196,7 @@ async function isRepeated(
   if (!sameName) {
     return false;
   }
-  if (isDeepStrictEqual(sourceOf(sameName[1]), sourceOf(moduleConfig))) {
+  if (isDeepStrictEqual(sameName[1].source, moduleConfig.source)) {
     return true;
   }
   throw new CliError({
@@ -394,7 +377,7 @@ handlers.set("package", async (module) => {
   const m = module.match(/^(.+?)(?:@(.*))?$/);
   ensure(
     m,
-    `Invalid npm module format: '${module}'. Use <name>@<version>, <name>version or <name>`,
+    `Invalid npm module format: '${module}'. Use <name>@<version> or <name>`,
   );
   const [, name, version] = m;
   if (version) {

@@ -10,18 +10,11 @@ import { NodeFileSystem } from "../filesystem";
 import type { ModuleCache } from "../modules";
 import { hasErrorCode, ModuleManifest } from "../modules";
 import { ExecuteCMD } from "../output";
+import type { LocalDownloaderDeps } from "./local";
 import type { DownloaderRegistry, LoadOptions } from "./registry";
-import type { CommandRunner } from "./types";
 import { expandHome, runInstallCommands } from "./utils";
 
 const Logger = new Logging.Channel("loader.local-folder");
-
-export interface LocalFolderDownloaderDeps {
-  fs?: IFileSystem;
-  exec?: CommandRunner;
-  /** Whether loading a module runs its install commands; `true` by default. */
-  installCommands?: boolean;
-}
 
 /** Whether `target` is a folder; a symbolic link to nothing is not one. */
 async function isFolder(target: string, fs: IFileSystem): Promise<boolean> {
@@ -37,7 +30,7 @@ async function isFolder(target: string, fs: IFileSystem): Promise<boolean> {
 
 export function registerLocalFolderDownloader(
   registry: DownloaderRegistry,
-  deps: LocalFolderDownloaderDeps = {},
+  deps: LocalDownloaderDeps = {},
 ): void {
   const fs = deps.fs ?? new NodeFileSystem();
   const exec = deps.exec ?? ExecuteCMD;

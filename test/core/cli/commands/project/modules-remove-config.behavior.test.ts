@@ -26,8 +26,6 @@ describe("project modules behavior: remove-config", () => {
     sinon.stub(common, "readConfig").resolves(config);
     const loadStub = stubLoadedConfig({ modules: { foo: {} } });
     const writeStub = sinon.stub(common, "writeConfig").resolves();
-    sinon.stub(cliUi, "info");
-    sinon.stub(cliUi, "success");
 
     await projectModulesRemoveCommand(["foo"], {
       project: "/tmp/project",
@@ -48,8 +46,6 @@ describe("project modules behavior: remove-config", () => {
     sinon.stub(common, "readConfig").resolves(config);
     stubLoadedConfig({ modules: { ":constructor": {} } });
     const writeStub = sinon.stub(common, "writeConfig").resolves();
-    sinon.stub(cliUi, "info");
-    sinon.stub(cliUi, "success");
 
     await projectModulesRemoveCommand(["constructor"], {
       project: "/work/project",
@@ -64,7 +60,6 @@ describe("project modules behavior: remove-config", () => {
     sinon.stub(common, "readConfig").resolves({ name: "proj", modules: {} });
     stubLoadedConfig();
     const errorStub = sinon.stub(cliUi, "error");
-    sinon.stub(cliUi, "info");
 
     await projectModulesRemoveCommand(["foo"], {
       project: "/tmp/project",

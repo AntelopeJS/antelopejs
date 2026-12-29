@@ -111,6 +111,7 @@ describe("project modules behavior: local-paths", () => {
 
   const unnamedManifests: Array<[string, JsonValue]> = [
     ["has no name", { version: "1.0.0", private: true }],
+    ["has an empty name", { name: "" }],
     ["is an empty object", {}],
     ["is an array", []],
   ];
@@ -121,12 +122,6 @@ describe("project modules behavior: local-paths", () => {
       expect(key).to.equal("moduleA");
     });
   }
-
-  it("local handler keys a package.json with an empty name by its folder name", async () => {
-    const [key] = await addLocal({ name: "" });
-
-    expect(key).to.equal("moduleA");
-  });
 
   const refusedManifests: Array<[string, JsonValue]> = [
     ["names the module with a number", { name: 5 }],

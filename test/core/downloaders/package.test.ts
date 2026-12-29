@@ -6,16 +6,9 @@ import {
   registerPackageDownloader,
 } from "../../../src/core/downloaders";
 import { ModuleCache } from "../../../src/core/modules";
+import { createExecSpy } from "../../helpers/exec-spy";
 import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
 
-function createExecSpy() {
-  const calls: Array<{ command: string; cwd?: string }> = [];
-  const exec = async (command: string, options: { cwd?: string }) => {
-    calls.push({ command, cwd: options?.cwd });
-    return { stdout: "", stderr: "", code: 0 };
-  };
-  return { exec, calls };
-}
 describe("PackageDownloader", () => {
   it("uses default dependencies when none are provided", () => {
     const registry = new DownloaderRegistry();

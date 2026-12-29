@@ -10,17 +10,11 @@ import {
 import {
   commandModule as command,
   getProcessUi,
-  stripAnsi,
 } from "../../../../../src/core/output";
 import { useAsciiSymbols } from "../../../../helpers/ascii-symbols";
-import { stubLoadedConfig } from "../../fixtures";
+import { messageLines, stubLoadedConfig } from "../../fixtures";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
-function messageLines(stub: sinon.SinonStub): string[] {
-  return stub
-    .getCalls()
-    .map((call) => stripAnsi(`${call.args[0]} ${call.args[1]}`));
-}
 describe("project modules behavior: update-dry-run", () => {
   afterEach(() => {
     sinon.restore();

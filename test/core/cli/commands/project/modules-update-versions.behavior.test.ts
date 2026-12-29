@@ -15,43 +15,33 @@ import {
   CliError,
   commandModule as command,
   getProcessUi,
-  stripAnsi,
 } from "../../../../../src/core/output";
-import { stubInterfaceCheck, stubLoadedConfig } from "../../fixtures";
+import {
+  messageLines,
+  stubInterfaceCheck,
+  stubLoadedConfig,
+} from "../../fixtures";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
-function messageLines(stub: sinon.SinonStub): string[] {
-  return stub
-    .getCalls()
-    .map((call) => stripAnsi(`${call.args[0]} ${call.args[1]}`));
-}
 describe("project modules behavior: update-versions", () => {
+  let refresh: sinon.SinonStub;
+
   beforeEach(() => {
     stubInterfaceCheck();
+    refresh = sinon.stub(moduleLocks, "refreshModuleLocks").resolves([]);
+    sinon.stub(moduleLocks, "pruneModuleLocks").resolves([]);
   });
   afterEach(() => {
     sinon.restore();
     process.exitCode = UNSET_EXIT_CODE;
   });
 
-  let refresh: sinon.SinonStub;
-  beforeEach(() => {
-    refresh = sinon.stub(moduleLocks, "refreshModuleLocks").resolves([]);
-    sinon.stub(moduleLocks, "pruneModuleLocks").resolves([]);
-  });
-
   it("reports when modules are already up to date", async () => {
-    sinon.stub(common, "readConfig").resolves({
-      name: "proj",
-      modules: {
-        pkg: { source: { type: "package", package: "pkg", version: "1.0.0" } },
-      },
-    });
-    stubLoadedConfig({
-      modules: {
-        pkg: { source: { type: "package", package: "pkg", version: "1.0.0" } },
-      },
-    });
+    const modules = {
+      pkg: { source: { type: "package", package: "pkg", version: "1.0.0" } },
+    } satisfies AntelopeConfig["modules"];
+    sinon.stub(common, "readConfig").resolves({ name: "proj", modules });
+    stubLoadedConfig({ modules });
     sinon
       .stub(command, "ExecuteFile")
       .resolves({ code: 0, stdout: "1.0.0", stderr: "" });
@@ -70,19 +60,13 @@ describe("project modules behavior: update-versions", () => {
   });
 
   it("updates npm modules and writes config", async () => {
-    const config: AntelopeConfig = {
-      name: "proj",
-      modules: {
-        pkg: { source: { type: "package", package: "pkg", version: "1.0.0" } },
-      },
-    };
+    const modules = {
+      pkg: { source: { type: "package", package: "pkg", version: "1.0.0" } },
+    } satisfies AntelopeConfig["modules"];
+    const config: AntelopeConfig = { name: "proj", modules };
     sinon.stub(common, "readConfig").resolves(config);
     const writeStub = sinon.stub(common, "writeConfig").resolves();
-    stubLoadedConfig({
-      modules: {
-        pkg: { source: { type: "package", package: "pkg", version: "1.0.0" } },
-      },
-    });
+    stubLoadedConfig({ modules });
 
     sinon
       .stub(command, "ExecuteFile")
@@ -156,7 +140,7 @@ async function updateInProduction(
   };
   sinon.stub(common, "readConfig").resolves(config);
   const writeStub = sinon.stub(common, "writeConfig").resolves();
-  stubLoadedConfig({
+  const loadStub = stubLoadedConfig({
     modules: {
       db: {
         source: { type: "package", package: "db", version: "1.0.0" },
@@ -178,6 +162,7 @@ async function updateInProduction(
     "--env",
     "production",
   ]);
+  expect(loadStub.firstCall.args[1]).to.equal("production");
   expect(writeStub.calledOnceWith(sinon.match.string, config)).to.equal(true);
   return config.environments?.production?.modules;
 }
@@ -185,15 +170,12 @@ async function updateInProduction(
 describe("project modules behavior: update-versions in an environment", () => {
   beforeEach(() => {
     stubInterfaceCheck();
+    sinon.stub(moduleLocks, "refreshModuleLocks").resolves([]);
+    sinon.stub(moduleLocks, "pruneModuleLocks").resolves([]);
   });
   afterEach(() => {
     sinon.restore();
     process.exitCode = UNSET_EXIT_CODE;
-  });
-
-  beforeEach(() => {
-    sinon.stub(moduleLocks, "refreshModuleLocks").resolves([]);
-    sinon.stub(moduleLocks, "pruneModuleLocks").resolves([]);
   });
 
   it("writes source into an environment entry that inherits it", async () => {
@@ -221,20 +203,14 @@ describe("project modules behavior: update-versions in an environment", () => {
   });
 
   it("refuses before it refreshes locks when the config cannot be written", async () => {
-    sinon.stub(common, "readConfig").resolves({
-      name: "proj",
-      modules: {
-        db: { source: { type: "package", package: "db", version: "1.0.0" } },
-      },
-    });
+    const modules = {
+      db: { source: { type: "package", package: "db", version: "1.0.0" } },
+    } satisfies AntelopeConfig["modules"];
+    sinon.stub(common, "readConfig").resolves({ name: "proj", modules });
     const writeStub = sinon.stub(common, "writeConfig").resolves();
     const refusal = new CliError({ title: "Cannot update db" });
     sinon.stub(common, "assertConfigWritable").rejects(refusal);
-    stubLoadedConfig({
-      modules: {
-        db: { source: { type: "package", package: "db", version: "1.0.0" } },
-      },
-    });
+    stubLoadedConfig({ modules });
     sinon
       .stub(command, "ExecuteFile")
       .resolves({ code: 0, stdout: "2.0.0", stderr: "" });

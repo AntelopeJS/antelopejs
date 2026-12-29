@@ -17,6 +17,13 @@ import {
   ModuleManifest,
   type ModulePackageJson,
 } from "../../../src/core/modules";
+import { stripAnsi } from "../../../src/core/output";
+
+export function messageLines(stub: sinon.SinonStub): string[] {
+  return stub
+    .getCalls()
+    .map((call) => stripAnsi(`${call.args[0]} ${call.args[1]}`));
+}
 
 export function expectInstanceOf<T, E extends object>(
   value: T,

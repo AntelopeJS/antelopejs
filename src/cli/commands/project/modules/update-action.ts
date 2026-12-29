@@ -1,7 +1,6 @@
 import type {
   AntelopeConfig,
   AntelopeModuleConfig,
-  ModuleSource,
   ModuleSourcePackage,
 } from "@antelopejs/interface-core/config";
 
@@ -27,6 +26,7 @@ import { assertConfigWritable, writeConfig } from "../../../common";
 import { formatNames } from "../../shared/names";
 import {
   isChangedLock,
+  isPackageSource,
   type LockedModule,
   pruneModuleLocks,
   refreshModuleLocks,
@@ -41,12 +41,6 @@ interface UpdateOptions {
   env?: string;
   dryRun: boolean;
   fix?: boolean;
-}
-
-const PACKAGE_SOURCE_TYPE = "package";
-
-function isPackageSource(source: ModuleSource): source is ModuleSourcePackage {
-  return source.type === PACKAGE_SOURCE_TYPE;
 }
 
 /**
@@ -134,14 +128,6 @@ interface UpdateReport {
   options: UpdateOptions;
   durationMs: number;
   cannotStart: boolean;
-}
-
-function countPackageModules(
-  modules: Record<string, ExpandedModuleConfig>,
-): number {
-  return Object.values(modules).filter(
-    (module) => module.source?.type === PACKAGE_SOURCE_TYPE,
-  ).length;
 }
 
 /** The modules `update` kept because another run uses their folder, such as `1 module kept as another run uses it`. */
@@ -293,6 +279,7 @@ export async function updateModules(
   if (uncheckedCount > 0) {
     process.exitCode = FAILURE_EXIT_CODE;
   }
+  const locked = lockedModules(selectedModules, outdated);
   let changedLocks = 0;
   let keptLocks = 0;
   if (!options.dryRun) {
@@ -310,7 +297,7 @@ export async function updateModules(
     const refreshed = await refreshModuleLocks(
       options.project,
       antelopeConfig,
-      lockedModules(selectedModules, outdated),
+      locked,
     );
     changedLocks = refreshed.filter(isChangedLock).length;
     keptLocks = refreshed.filter(({ change }) => change === "kept").length;
@@ -330,7 +317,7 @@ export async function updateModules(
   displayResults({
     modules,
     outdated,
-    checkedCount: countPackageModules(selectedModules) - uncheckedCount,
+    checkedCount: locked.length - uncheckedCount,
     uncheckedCount,
     changedLocks,
     keptLocks,
