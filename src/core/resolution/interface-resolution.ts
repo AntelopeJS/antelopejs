@@ -70,7 +70,8 @@ function isInterfacePackageManifest(
   return implemented.every((name) => name === packageName);
 }
 
-function readInterfacePackageInfo(
+/** What `dep`, as `consumerFolder` resolves it, is, unless `modulePackages` loads it. */
+export function readInterfacePackageInfo(
   dep: string,
   consumerFolder: string,
   modulePackages: ReadonlySet<string>,

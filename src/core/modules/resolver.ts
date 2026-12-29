@@ -15,6 +15,7 @@ import {
   ObservableMap,
   PathOwnerIndex,
   type PathOwnerRoot,
+  readInterfacePackageInfo,
 } from "../resolution";
 import type { ModuleManifest } from "./module-manifest";
 import type { PathMapper } from "./path-mapper";
@@ -56,6 +57,7 @@ const CORE_ENTRY = CORE_PACKAGE?.entry ?? CORE_PKG;
 const CONNECTION_PREFIX = "@ajs.connection/";
 const INSTANCE_OWNER_SUFFIX = "#instance";
 const INTERFACE_CONTEXT_KIND = "interface";
+const PACKAGE_NAME = /^(?:@[^/]+\/)?[^/]+/;
 const RELATIVE_OR_ABSOLUTE = /^(\.{1,2}(\/|\\|$)|\/|[A-Za-z]:[\\/])/;
 
 function parseConnection(request: string): ConnectionRequest | undefined {
@@ -69,6 +71,12 @@ function parseConnection(request: string): ConnectionRequest | undefined {
     throw new Error(`Malformed connection path '${request}'.`);
   }
   return { index, request: rest.slice(separator + 1) };
+}
+
+function loadedModule(filePath: string): NodeJS.Module | undefined {
+  return Object.hasOwn(require.cache, filePath)
+    ? require.cache[filePath]
+    : undefined;
 }
 
 /** The path a connection's interface instance is required from. */
@@ -102,6 +110,8 @@ export class Resolver {
   );
   private bindings?: BindingGraph;
   private readonly instanceFiles = new Map<string, string>();
+  /** The interface each loaded file of an undeclared, unprovided one belongs to. */
+  private readonly unprovidedFiles = new Map<string, string>();
   private readonly owners = new PathOwnerIndex<FileOwner>(() =>
     this.listOwnerRoots(),
   );
@@ -181,9 +191,78 @@ export class Resolver {
     if (!RELATIVE_OR_ABSOLUTE.test(request) || !parent?.filename) {
       return undefined;
     }
+    return this.instanceOfFile(parent.filename);
+  }
+
+  /**
+   * The interface whose files a request loads, when nothing in the project
+   * provides or declares it and an interface nothing provides imports it. No
+   * instance exists for it, as only the interfaces of modules have one.
+   */
+  unprovidedInterfaceToLoad(
+    request: string,
+    parent?: ResolverParent,
+  ): string | undefined {
+    if (!parent?.filename) {
+      return undefined;
+    }
+    const importer = this.unprovidedFiles.get(parent.filename);
+    if (RELATIVE_OR_ABSOLUTE.test(request)) {
+      return importer;
+    }
+    const instance = this.instanceOfFile(parent.filename);
+    if (!importer && !(instance && this.isStubbed(instance))) {
+      return undefined;
+    }
+    const name = PACKAGE_NAME.exec(request)?.[0];
+    if (!name || name === CORE_PKG || this.interfacePackages.has(name)) {
+      return undefined;
+    }
+    const { isInterface } = readInterfacePackageInfo(
+      name,
+      path.dirname(parent.filename),
+      new Set(
+        [...this.modulesById.values()].flatMap(
+          ({ manifest }) => manifest.manifest.name ?? [],
+        ),
+      ),
+    );
+    return isInterface ? name : undefined;
+  }
+
+  /**
+   * Runs `load`, which loads the file `filePath` of `interfaceName`, an
+   * interface {@link unprovidedInterfaceToLoad} named, and makes the calls no
+   * provider answers reject.
+   */
+  loadUnprovidedFile<T>(
+    interfaceName: string,
+    filePath: string,
+    load: () => T,
+  ): T {
+    this.unprovidedFiles.set(filePath, interfaceName);
+    const loaded = load();
+    const module = loadedModule(filePath);
+    if (module) {
+      neutralizeInterfaceAsyncProxies(module, interfaceName);
+    }
+    return loaded;
+  }
+
+  private instanceOfFile(filePath: string): string | undefined {
     return (
-      this.instanceFiles.get(parent.filename) ??
-      this.owners.findOwner(parent.filename)?.instance
+      this.instanceFiles.get(filePath) ??
+      this.owners.findOwner(filePath)?.instance
+    );
+  }
+
+  /** Whether nothing provides the interface of `instance`, so its calls reject. */
+  private isStubbed(instance: string): boolean {
+    const descriptor = this.instances.describe(instance);
+    return (
+      descriptor !== undefined &&
+      !descriptor.provider &&
+      this.stubbedInterfacePackages.has(descriptor.interfaceName)
     );
   }
 
@@ -223,19 +302,11 @@ export class Resolver {
    * first time gets calls that reject, as the files loaded at startup did.
    */
   loadInstanceFile<T>(instance: string, filePath: string, load: () => T): T {
-    const isFirstLoad = !Object.hasOwn(require.cache, filePath);
+    const isFirstLoad = !loadedModule(filePath);
     const loaded = load();
-    const module = Object.hasOwn(require.cache, filePath)
-      ? require.cache[filePath]
-      : undefined;
+    const module = loadedModule(filePath);
     const descriptor = this.instances.describe(instance);
-    if (
-      isFirstLoad &&
-      module &&
-      descriptor &&
-      !descriptor.provider &&
-      this.stubbedInterfacePackages.has(descriptor.interfaceName)
-    ) {
+    if (isFirstLoad && module && descriptor && this.isStubbed(instance)) {
       neutralizeInterfaceAsyncProxies(module, descriptor.interfaceName);
     }
     return loaded;
@@ -304,9 +375,7 @@ export class Resolver {
    * the module being reloaded.
    */
   getInterfaceGraphRoot(filePath: string): string | undefined {
-    const instance =
-      this.instanceFiles.get(filePath) ??
-      this.owners.findOwner(filePath)?.instance;
+    const instance = this.instanceOfFile(filePath);
     return instance ? this.instances.rootOf(instance) : undefined;
   }
 
@@ -317,6 +386,7 @@ export class Resolver {
 
   clearCache(): void {
     this.instanceFiles.clear();
+    this.unprovidedFiles.clear();
     this.owners.invalidate();
   }
 
