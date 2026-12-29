@@ -7,6 +7,7 @@ import {
   ReloadModule,
   StartModule,
 } from "@antelopejs/interface-core/modules";
+import { DEV_REGISTRY_PATH } from "@antelopejs/interface-core/runtime";
 import { expect } from "chai";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -20,7 +21,7 @@ import {
   writeFiles,
 } from "../helpers/embedded-modules";
 import type { JsonValue } from "../helpers/json";
-import { cleanupTempDir, makeTempDir } from "../helpers/temp";
+import { cleanupTempDir, makeTempDir, readText } from "../helpers/temp";
 
 interface PingInterface {
   Ping: () => Promise<string>;
@@ -445,5 +446,58 @@ exports.construct = ({ extra }) => {
       expect(await info()).to.deep.equal({ extra: "first" });
       expect(await ListModules()).to.deep.equal(loaded(first));
     });
+  });
+});
+
+describe("two runtimes in one process, in development mode", () => {
+  beforeEach(setUp);
+  afterEach(tearDown);
+
+  const startBoth = async (answer: string) => {
+    const module = `const { ImplementInterface } = require("@antelopejs/interface-core");
+const { GetRuntimeInfo, RegisterDevServer } = require("@antelopejs/interface-core/runtime");
+exports.construct = ({ name }) => {
+  ImplementInterface(require("${PING_INTERFACE}"), { Ping: async () => ${answer} });
+};`;
+    const [first, second] = ["first", "second"].map((name) =>
+      project(
+        name,
+        moduleFiles("p", module, {
+          ...USES_PING,
+          antelopeJs: { implements: [PING_INTERFACE] },
+        }),
+        {
+          dev: true,
+          modules: { p: { path: "p", config: { name } } },
+          uses: [PING_INTERFACE],
+        },
+      ),
+    );
+    await first.start();
+    await second.start();
+    return [
+      await first.use(PING_INTERFACE).Ping(),
+      await second.use(PING_INTERFACE).Ping(),
+    ];
+  };
+
+  it("report its own project to a module of each", async () => {
+    const projects = await startBoth("(await GetRuntimeInfo()).projectPath");
+
+    expect(projects).to.deep.equal([
+      path.join(root, "first"),
+      path.join(root, "second"),
+    ]);
+  });
+
+  it("record the dev server of a module in its own project", async () => {
+    await startBoth("RegisterDevServer(name, [])");
+
+    const registry = (name: string) =>
+      readText(path.join(root, name, DEV_REGISTRY_PATH));
+    expect(registry("second"))
+      .to.include('"second"')
+      .and.not.include('"first"');
+    expect(registry("first")).to.include('"first"').and.not.include('"second"');
   });
 });
