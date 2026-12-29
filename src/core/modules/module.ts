@@ -12,11 +12,7 @@ import {
   ModuleState,
 } from "../../types";
 import { isFunction, isObjectOrNull, trackLoadedFile } from "../../utils";
-import {
-  ModuleDiagnostics,
-  type ModuleDiagnosticsContext,
-  moduleDiagnosticsContext,
-} from "./diagnostics";
+import { ModuleDiagnostics, moduleDiagnosticsContext } from "./diagnostics";
 import { findMissingPackage } from "./missing-package";
 import { ModuleLifecycle } from "./module-lifecycle";
 import type { ModuleManifest } from "./module-manifest";
@@ -161,10 +157,6 @@ export class Module {
     return this.executionContext.owner;
   }
 
-  private diagnosticsContext(): ModuleDiagnosticsContext {
-    return moduleDiagnosticsContext(this.id, this.version);
-  }
-
   /** Runs a callback under this module's execution context. */
   runInContext<T>(callback: () => T): T {
     return RunWithModuleContext(this.executionContext, callback);
@@ -221,7 +213,7 @@ export class Module {
     try {
       this.callbacks = await ModuleDiagnostics.load.tracePromise(
         async () => this.loader(this.manifest.main),
-        this.diagnosticsContext(),
+        moduleDiagnosticsContext(this.id, this.version),
       );
       Logger.Debug(`Successfully loaded module ${this.id}`);
     } catch (err) {

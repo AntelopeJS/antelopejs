@@ -1,10 +1,12 @@
 import { expect } from "chai";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import path from "node:path";
 
 import { build, interfaceRangesModule } from "../../../src/core/build";
-import { readBuildArtifact } from "../../../src/core/modules";
+import {
+  getBuildArtifactPath,
+  readBuildArtifact,
+} from "../../../src/core/modules";
 import { InterfaceResolutionError } from "../../../src/core/output";
 import {
   INCIDENT_INTERFACE,
@@ -23,8 +25,18 @@ async function findProjectInterfaceRangeConflicts(
   ).conflicts;
 }
 
-function buildArtifactPath(projectFolder: string): string {
-  return path.join(projectFolder, ".antelope", "build", "build.json");
+function trackProjects() {
+  const projects: string[] = [];
+
+  afterEach(() => {
+    projects.splice(0).forEach(cleanupTempDir);
+  });
+
+  return async (...args: Parameters<typeof writeIncidentProject>) => {
+    const folder = await writeIncidentProject(...args);
+    projects.push(folder);
+    return folder;
+  };
 }
 
 async function rejectionOf(call: Promise<void>): Promise<Error | undefined> {
@@ -39,17 +51,7 @@ async function rejectionOf(call: Promise<void>): Promise<Error | undefined> {
 
 describe("interface range check before startup", function () {
   this.timeout(30000);
-  const projects: string[] = [];
-
-  async function project(...args: Parameters<typeof writeIncidentProject>) {
-    const folder = await writeIncidentProject(...args);
-    projects.push(folder);
-    return folder;
-  }
-
-  afterEach(() => {
-    projects.splice(0).forEach(cleanupTempDir);
-  });
+  const project = trackProjects();
 
   for (const projectModule of ["app", "zz-app"]) {
     it(`build shares the highest copy every range accepts when nothing implements the interface, whatever the module is named (${projectModule})`, async () => {
@@ -60,7 +62,7 @@ describe("interface range check before startup", function () {
 
       await build(folder, "default");
 
-      expect(existsSync(buildArtifactPath(folder))).to.equal(true);
+      expect(existsSync(getBuildArtifactPath(folder))).to.equal(true);
     });
   }
 
@@ -88,7 +90,7 @@ describe("interface range check before startup", function () {
       },
     ]);
     expect(error.conflicts.preloadedCopies).to.deep.equal([]);
-    expect(existsSync(buildArtifactPath(folder))).to.equal(false);
+    expect(existsSync(getBuildArtifactPath(folder))).to.equal(false);
   });
 
   it("build writes the artifact when every range includes the shared copy", async () => {
@@ -99,7 +101,7 @@ describe("interface range check before startup", function () {
 
     await build(folder, "default");
 
-    expect(existsSync(buildArtifactPath(folder))).to.equal(true);
+    expect(existsSync(getBuildArtifactPath(folder))).to.equal(true);
   });
 
   it("finds the conflict from the copy the implementing module resolves", async () => {
@@ -162,17 +164,7 @@ describe("interface range check before startup", function () {
 
 describe("interface range check with modules marked optional in the config", function () {
   this.timeout(30000);
-  const projects: string[] = [];
-
-  async function project(...args: Parameters<typeof writeIncidentProject>) {
-    const folder = await writeIncidentProject(...args);
-    projects.push(folder);
-    return folder;
-  }
-
-  afterEach(() => {
-    projects.splice(0).forEach(cleanupTempDir);
-  });
+  const project = trackProjects();
 
   const optionalBackend = { ...INCIDENT_MODULES[1], configOptional: true };
 
@@ -181,7 +173,7 @@ describe("interface range check with modules marked optional in the config", fun
 
     await build(folder, "default");
 
-    expect(existsSync(buildArtifactPath(folder))).to.equal(true);
+    expect(existsSync(getBuildArtifactPath(folder))).to.equal(true);
     expect(
       await findProjectInterfaceRangeConflicts(folder, "default"),
     ).to.deep.equal([]);
@@ -227,6 +219,6 @@ describe("interface range check with modules marked optional in the config", fun
     expect(conflicts.map(({ moduleId }) => moduleId)).to.deep.equal([
       "consumer",
     ]);
-    expect(existsSync(buildArtifactPath(folder))).to.equal(false);
+    expect(existsSync(getBuildArtifactPath(folder))).to.equal(false);
   });
 });

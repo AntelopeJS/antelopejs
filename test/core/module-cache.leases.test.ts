@@ -13,6 +13,7 @@ import {
   readLeases,
   readLockOwner,
   seedCache,
+  settlesWithin,
   thisProcess,
 } from "../helpers/cache-leases";
 import { cleanupTempDir, makeTempDir } from "../helpers/temp";
@@ -20,13 +21,6 @@ import { cleanupTempDir, makeTempDir } from "../helpers/temp";
 const MODULE_CACHE_SOURCE = path.resolve(__dirname, "../../src/core/modules");
 const PENDING_WINDOW_MS = 200;
 const quoted = JSON.stringify;
-
-function settlesWithin(promise: Promise<unknown>, ms: number) {
-  const timeout = new Promise<false>((resolve) =>
-    setTimeout(() => resolve(false), ms).unref(),
-  );
-  return Promise.race([promise.then(() => true), timeout]);
-}
 
 /** Runs a Node child that claims `entry` in the cache, prints its lease file names, and exits. */
 function claimInChild(cachePath: string, entry: string): Promise<string> {

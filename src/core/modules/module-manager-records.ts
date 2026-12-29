@@ -6,6 +6,15 @@ import {
 } from "./module-manager-context";
 import { type ModuleManifest } from "./module-manifest";
 
+function normalizeModuleConfig(config?: ModuleConfig): ModuleConfig {
+  return {
+    config: config?.config,
+    importOverrides: config?.importOverrides ?? new Map(),
+    disabledExports: config?.disabledExports ?? new Set(),
+    exportPriority: config?.exportPriority ?? new Map(),
+  };
+}
+
 export function addStaticModule(
   this: ManagerContext,
   entry: {
@@ -14,12 +23,7 @@ export function addStaticModule(
   },
 ): void {
   const module = new Module(entry.manifest);
-  const config: ModuleConfig = {
-    config: entry.config?.config,
-    importOverrides: entry.config?.importOverrides ?? new Map(),
-    disabledExports: entry.config?.disabledExports ?? new Set(),
-    exportPriority: entry.config?.exportPriority ?? new Map(),
-  };
+  const config = normalizeModuleConfig(entry.config);
   this.registry.register(module);
   this.staticModules.push({ module, config });
 }
@@ -35,12 +39,7 @@ export function addModules(
     const manifest = this.placeModule(entry.manifest.name, entry.manifest);
     const module = new Module(manifest);
     this.isolation.adopt(module.id, manifest);
-    const config: ModuleConfig = {
-      config: entry.config?.config,
-      importOverrides: entry.config?.importOverrides ?? new Map(),
-      disabledExports: entry.config?.disabledExports ?? new Set(),
-      exportPriority: entry.config?.exportPriority ?? new Map(),
-    };
+    const config = normalizeModuleConfig(entry.config);
     this.registry.register(module);
     const managed = { module, config };
     this.loaded.set(module.id, managed);
@@ -130,9 +129,6 @@ export function getLoadedModuleEntry(
 export function getLoadedModules(
   this: ManagerContext,
 ): IterableIterator<ManagedModule> {
-  if (!(this.loaded instanceof Map)) {
-    return new Map<string, ManagedModule>().values();
-  }
   return this.loaded.values();
 }
 

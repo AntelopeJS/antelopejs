@@ -69,6 +69,16 @@ function seedPackage(folder: string, installed: boolean): void {
   }
 }
 
+/** Leases `entry` in `cachePath` to `other` and returns the lease file path. */
+function leaseTo(other: IdleProcess, cachePath: string, entry: string): string {
+  writeLease(cachePath, "other.json", {
+    ...thisProcess(),
+    pid: other.pid,
+    entries: [entry],
+  });
+  return path.join(cachePath, ".leases", "other.json");
+}
+
 describe("Downloaders and a folder that another live run leases", () => {
   let root: string;
   let cachePath: string;
@@ -87,15 +97,6 @@ describe("Downloaders and a folder that another live run leases", () => {
     await other.stop();
     cleanupTempDir(root);
   });
-
-  function leaseToOther(entry: string): string {
-    writeLease(cachePath, "other.json", {
-      ...thisProcess(),
-      pid: other.pid,
-      entries: [entry],
-    });
-    return path.join(cachePath, ".leases", "other.json");
-  }
 
   async function loadGit(ignoreCache: boolean, branch?: string) {
     const registry = new DownloaderRegistry();
@@ -126,7 +127,7 @@ describe("Downloaders and a folder that another live run leases", () => {
     writeJson(path.join(cachePath, "manifest.json"), {
       [REPO_ENTRY]: "git:main:headcommit",
     });
-    leaseToOther(REPO_ENTRY);
+    leaseTo(other, cachePath, REPO_ENTRY);
 
     const loaded = await loadGit(true);
 
@@ -145,7 +146,7 @@ describe("Downloaders and a folder that another live run leases", () => {
 
   it("never adopts or lists a clone that another run uses when the manifest does not list it", async () => {
     seedRepo();
-    const lease = leaseToOther(REPO_ENTRY);
+    const lease = leaseTo(other, cachePath, REPO_ENTRY);
 
     await assert.rejects(loadGit(false), (error: Error) =>
       error.message.includes(lease),
@@ -160,7 +161,7 @@ describe("Downloaders and a folder that another live run leases", () => {
   it("refuses to replace a half-installed package folder that another run leases, naming its lease", async () => {
     const entry = "pkg@1.0.0";
     seedPackage(path.join(cachePath, entry), false);
-    const lease = leaseToOther(entry);
+    const lease = leaseTo(other, cachePath, entry);
     const registry = new DownloaderRegistry();
     registerPackageDownloader(registry, {
       exec: async (command) => {
@@ -208,22 +209,13 @@ describe("A frozen install and a folder that another live run uses", () => {
     cleanupTempDir(root);
   });
 
-  function writeOtherLease(entry: string): string {
-    writeLease(cachePath, "other.json", {
-      ...thisProcess(),
-      pid: other.pid,
-      entries: [entry],
-    });
-    return path.join(cachePath, ".leases", "other.json");
-  }
-
   it("refuses, in frozen mode, a folder that another run uses when it was installed from another lockfile", async () => {
     const entry = "pkg@1.0.0";
     const folder = path.join(cachePath, entry);
     seedPackage(folder, true);
     writeFileSync(path.join(folder, "pnpm-lock.yaml"), "installed: other\n");
     writeJson(path.join(cachePath, "manifest.json"), { [entry]: "1.0.0" });
-    const lease = writeOtherLease(entry);
+    const lease = leaseTo(other, cachePath, entry);
     const store = new ModuleLockStore(root, new NodeFileSystem());
     await store.write({
       package: "pkg",

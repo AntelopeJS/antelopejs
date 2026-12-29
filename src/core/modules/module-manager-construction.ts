@@ -34,13 +34,10 @@ export async function constructAll(this: ManagerContext): Promise<void> {
     plan = this.planConfigVars(modules);
     provided = await this.runProvidePhase(modules, plan);
   } catch (error) {
-    if (leaseAcquired) {
-      throwErrors(
-        [error, ...this.releaseRuntimeState()],
-        "Failed to construct modules",
-      );
-    }
-    throw error;
+    throwErrors(
+      [error, ...(leaseAcquired ? this.releaseRuntimeState() : [])],
+      "Failed to construct modules",
+    );
   }
 
   const errors = [
@@ -86,13 +83,10 @@ export async function constructModules(
     );
     await Promise.all(modules.map((entry) => this.constructEntry(entry)));
   } catch (error) {
-    if (leaseAcquired) {
-      throwErrors(
-        [error, ...this.releaseRuntimeState()],
-        "Failed to construct modules",
-      );
-    }
-    throw error;
+    throwErrors(
+      [error, ...(leaseAcquired ? this.releaseRuntimeState() : [])],
+      "Failed to construct modules",
+    );
   }
 }
 

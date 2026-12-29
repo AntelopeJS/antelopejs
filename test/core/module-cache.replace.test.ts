@@ -1,6 +1,6 @@
 import { expect } from "chai";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -16,31 +16,14 @@ import {
   writeLease,
   writeLeaseText,
 } from "../helpers/cache-leases";
-import { cleanupTempDir, makeTempDir, readText } from "../helpers/temp";
-
-const ENTRY = "a@1.0.0";
-const SEEDED = "module.exports = {};\n";
-const DOWNLOADED = "module.exports = 2;\n";
-
-/** The `index.js` in the folder of `ENTRY`, `undefined` once the folder is gone. */
-function entryIndex(cachePath: string): string | undefined {
-  const file = path.join(cachePath, ENTRY, "index.js");
-  return existsSync(file) ? readText(file) : undefined;
-}
-
-const REPLACEMENTS = [
-  {
-    label: "getFolder",
-    replace: (cache: ModuleCache) => cache.getFolder(ENTRY, false, true),
-    replaced: undefined,
-  },
-  {
-    label: "transfer",
-    replace: (cache: ModuleCache, source: string) =>
-      cache.transfer(source, ENTRY),
-    replaced: DOWNLOADED,
-  },
-];
+import {
+  DOWNLOADED,
+  ENTRY,
+  entryIndex,
+  REPLACEMENTS,
+  SEEDED,
+} from "../helpers/cache-replacements";
+import { cleanupTempDir, makeTempDir } from "../helpers/temp";
 
 describe("ModuleCache replacing a cached folder", () => {
   let root: string;

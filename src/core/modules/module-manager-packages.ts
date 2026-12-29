@@ -19,7 +19,11 @@ import {
   logStubInterfaceWarningOnce,
   neutralizeInterfacePackage,
 } from "../resolution";
-import { type InterfaceBump, listBumps } from "./interface-bumps";
+import {
+  acceptsVersion,
+  type InterfaceBump,
+  listBumps,
+} from "./interface-bumps";
 import { Module } from "./module";
 import {
   type InterfacePackageConsumer,
@@ -109,16 +113,6 @@ function copyVersion(consumer: ProvidingConsumer): string {
   return valid(consumer.resolvedPackage.version) ?? UNVERSIONED;
 }
 
-function satisfiesEveryRange(
-  version: string,
-  consumers: InterfacePackageConsumer[],
-): boolean {
-  return consumers.every((consumer) => {
-    const range = validRange(consumer.range);
-    return !range || satisfiesRange(version, range);
-  });
-}
-
 /**
  * The consumer whose copy of a stubbed interface package becomes the shared
  * one: the highest version that every consumer's range accepts, or the
@@ -137,7 +131,9 @@ function chooseStubProvider(
     );
   return (
     candidates.find((candidate) =>
-      satisfiesEveryRange(copyVersion(candidate), consumers),
+      consumers.every((consumer) =>
+        acceptsVersion(consumer.range, copyVersion(candidate)),
+      ),
     ) ?? candidates[0]
   );
 }
@@ -225,9 +221,6 @@ export function resolveInterfacePackagePaths(
     const module = [...modules].sort((left, right) =>
       compareModuleIds(left.id, right.id),
     )[0];
-    if (!module) {
-      continue;
-    }
     const canonicalPackage = this.resolveImplementedPackage(ifacePkg, module);
     if (!canonicalPackage) {
       continue;

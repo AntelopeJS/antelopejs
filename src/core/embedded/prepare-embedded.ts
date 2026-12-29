@@ -9,9 +9,9 @@ import { NodeFileSystem } from "../filesystem";
 import { INSTANCES_FOLDER, ModuleManifest } from "../modules";
 import type { ModuleManifestEntry, ProjectPreparer } from "../runtime";
 import {
-  buildModuleOverrides,
   createLoaderContext,
   memoizeLoaderContext,
+  toModuleConfig,
 } from "../runtime";
 import type { EmbeddedModuleConfig, EmbeddedRuntimeOptions } from "./types";
 
@@ -52,17 +52,6 @@ function getModuleFolder(
   return path.resolve(projectFolder, moduleConfig.path);
 }
 
-function buildEntryConfig(
-  moduleConfig: EmbeddedModuleConfig,
-): ModuleManifestEntry["config"] {
-  return {
-    config: moduleConfig.config,
-    importOverrides: buildModuleOverrides(moduleConfig.importOverrides),
-    disabledExports: new Set(moduleConfig.disabledExports ?? []),
-    exportPriority: new Map(Object.entries(moduleConfig.exportPriority ?? {})),
-  };
-}
-
 function createHostEntry(
   projectFolder: string,
   options: EmbeddedRuntimeOptions,
@@ -95,7 +84,7 @@ function createHostEntry(
     paths: [],
   });
 
-  return { manifest, config: buildEntryConfig({}) };
+  return { manifest, config: toModuleConfig({}) };
 }
 
 async function createEmbeddedEntries(
@@ -113,7 +102,7 @@ async function createEmbeddedEntries(
         path: folder,
       };
       const manifest = await ModuleManifest.create(folder, source, name, fs);
-      return { manifest, config: buildEntryConfig(moduleConfig) };
+      return { manifest, config: toModuleConfig(moduleConfig) };
     }),
   );
 

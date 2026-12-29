@@ -11,6 +11,7 @@ import {
   type ModuleDiagnosticsContext,
   moduleDiagnosticsContext,
 } from "./diagnostics";
+import { throwErrors } from "./module-errors";
 
 export class ModuleLifecycle {
   private callbacks?: ModuleCallbacks;
@@ -167,14 +168,8 @@ export class ModuleLifecycle {
       this._state = ModuleState.Loaded;
       Events.ModuleDestroyed.emit(this.moduleId);
     }
-    if (errors.length === 1) {
-      throw errors[0];
-    }
-    if (errors.length > 1) {
-      throw new AggregateError(
-        errors,
-        `Failed to destroy module ${this.moduleId}`,
-      );
+    if (errors.length > 0) {
+      throwErrors(errors, `Failed to destroy module ${this.moduleId}`);
     }
   }
 

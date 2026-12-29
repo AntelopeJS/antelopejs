@@ -1,6 +1,6 @@
 import { expect } from "chai";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { NodeFileSystem } from "../../src/core/filesystem";
@@ -11,18 +11,16 @@ import {
   manifestKeys,
   seedCache,
   startIdleProcess,
+  systemError,
 } from "../helpers/cache-leases";
-import { cleanupTempDir, makeTempDir, readText } from "../helpers/temp";
-
-const ENTRY = "a@1.0.0";
-const SEEDED = "module.exports = {};\n";
-const DOWNLOADED = "module.exports = 2;\n";
-
-function busyError(): Error {
-  return Object.assign(new Error("EBUSY: resource busy or locked"), {
-    code: "EBUSY",
-  });
-}
+import {
+  DOWNLOADED,
+  ENTRY,
+  entryIndex,
+  REPLACEMENTS,
+  SEEDED,
+} from "../helpers/cache-replacements";
+import { cleanupTempDir, makeTempDir } from "../helpers/temp";
 
 /**
  * The real file system, except that the folder `busy` behaves as on Windows
@@ -36,7 +34,7 @@ class BusyFolderFileSystem extends NodeFileSystem {
 
   override rename(source: string, target: string) {
     return source === this.busy
-      ? Promise.reject(busyError())
+      ? Promise.reject(systemError("EBUSY"))
       : super.rename(source, target);
   }
 
@@ -49,7 +47,7 @@ class BusyFolderFileSystem extends NodeFileSystem {
     }
     rmSync(path.join(file, "index.js"), { force: true });
     rmSync(path.join(file, "package.json"), { force: true });
-    throw busyError();
+    throw systemError("EBUSY");
   }
 }
 
@@ -65,34 +63,10 @@ class LockedTrashFileSystem extends NodeFileSystem {
   ) {
     const trash = path.join(this.cachePath, ".trash");
     return file.startsWith(`${trash}${path.sep}`)
-      ? Promise.reject(
-          Object.assign(new Error("EPERM: operation not permitted"), {
-            code: "EPERM",
-          }),
-        )
+      ? Promise.reject(systemError("EPERM"))
       : super.rm(file, options);
   }
 }
-
-/** The `index.js` in the folder of `ENTRY`, `undefined` once it is gone. */
-function entryIndex(cachePath: string): string | undefined {
-  const file = path.join(cachePath, ENTRY, "index.js");
-  return existsSync(file) ? readText(file) : undefined;
-}
-
-const REPLACEMENTS = [
-  {
-    label: "getFolder",
-    replace: (cache: ModuleCache) => cache.getFolder(ENTRY, false, true),
-    replaced: undefined,
-  },
-  {
-    label: "transfer",
-    replace: (cache: ModuleCache, source: string) =>
-      cache.transfer(source, ENTRY),
-    replaced: DOWNLOADED,
-  },
-];
 
 describe("ModuleCache replacing a folder that a process keeps busy", () => {
   let root: string;

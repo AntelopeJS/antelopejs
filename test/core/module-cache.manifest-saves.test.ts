@@ -14,6 +14,7 @@ import {
   hasEntryFolder,
   manifestKeys,
   seedCache,
+  systemError,
   thisProcess,
 } from "../helpers/cache-leases";
 import {
@@ -101,11 +102,7 @@ class PendingRemovalFileSystem extends NodeFileSystem {
   override mkdir(file: string, options?: { recursive?: boolean }) {
     if (file === this.lockFolder && this.failures > 0) {
       this.failures -= 1;
-      return Promise.reject(
-        Object.assign(new Error("EPERM: operation not permitted"), {
-          code: "EPERM",
-        }),
-      );
+      return Promise.reject(systemError("EPERM"));
     }
     return super.mkdir(file, options);
   }

@@ -20,6 +20,7 @@ import {
   manifestKeys,
   readLockOwner,
   seedCache,
+  systemError,
   thisProcess,
 } from "../../helpers/cache-leases";
 import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
@@ -160,11 +161,7 @@ class BusyOwnerFileSystem extends NodeFileSystem {
   override readFileString(file: string, encoding?: BufferEncoding) {
     if (this.failNextOwnerRead && path.basename(file) === "owner.json") {
       this.failNextOwnerRead = false;
-      return Promise.reject(
-        Object.assign(new Error("EBUSY: resource busy or locked"), {
-          code: "EBUSY",
-        }),
-      );
+      return Promise.reject(systemError("EBUSY"));
     }
     return super.readFileString(file, encoding);
   }

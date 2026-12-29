@@ -5,6 +5,7 @@ import path from "node:path";
 import { downloadLockOf, ModuleCache } from "../../src/core/modules";
 import {
   type IdleProcess,
+  settlesWithin,
   startIdleProcess,
   thisProcess,
 } from "../helpers/cache-leases";
@@ -13,13 +14,6 @@ import { cleanupTempDir, makeTempDir, writeJson } from "../helpers/temp";
 const ENTRY = "@scope/pkg@1.0.0";
 const PENDING_WINDOW_MS = 200;
 const SETTLE_MS = 2000;
-
-function settlesWithin(promise: Promise<unknown>, ms: number) {
-  const timeout = new Promise<false>((resolve) =>
-    setTimeout(() => resolve(false), ms).unref(),
-  );
-  return Promise.race([promise.then(() => true), timeout]);
-}
 
 describe("A run claiming a cache folder while another process downloads it", () => {
   let root: string;

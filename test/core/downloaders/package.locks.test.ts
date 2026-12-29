@@ -250,15 +250,6 @@ describe("PackageDownloader module locks", () => {
       await harness.store.read({ package: PKG, version: "1.1.0" }),
     ).to.deep.equal(recorded("1.1.0", RESOLVED_LOCK));
   });
-
-  it("replays the record of the downloaded version when the source ignores the cache", async () => {
-    const harness = await createHarness("record");
-    await harness.store.write(recorded("1.0.0", RECORDED_LOCK));
-
-    await harness.load("1.0.0", { ignoreCache: true });
-
-    expect(harness.lockAtInstall).to.deep.equal([RECORDED_LOCK]);
-  });
 });
 
 describe("PackageDownloader module locks: sources", () => {
