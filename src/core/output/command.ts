@@ -2,11 +2,12 @@ import type { Logging } from "@antelopejs/interface-core/logging";
 import type {
   ChildProcess,
   ExecException,
+  ExecFileException,
   ExecFileOptions,
   ExecOptions,
 } from "node:child_process";
 
-import { loadChildProcess } from "./child-process";
+import { type CommandOutputCallback, loadChildProcess } from "./child-process";
 import { FAILURE_EXIT_CODE } from "./exit-codes";
 import { buildProcessInvocation } from "./windows-command-line";
 import { isFunction, isNumber } from "../../utils";
@@ -31,8 +32,6 @@ const NON_INTERACTIVE_ENV = {
   GIT_TERMINAL_PROMPT: "0",
 } satisfies Record<string, string>;
 
-const EXEC_ERROR_NAME = "ExecError";
-
 export interface CommandResult {
   stdout: string;
   stderr: string;
@@ -56,7 +55,7 @@ export class ExecError extends Error {
 
   constructor(failure: ExecFailure) {
     super(`Command '${failure.command}' failed with exit code ${failure.code}`);
-    this.name = EXEC_ERROR_NAME;
+    this.name = "ExecError";
     this.command = failure.command;
     this.stdout = failure.stdout;
     this.stderr = failure.stderr;
@@ -100,37 +99,25 @@ export function closeStdin(child: ChildProcess): void {
   child.stdin?.end();
 }
 
-function exitCodeOf(err: ExecException): number {
+function exitCodeOf(err: ExecException | ExecFileException): number {
   return isNumber(err.code) && err.code !== 0 ? err.code : FAILURE_EXIT_CODE;
 }
 
 /** Why a command ended without an exit code, which its own output cannot tell. */
-function failureWithoutExitCode(err: ExecException): string {
+function failureWithoutExitCode(
+  err: ExecException | ExecFileException,
+): string {
   if (isNumber(err.code)) {
     return "";
   }
   return err.signal ? `Killed by ${err.signal}` : err.message;
 }
 
-interface CommandOutput {
-  toString(): string;
-}
-
-type CommandCallback = (
-  err: ExecException | null,
-  stdout: CommandOutput,
-  stderr: CommandOutput,
-) => void;
-
-type CommandResolver = (result: CommandResult) => void;
-
-type CommandRejecter = (error: ExecError) => void;
-
 function settleCommand(
   command: string,
-  resolve: CommandResolver,
-  reject: CommandRejecter,
-): CommandCallback {
+  resolve: (result: CommandResult) => void,
+  reject: (error: ExecError) => void,
+): CommandOutputCallback {
   return (err, stdout, stderr) => {
     const result: CommandResult = {
       stdout: stdout?.toString() ?? "",

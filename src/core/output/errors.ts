@@ -3,8 +3,6 @@ import { FAILURE_EXIT_CODE, USAGE_EXIT_CODE } from "./exit-codes";
 import { getProcessUi } from "./tasks";
 import type { CliProblem, MissingInput, Ui } from "./types";
 
-const CLI_ERROR_NAME = "CliError";
-const NEEDS_INPUT_ERROR_NAME = "NeedsInputError";
 const NEEDS_INPUT_TITLE = "Cannot prompt: this is not an interactive terminal";
 
 /**
@@ -21,7 +19,7 @@ export class CliError extends Error {
     options?: { cause?: unknown },
   ) {
     super(problem.title, options);
-    this.name = CLI_ERROR_NAME;
+    this.name = "CliError";
     this.exitCode = problem.exitCode ?? FAILURE_EXIT_CODE;
   }
 }
@@ -71,13 +69,13 @@ export function describeMissingInput(input: MissingInput): CliProblem {
 
 /**
  * Thrown instead of opening a prompt when nobody can answer it: standard
- * input is not a terminal, or the run is in CI. Names the flags that answer
- * the questions, and exits with the usage exit code.
+ * input or standard error is not a terminal, or the run is in CI. Names the
+ * flags that answer the questions, and exits with the usage exit code.
  */
 export class NeedsInputError extends CliError {
   constructor(input: MissingInput) {
     super(describeMissingInput(input));
-    this.name = NEEDS_INPUT_ERROR_NAME;
+    this.name = "NeedsInputError";
   }
 }
 

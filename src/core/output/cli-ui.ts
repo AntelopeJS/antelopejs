@@ -1,12 +1,5 @@
 import { getProcessTasks, getProcessUi, type TaskList } from "./tasks";
-import type {
-  CliProblem,
-  MessageLevel,
-  OutputStream,
-  TaskHandle,
-} from "./types";
-
-const LINE_END = "\n";
+import type { CliProblem, TaskHandle } from "./types";
 
 /**
  * A single spinner, drawn as one task of the process task list so log lines
@@ -21,8 +14,7 @@ export class Spinner {
     private readonly tasks: TaskList = getProcessTasks(),
   ) {}
 
-  start(text?: string): Promise<Spinner> {
-    if (text) this.text = text;
+  start(): Promise<Spinner> {
     this.task ??= this.tasks.start(this.text);
     return Promise.resolve(this);
   }
@@ -30,11 +22,6 @@ export class Spinner {
   update(text: string): Spinner {
     this.text = text;
     this.task?.update(text);
-    return this;
-  }
-
-  log(stream: OutputStream, message: string): Spinner {
-    this.tasks.write(stream, `${message}${LINE_END}`);
     return this;
   }
 
@@ -46,21 +33,16 @@ export class Spinner {
     return this.finish("error", text);
   }
 
-  info(text?: string): Promise<void> {
-    return this.finish("info", text);
-  }
-
-  warn(text?: string): Promise<void> {
-    return this.finish("warn", text);
-  }
-
   stop(): Promise<void> {
     this.task?.dismiss();
     this.task = undefined;
     return Promise.resolve();
   }
 
-  private async finish(level: MessageLevel, text?: string): Promise<void> {
+  private async finish(
+    level: "success" | "error",
+    text?: string,
+  ): Promise<void> {
     if (!this.task) return;
     await this.stop();
     this.tasks.ui.message(level, text || this.text);
@@ -71,9 +53,8 @@ export function success(message: string): void {
   getProcessUi().message("success", message);
 }
 
-export function error(message: string | Error): void {
-  const text = message instanceof Error ? message.message : message;
-  getProcessUi().message("error", text);
+export function error(message: string): void {
+  getProcessUi().message("error", message);
 }
 
 export interface CommandOutput {
@@ -90,10 +71,6 @@ export function warning(message: string | Error): void {
 
 export function info(message: string): void {
   getProcessUi().message("info", message);
-}
-
-export function header(text: string): void {
-  getProcessUi().heading(text);
 }
 
 export const consoleOutput: CommandOutput = {

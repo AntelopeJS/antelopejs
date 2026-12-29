@@ -22,64 +22,31 @@ const LOG_LEVELS = {
 } as const;
 
 const DEFAULT_TERMINAL_WIDTH = 80;
+const DEFAULT_DATE_FORMAT = "yyyy-MM-dd HH:mm:ss";
 const INNER_ERROR_MARKER = "  - ";
 const INNER_ERROR_INDENT = "    ";
 const CIRCULAR_ERROR = "[Circular]";
 const CAUSE_MARKER = "  Caused by: ";
 const INSPECTED_DEPTH = 5;
 
-const LOG_COLORS = [
-  "red",
-  "yellow",
-  "green",
-  "blue",
-  "magenta",
-  "white",
-] as const;
+type LogColor = "red" | "yellow" | "green" | "blue" | "magenta" | "white";
 
-type LogColor = (typeof LOG_COLORS)[number];
-
-type LogPalette = ReturnType<typeof createColors>;
-
-function logColors(stream: OutputStream): LogPalette {
-  return createColors(hasProcessColorSupport(stream));
+interface LevelInfo {
+  name: string;
+  color: LogColor;
 }
 
-function isLogColor(color: string): color is LogColor {
-  return LOG_COLORS.some((candidate) => candidate === color);
-}
+const LEVEL_INFO = new Map<number, LevelInfo>([
+  [LOG_LEVELS.ERROR, { name: "ERROR", color: "red" }],
+  [LOG_LEVELS.WARN, { name: "WARN", color: "yellow" }],
+  [LOG_LEVELS.INFO, { name: "INFO", color: "green" }],
+  [LOG_LEVELS.DEBUG, { name: "DEBUG", color: "blue" }],
+  [LOG_LEVELS.TRACE, { name: "TRACE", color: "magenta" }],
+  [LOG_LEVELS.NO_PREFIX, { name: "", color: "white" }],
+]);
 
-export const getLevelInfo = (() => {
-  let map: Record<number, { name: string; color: string }> | undefined;
+const DEFAULT_LEVEL_INFO = { name: "LOG", color: "white" } as const;
 
-  return (levelId: number): { name: string; color: string } => {
-    if (!map) {
-      map = {
-        [LOG_LEVELS.ERROR]: { name: "ERROR", color: "red" },
-        [LOG_LEVELS.WARN]: { name: "WARN", color: "yellow" },
-        [LOG_LEVELS.INFO]: { name: "INFO", color: "green" },
-        [LOG_LEVELS.DEBUG]: { name: "DEBUG", color: "blue" },
-        [LOG_LEVELS.TRACE]: { name: "TRACE", color: "magenta" },
-        [LOG_LEVELS.NO_PREFIX]: { name: "", color: "white" },
-      };
-    }
-    return map[levelId] ?? { name: "LOG", color: "white" };
-  };
-})();
-
-/** `text` in `color`, when `stream`, where it is written, gets colors. */
-export function getColoredText(
-  text: string,
-  color: string,
-  stream: OutputStream = process.stdout,
-): string {
-  return isLogColor(color) ? logColors(stream)[color](text) : text;
-}
-
-/**
- * Detect if the output is going to a terminal or a file
- * @returns true if output is to a terminal, false if to a file
- */
 export function isTerminalOutput(): boolean {
   return process.stdout.isTTY && process.stderr.isTTY;
 }
@@ -98,11 +65,6 @@ function sgrSequenceEnd(str: string, start: number): number | undefined {
   return str[index] === "m" ? index + 1 : undefined;
 }
 
-/**
- * Remove ANSI color codes from a string to get its real length
- * @param str - The string to strip ANSI codes from
- * @returns The string without ANSI codes
- */
 export function stripAnsiCodes(str: string): string {
   let stripped = "";
   let kept = 0;
@@ -116,47 +78,6 @@ export function stripAnsiCodes(str: string): string {
     escape = str.indexOf(ESCAPE, end ?? escape + 1);
   }
   return stripped + str.slice(kept);
-}
-
-const WIDE_RANGES = [
-  [0x1100, 0x115f],
-  [0x2329, 0x232a],
-  [0x2e80, 0x303e],
-  [0x3040, 0x3247],
-  [0x3250, 0x4dbf],
-  [0x4e00, 0x9fff],
-  [0xf900, 0xfaff],
-  [0xfe30, 0xfe4f],
-  [0xff00, 0xffef],
-  [0x1f300, 0x1f9ff],
-];
-
-const SINGLE_WIDE_CHARS = new Set(["✓", "•", "ℹ", "⚠", "✗", "→", "←"]);
-
-const LAST_ASCII = 0x7f;
-const NARROW_WIDTH = 1;
-const WIDE_WIDTH = 2;
-
-/**
- * Calculate the visual width of a string (without ANSI codes)
- * Handles Unicode characters that may have different visual widths
- * @param str - The string to calculate width for
- * @returns The visual width of the string
- */
-export function stringVisualWidth(str: string): number {
-  const ansiFree = stripAnsiCodes(str);
-
-  return Array.from(ansiFree).reduce((acc, c) => {
-    const cp = c.codePointAt(0);
-
-    const isWide =
-      cp !== undefined &&
-      cp > LAST_ASCII &&
-      (SINGLE_WIDE_CHARS.has(c) ||
-        WIDE_RANGES.some(([min, max]) => cp >= min && cp <= max));
-
-    return acc + (isWide ? WIDE_WIDTH : NARROW_WIDTH);
-  }, 0);
 }
 
 const ESC = "\\u001B";
@@ -181,23 +102,10 @@ export function stripAnsi(str: string): string {
     .replace(miscTerminalSequenceRegex(), "");
 }
 
-function indentInnerError(text: string): string {
+function indentWithMarker(text: string, marker: string): string {
   return text
     .split("\n")
-    .map(
-      (line, index) =>
-        `${index === 0 ? INNER_ERROR_MARKER : INNER_ERROR_INDENT}${line}`,
-    )
-    .join("\n");
-}
-
-function indentCause(text: string): string {
-  return text
-    .split("\n")
-    .map(
-      (line, index) =>
-        `${index === 0 ? CAUSE_MARKER : INNER_ERROR_INDENT}${line}`,
-    )
+    .map((line, index) => `${index === 0 ? marker : INNER_ERROR_INDENT}${line}`)
     .join("\n");
 }
 
@@ -206,13 +114,15 @@ function aggregatedErrors(error: Error, ancestors: Set<Error>): string[] {
     return [];
   }
   return error.errors.map((inner: LogValue) =>
-    indentInnerError(serializeLogValue(inner, ancestors)),
+    indentWithMarker(serializeLogValue(inner, ancestors), INNER_ERROR_MARKER),
   );
 }
 
 function causeOf(error: Error, ancestors: Set<Error>): string[] {
   if (error.cause === undefined) return [];
-  return [indentCause(serializeLogValue(error.cause, ancestors))];
+  return [
+    indentWithMarker(serializeLogValue(error.cause, ancestors), CAUSE_MARKER),
+  ];
 }
 
 /**
@@ -244,10 +154,7 @@ function isLostInJson(value: LogValue): boolean {
 type LogValue = {} | null | undefined;
 
 /**
- * Serializes a value for logging, handling objects, arrays, and other types appropriately
- * @param value - The value to serialize
  * @param ancestors - The errors being serialized around this value, so an error that contains itself prints as `[Circular]`
- * @returns A string representation of the value
  */
 export function serializeLogValue(
   value: LogValue,
@@ -283,19 +190,8 @@ export function serializeLogValue(
   }
 }
 
-/**
- * Formats a date according to the specified format string
- * Supports common format patterns like yyyy-MM-dd HH:mm:ss
- *
- * @param date - The date to format
- * @param format - The format string
- * @returns The formatted date string
- */
-export function formatDate(date: Date, format = "yyyy-MM-dd HH:mm:ss"): string {
-  if (!format) {
-    return date.toISOString();
-  }
-
+/** Supports common format patterns like `yyyy-MM-dd HH:mm:ss`. */
+export function formatDate(date: Date, format: string): string {
   const padZero = (num: number, length = 2) =>
     String(num).padStart(length, "0");
 
@@ -323,30 +219,21 @@ export function formatDate(date: Date, format = "yyyy-MM-dd HH:mm:ss"): string {
   return result;
 }
 
-/**
- * Formats a log message with right-aligned date
- * @param logging - The logging configuration
- * @param log - The log event
- * @param module - Optional module name
- * @param stream - The stream the line is written to, which decides its colors
- * @returns The formatted message with right-aligned date
- */
 export function formatLogMessageWithRightAlignedDate(
   logging: AntelopeLogging,
   log: { levelId: number; args: unknown[]; time: number },
   module?: string,
   stream: OutputStream = process.stdout,
 ): string {
-  const levelInfo = getLevelInfo(log.levelId);
+  const colors = createColors(hasProcessColorSupport(stream));
   const message = log.args.map((arg) => serializeLogValue(arg)).join(" ");
 
   let messageWithLevel: string;
   if (log.levelId === LOG_LEVELS.NO_PREFIX) {
     messageWithLevel = message;
   } else {
-    const levelText = `[${levelInfo.name}]`;
-    const coloredLevel = getColoredText(levelText, levelInfo.color, stream);
-    messageWithLevel = `${coloredLevel} ${message}`;
+    const levelInfo = LEVEL_INFO.get(log.levelId) ?? DEFAULT_LEVEL_INFO;
+    messageWithLevel = `${colors[levelInfo.color](`[${levelInfo.name}]`)} ${message}`;
   }
 
   if (logging.moduleTracking?.enabled && module) {
@@ -355,9 +242,9 @@ export function formatLogMessageWithRightAlignedDate(
 
   const dateStr = formatDate(
     new Date(log.time),
-    logging.dateFormat || undefined,
+    logging.dateFormat || DEFAULT_DATE_FORMAT,
   );
-  const dateText = logColors(stream).gray(`[${dateStr}]`);
+  const dateText = colors.gray(`[${dateStr}]`);
 
   if (!isTerminalOutput()) {
     return `${dateText} ${messageWithLevel}`;
@@ -366,19 +253,12 @@ export function formatLogMessageWithRightAlignedDate(
   const terminalWidth = process.stdout.columns || DEFAULT_TERMINAL_WIDTH;
   const dateWidth = stripAnsi(dateText).length;
   const minGap = 2;
-  const lines = messageWithLevel.split("\n");
-
-  const dateStart = terminalWidth - dateWidth;
-
-  return lines
-    .map((line, idx) => {
-      const plainLine = stripAnsi(line);
-      if (idx === lines.length - 1) {
-        const padding = Math.max(1, dateStart - plainLine.length - minGap);
-        return line + " ".repeat(padding) + dateText;
-      } else {
-        return line;
-      }
-    })
-    .join("\n");
+  const lastLine = messageWithLevel.slice(
+    messageWithLevel.lastIndexOf("\n") + 1,
+  );
+  const padding = Math.max(
+    1,
+    terminalWidth - dateWidth - stripAnsi(lastLine).length - minGap,
+  );
+  return `${messageWithLevel}${" ".repeat(padding)}${dateText}`;
 }

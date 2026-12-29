@@ -336,14 +336,10 @@ export class TaskList {
 }
 
 /**
- * The spinner API the runtime has always used (`project dev`, `start`,
- * downloaders), kept as an adapter over the process {@link TaskList}: each
- * started spinner is a task, and stopping or failing finishes the most
- * recently started one. New code uses the task list directly, which tracks
- * concurrent tasks by handle.
+ * Holds stacked silence requests over the process {@link TaskList} so
+ * embedded runtimes keep the terminal quiet until every active run finishes.
  */
 export class TerminalDisplay {
-  private readonly started: TaskHandle[] = [];
   private silenceHolds = 0;
   private silentBeforeHolds = false;
 
@@ -359,7 +355,6 @@ export class TerminalDisplay {
     if (this.silenceHolds === 1) {
       this.silentBeforeHolds = this.tasks().isSilent();
       this.tasks().setSilent(true);
-      this.started.length = 0;
     }
     let isHeld = true;
     return () => {
@@ -372,50 +367,6 @@ export class TerminalDisplay {
         this.tasks().setSilent(this.silentBeforeHolds);
       }
     };
-  }
-
-  isSilent(): boolean {
-    return this.tasks().isSilent();
-  }
-
-  log(message: string, stream: OutputStream = process.stdout): void {
-    this.tasks().write(stream, `${message}${LINE_END}`);
-  }
-
-  cleanSpinner(): Promise<void> {
-    this.started.splice(0).forEach((task) => task.dismiss());
-    return Promise.resolve();
-  }
-
-  startSpinner(text: string): Promise<void> {
-    if (!this.isSilent()) {
-      this.started.push(this.tasks().start(text));
-    }
-    return Promise.resolve();
-  }
-
-  stopSpinner(text?: string): Promise<void> {
-    const task = this.started.pop();
-    if (text) {
-      task?.succeed(text);
-    } else {
-      task?.dismiss();
-    }
-    return Promise.resolve();
-  }
-
-  failSpinner(text?: string): Promise<void> {
-    this.started.pop()?.fail(text);
-    return Promise.resolve();
-  }
-
-  isSpinnerActive(): boolean {
-    return this.started.length > 0;
-  }
-
-  clearSpinnerLine(): Promise<void> {
-    this.tasks().clearLiveLines();
-    return Promise.resolve();
   }
 }
 

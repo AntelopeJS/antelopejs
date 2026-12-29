@@ -1,6 +1,5 @@
 import type { ResolvedPackage } from "../../utils";
 
-const INTERFACE_RESOLUTION_ERROR_NAME = "InterfaceResolutionError";
 const INTERFACE_RESOLUTION_HEADLINE =
   "Incompatible interface package resolution:";
 const MISSING_CONSUMER_COPY = "not installed from the consumer";
@@ -72,6 +71,6 @@ export class InterfaceResolutionError extends Error {
       ...conflicts.preloadedCopies.map(describePreloadedCopy),
     ];
     super(`${INTERFACE_RESOLUTION_HEADLINE}\n${lines.join("\n")}`);
-    this.name = INTERFACE_RESOLUTION_ERROR_NAME;
+    this.name = "InterfaceResolutionError";
   }
 }

@@ -37,12 +37,6 @@ const FALLBACK_VERSIONS: Record<PackageManagerName, string> = {
   pnpm: "pnpm@10.6.5",
 };
 
-interface InstallPackagesParams {
-  executable: string;
-  packageList: string;
-  isDev: boolean;
-}
-
 interface InstallDependenciesParams {
   executable: string;
   hasLockfile: boolean;
@@ -69,50 +63,22 @@ interface PackageManager {
 
 type LockfileMode = "frozen" | "update";
 
-type InstallPackagesCommandBuilder = (params: InstallPackagesParams) => string;
 type InstallDependenciesCommandBuilder = (
   params: InstallDependenciesParams,
 ) => string;
 
-function getLockfileFlag({
-  isLockfileFrozen,
-  isLockfileUpdated,
-}: InstallDependenciesParams): string {
+function getLockfileFlag(
+  { isLockfileFrozen, isLockfileUpdated }: InstallDependenciesParams,
+  flag = "frozen-lockfile",
+): string {
   if (isLockfileFrozen) {
-    return "--frozen-lockfile";
+    return `--${flag}`;
   }
-  return isLockfileUpdated ? "--no-frozen-lockfile" : "";
+  return isLockfileUpdated ? `--no-${flag}` : "";
 }
 
 function compactCommand(command: string): string {
   return command.replace(/\s+/g, " ").trim();
-}
-
-const INSTALL_COMMANDS: Record<CommandSet, InstallPackagesCommandBuilder> = {
-  pnpm: ({ executable, packageList, isDev }) =>
-    compactCommand(
-      `${executable} install ${isDev ? "-D" : ""} ${packageList} -C . --lockfile-dir .`,
-    ),
-  yarn: ({ executable, packageList, isDev }) =>
-    compactCommand(
-      `${executable} add ${isDev ? "-D" : ""} ${packageList} -C . --lockfile-dir .`,
-    ),
-  "yarn-berry": ({ executable, packageList, isDev }) =>
-    compactCommand(`${executable} add ${isDev ? "-D" : ""} ${packageList}`),
-  npm: ({ executable, packageList, isDev }) =>
-    compactCommand(
-      `${executable} install ${isDev ? "--save-dev" : "--save"} ${packageList} -C . --lockfile-dir .`,
-    ),
-};
-
-function getImmutableFlag({
-  isLockfileFrozen,
-  isLockfileUpdated,
-}: InstallDependenciesParams): string {
-  if (isLockfileFrozen) {
-    return "--immutable";
-  }
-  return isLockfileUpdated ? "--no-immutable" : "";
 }
 
 const UNINSTALL_COMMANDS: Record<
@@ -128,7 +94,9 @@ const UNINSTALL_COMMANDS: Record<
       `${params.executable} install ${params.isProduction ? "--production" : ""} ${getLockfileFlag(params)} ${params.hasLockfile ? "--prefer-offline" : ""}`,
     ),
   "yarn-berry": (params) =>
-    compactCommand(`${params.executable} install ${getImmutableFlag(params)}`),
+    compactCommand(
+      `${params.executable} install ${getLockfileFlag(params, "immutable")}`,
+    ),
   npm: ({
     executable,
     hasLockfile,
@@ -215,9 +183,6 @@ function isYarnBerry(packageManager: string | undefined): boolean {
 }
 
 function normalizePackageManager(packageManager?: string): PackageManagerName {
-  if (!packageManager) {
-    return DEFAULT_PACKAGE_MANAGER;
-  }
   return (
     PACKAGE_MANAGER_NAMES.find((name) => name === packageManager) ??
     DEFAULT_PACKAGE_MANAGER
@@ -231,10 +196,6 @@ function commandSucceeds(command: string, cwd?: string): boolean {
   } catch {
     return false;
   }
-}
-
-function hasCorepack(): boolean {
-  return commandSucceeds("corepack --version");
 }
 
 function packageManagerName(packageManager?: string): PackageManagerName {
@@ -255,7 +216,9 @@ function corepackExecutable(
   packageManager: string,
 ): string | undefined {
   if (PACKAGE_MANAGER_PATTERN.test(packageManager)) {
-    return hasCorepack() ? `corepack ${packageManager}` : undefined;
+    return commandSucceeds("corepack --version")
+      ? `corepack ${packageManager}`
+      : undefined;
   }
   if (commandSucceeds(`${name} --version`, directory)) {
     return undefined;
@@ -282,18 +245,18 @@ function resolvePackageManager(
   };
 }
 
-async function hasPackageManagerLockfile(
+async function existingLockfile(
   directory: string,
   packageManager: PackageManagerName,
   fileSystem: IFileSystem,
-): Promise<boolean> {
+): Promise<string | undefined> {
   const lockfiles = lockfilesOf(packageManager);
   const matches = await Promise.all(
     lockfiles.map((lockfile) =>
       fileSystem.exists(path.join(directory, lockfile)),
     ),
   );
-  return matches.includes(true);
+  return lockfiles.find((_, index) => matches[index]);
 }
 
 /**
@@ -318,17 +281,13 @@ export async function findModuleLockfile(
   directory: string,
   fileSystem: IFileSystem = new NodeFileSystem(),
 ): Promise<string | undefined> {
-  const lockfiles = lockfilesOf(
+  return existingLockfile(
+    directory,
     packageManagerName(
       await getModuleCachePackageManager(directory, fileSystem),
     ),
+    fileSystem,
   );
-  const matches = await Promise.all(
-    lockfiles.map((lockfile) =>
-      fileSystem.exists(path.join(directory, lockfile)),
-    ),
-  );
-  return lockfiles.find((_, index) => matches[index]);
 }
 
 export async function getModulePackageManager(
@@ -420,23 +379,6 @@ export function savePackageManagerToPackageJson(
   }
 }
 
-export async function getInstallPackagesCommand(
-  packages: string[] = [],
-  isDev = false,
-  directory: string = ".",
-  fileSystem: IFileSystem = new NodeFileSystem(),
-): Promise<string> {
-  const packageManager = resolvePackageManager(
-    directory,
-    await getModulePackageManager(directory, fileSystem),
-  );
-  return INSTALL_COMMANDS[packageManager.commands]({
-    executable: packageManager.executable,
-    packageList: packages.join(" "),
-    isDev,
-  });
-}
-
 /** How {@link installDependenciesCommand} installs a folder. */
 interface InstallCommandOptions {
   isProduction: boolean;
@@ -457,11 +399,9 @@ async function installDependenciesCommand(
     directory,
     options.packageManager,
   );
-  const hasLockfile = await hasPackageManagerLockfile(
-    directory,
-    packageManager.name,
-    fileSystem,
-  );
+  const hasLockfile =
+    (await existingLockfile(directory, packageManager.name, fileSystem)) !==
+    undefined;
   return UNINSTALL_COMMANDS[packageManager.commands]({
     executable: packageManager.executable,
     hasLockfile,
@@ -486,14 +426,13 @@ export async function getInstallCommand(
   isProduction = true,
   fileSystem: IFileSystem = new NodeFileSystem(),
   lockfileMode: LockfileMode = "frozen",
-  useLegacyPeerDeps = false,
 ): Promise<string> {
   const workspaceRoot = await findPnpmWorkspaceRoot(directory, fileSystem);
   const root = workspaceRoot ?? directory;
   return installDependenciesCommand(root, fileSystem, {
     isProduction,
     lockfileMode,
-    useLegacyPeerDeps,
+    useLegacyPeerDeps: false,
     ignoreWorkspace: workspaceRoot === undefined,
     packageManager:
       (await getModulePackageManager(root, fileSystem)) ??
@@ -510,7 +449,7 @@ async function packageManagerOfLockfile(
   fileSystem: IFileSystem,
 ): Promise<PackageManagerName | undefined> {
   for (const name of PACKAGE_MANAGER_NAMES) {
-    if (await hasPackageManagerLockfile(directory, name, fileSystem)) {
+    if ((await existingLockfile(directory, name, fileSystem)) !== undefined) {
       return name;
     }
   }
@@ -548,11 +487,9 @@ export async function getUpdatePackagesPlan(
   return UPDATE_COMMANDS[packageManager.commands]({
     executable: packageManager.executable,
     ignoreWorkspace: workspaceRoot === undefined,
-    hasLockfile: await hasPackageManagerLockfile(
-      root,
-      packageManager.name,
-      fileSystem,
-    ),
+    hasLockfile:
+      (await existingLockfile(root, packageManager.name, fileSystem)) !==
+      undefined,
     targets,
   });
 }

@@ -9,10 +9,7 @@ const MILLISECONDS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
 const SECOND_FRACTION_DIGITS = 1;
 const PADDED_SECONDS_WIDTH = 2;
-const PLURAL_SUFFIX = "s";
-const CURRENT_DIRECTORY = ".";
 const PARENT_DIRECTORY = "..";
-const LINE_END = "\n";
 const WORD_SEPARATOR = " ";
 const UNBREAKABLE_SPACE = "\u00a0";
 
@@ -36,7 +33,7 @@ export function createPalette(hasColor: boolean): Palette {
 export function pluralize(
   count: number,
   singular: string,
-  plural = `${singular}${PLURAL_SUFFIX}`,
+  plural = `${singular}s`,
 ): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }
@@ -131,7 +128,7 @@ function wrapParagraph(paragraph: string, width: number): string[] {
  */
 export function wrapText(text: string, width: number): string[] {
   return text
-    .split(LINE_END)
+    .split("\n")
     .flatMap((paragraph) => wrapParagraph(paragraph, width))
     .map((line) => line.replaceAll(UNBREAKABLE_SPACE, WORD_SEPARATOR));
 }
@@ -150,5 +147,5 @@ export function displayPath(target: string, cwd = process.cwd()): string {
     relativePath !== "" &&
     !isAbsolute(relativePath) &&
     relativePath.split(sep)[0] !== PARENT_DIRECTORY;
-  return isInside ? `${CURRENT_DIRECTORY}${sep}${relativePath}` : target;
+  return isInside ? `.${sep}${relativePath}` : target;
 }

@@ -5,14 +5,12 @@ import {
   consoleOutput,
   error,
   getProcessUi,
-  header,
   info,
   Spinner,
   stripAnsi,
   success,
   TaskList,
   warning,
-  type MessageLevel,
   type OutputCapabilities,
 } from "../../../src/core/output";
 import {
@@ -30,8 +28,8 @@ const LIVE_CAPABILITIES: OutputCapabilities = {
 };
 
 interface SpinnerStatus {
-  method: "succeed" | "fail" | "info" | "warn";
-  level: MessageLevel;
+  method: "succeed" | "fail";
+  level: "success" | "error";
 }
 
 function setTerminal(isTerminal: boolean): void {
@@ -58,13 +56,12 @@ describe("CLI UI spinner", () => {
     const output = await captureOutputAsync(async () => {
       const spinner = new Spinner("Running");
       await spinner.start();
-      spinner.log(process.stderr, "step");
       await spinner.succeed("done");
     });
 
     expect(output.stdout).to.equal("");
     expect(stripAnsi(output.stderr)).to.equal(
-      `step\n${symbols.levels.success} done\n`,
+      `${symbols.levels.success} done\n`,
     );
   });
 
@@ -81,15 +78,12 @@ describe("CLI UI spinner", () => {
     await spinner.start();
     await spinner.start();
     spinner.update("Updated");
-    spinner.log(result, "result");
     await spinner.succeed();
 
-    expect(result.text).to.equal("result\n");
+    expect(result.text).to.equal("");
     expect(feedback.text).to.equal(
       [
         "⠋ Start\n",
-        ERASE_ONE_LINE,
-        "⠋ Updated\n",
         ERASE_ONE_LINE,
         "⠋ Updated\n",
         ERASE_ONE_LINE,
@@ -107,7 +101,7 @@ describe("CLI UI spinner", () => {
     });
 
     const spinner = new Spinner("Working", tasks);
-    await spinner.start("Renamed");
+    await spinner.start();
     await spinner.stop();
     await spinner.succeed();
 
@@ -119,8 +113,6 @@ describe("CLI UI spinner", () => {
     const statuses: SpinnerStatus[] = [
       { method: "succeed", level: "success" },
       { method: "fail", level: "error" },
-      { method: "info", level: "info" },
-      { method: "warn", level: "warn" },
     ];
 
     const output = await captureOutputAsync(async () => {
@@ -170,16 +162,17 @@ describe("CLI UI display", () => {
     );
   });
 
-  it("handles Error objects in error and warning", () => {
+  it("handles Error objects in warning", () => {
     const err = new Error("test-error");
 
     const output = captureOutput(() => {
-      error(err);
       warning(err);
     });
 
     expect(output.stdout).to.equal("");
-    expect(output.stderr.split("test-error")).to.have.lengthOf(3);
+    expect(stripAnsi(output.stderr)).to.equal(
+      `${symbols.levels.warn} test-error\n`,
+    );
   });
 
   it("routes the command output adapter to stderr", () => {
@@ -197,15 +190,6 @@ describe("CLI UI display", () => {
         `${symbols.levels.error} Broken\n` +
         `${symbols.levels.error} Failed\n` +
         `  ${symbols.levels.hint} Retry\n`,
-    );
-  });
-
-  it("writes headers to stdout", () => {
-    const output = captureOutput(() => header("Header"));
-
-    expect(output.stderr).to.equal("");
-    expect(stripAnsi(output.stdout)).to.contain(
-      `Header\n${symbols.rule.repeat("Header".length)}\n`,
     );
   });
 });
