@@ -104,7 +104,19 @@ class ResolverDetourCoordinator {
       parent ?? undefined,
     );
     if (!activeResolver || !instance) {
-      return this.loaderHook?.loadOriginal(request, parent, isMain);
+      const loadOriginal = () =>
+        this.loaderHook?.loadOriginal(request, parent, isMain);
+      const unprovided = activeResolver?.unprovidedInterfaceToLoad(
+        request,
+        parent ?? undefined,
+      );
+      return activeResolver && unprovided
+        ? activeResolver.loadUnprovidedFile(
+            unprovided,
+            this.resolveWith(activeResolver, request, parent, isMain),
+            loadOriginal,
+          )
+        : loadOriginal();
     }
     const resolvedPath = this.resolveWith(
       activeResolver,
