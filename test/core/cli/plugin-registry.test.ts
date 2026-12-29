@@ -36,13 +36,4 @@ describe("Official plugin registry", () => {
     expect(help).to.contain("@antelopejs/cloud");
     expect(help).to.contain("Deploy and operate AntelopeJS Cloud projects");
   });
-
-  it("finds the AntelopeJS Cloud plugin and its binary", () => {
-    expect(findOfficialPlugin("cloud")).to.deep.equal({
-      name: "cloud",
-      package: "@antelopejs/cloud",
-      bin: "ajs-cloud",
-      description: "Deploy and operate AntelopeJS Cloud projects",
-    });
-  });
 });

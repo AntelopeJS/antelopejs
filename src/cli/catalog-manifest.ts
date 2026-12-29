@@ -1,5 +1,6 @@
 import type { ModuleSource } from "@antelopejs/interface-core/config";
 
+import { isModuleSourceType, MODULE_SOURCE_TYPES } from "../core/modules";
 import {
   type NextStep,
   PACKAGE_MANAGER_NAMES,
@@ -43,13 +44,6 @@ export interface ModuleInterfaceInfo {
   source: ModuleSource;
 }
 
-const MODULE_SOURCE_TYPES: readonly ModuleSource["type"][] = [
-  "local",
-  "git",
-  "package",
-  "local-folder",
-];
-
 interface RawGitManifest {
   interfaces?: unknown;
   starredInterfaces?: unknown;
@@ -75,10 +69,6 @@ interface RawNextStep {
 interface RawModuleEntry {
   name?: unknown;
   source?: unknown;
-}
-
-function isModuleSourceType(value: unknown): value is ModuleSource["type"] {
-  return MODULE_SOURCE_TYPES.some((type) => type === value);
 }
 
 function isPackageManagerName(value: unknown): value is PackageManagerName {

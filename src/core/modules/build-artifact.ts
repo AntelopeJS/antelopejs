@@ -295,15 +295,17 @@ interface StoredArtifact extends Omit<BuildArtifact, "modules"> {
   modules: Record<string, StoredModuleEntry>;
 }
 
-const MODULE_SOURCE_TYPES = new Set([
+export const MODULE_SOURCE_TYPES: readonly ModuleSource["type"][] = [
   "local",
   "git",
   "package",
   "local-folder",
-]);
+];
 
-function isModuleSourceType(value: unknown): value is ModuleSource["type"] {
-  return isString(value) && MODULE_SOURCE_TYPES.has(value);
+export function isModuleSourceType(
+  value: unknown,
+): value is ModuleSource["type"] {
+  return MODULE_SOURCE_TYPES.some((type) => type === value);
 }
 
 const storedModuleEntry = section<StoredModuleEntry>("a build module entry", {

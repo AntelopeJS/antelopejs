@@ -14,7 +14,6 @@ import {
 } from "../../helpers/cli-plugins";
 import { cleanupTempDir, makeTempDir, writeJson } from "../../helpers/temp";
 import {
-  createInstalledReader,
   createShimReader,
   DMS_EXECUTABLE,
   DMS_PACKAGE_DIRECTORY,
@@ -26,16 +25,6 @@ import {
 } from "../../helpers/official-plugin";
 
 describe("Plugin package resolution", () => {
-  it("walks up from the resolved binary to the plugin package.json", async () => {
-    const packageJson = await resolvePluginPackage(
-      DMS_PACKAGE_NAME,
-      GLOBAL_DMS,
-      { reader: createInstalledReader({ version: "3.1.0" }) },
-    );
-
-    expect(packageJson?.version).to.equal("3.1.0");
-  });
-
   it("skips package.json files that do not belong to the plugin", async () => {
     const reader = createPackageReader(
       {

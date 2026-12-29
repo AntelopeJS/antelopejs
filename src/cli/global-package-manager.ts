@@ -9,7 +9,6 @@ import {
   type PackageManagerName,
 } from "../core/output";
 
-const LATEST_TAG = "latest";
 const GLOBAL_ROOT_TIMEOUT_MS = 5000;
 
 export interface GlobalCommand {
@@ -19,7 +18,6 @@ export interface GlobalCommand {
 
 export interface GlobalInstallation {
   packageManager: PackageManagerName;
-  binaryPath: string;
 }
 
 export type GlobalInstallationDetector = () => GlobalInstallation | undefined;
@@ -56,12 +54,6 @@ function globalInstallArgs(
 function globalRootArgs(packageManager: PackageManagerName): string[] {
   return packageManager === "yarn" ? ["global", "dir"] : ["root", "-g"];
 }
-
-const GLOBAL_ROOT_SEGMENTS: Record<PackageManagerName, string[]> = {
-  npm: [],
-  pnpm: [],
-  yarn: ["node_modules"],
-};
 
 const GLOBAL_LOCATION_MARKERS: GlobalLocationMarker[] = [
   { packageManager: "pnpm", pattern: /[\\/]pnpm[\\/]global[\\/]/i },
@@ -115,7 +107,7 @@ export function detectGlobalInstallation(
     locations.some((location) => pattern.test(location)),
   );
   if (marker) {
-    return { packageManager: marker.packageManager, binaryPath: resolved };
+    return { packageManager: marker.packageManager };
   }
   const { nodePath = process.execPath, platform = process.platform } =
     detection;
@@ -124,9 +116,7 @@ export function detectGlobalInstallation(
     resolved
       .toLowerCase()
       .startsWith(windowsNodeModules(resolveBinaryPath(nodePath, resolvePath)));
-  return isNextToNode
-    ? { packageManager: "npm", binaryPath: resolved }
-    : undefined;
+  return isNextToNode ? { packageManager: "npm" } : undefined;
 }
 
 export function detectGlobalPackageManager(
@@ -147,10 +137,6 @@ export function getGlobalInstallCommand(
     executable: packageManagerExecutable(packageManager, platform),
     args: globalInstallArgs(packageManager, packageSpec),
   };
-}
-
-export function getLatestPackageSpec(packageName: string): string {
-  return `${packageName}@${LATEST_TAG}`;
 }
 
 export function getGlobalRootCommand(
@@ -190,7 +176,8 @@ export const nodeGlobalRootResolver: GlobalRootResolver = async (
     return undefined;
   }
   const output = result.stdout.trim();
-  return output
-    ? join(output, ...GLOBAL_ROOT_SEGMENTS[packageManager])
-    : undefined;
+  if (!output) {
+    return undefined;
+  }
+  return packageManager === "yarn" ? join(output, "node_modules") : output;
 };

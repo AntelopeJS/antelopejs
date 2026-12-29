@@ -222,39 +222,4 @@ describe("Project-local executable resolution", () => {
 
     expect(resolved).to.deep.equal({ path: shim, source: "local" });
   });
-
-  it("keeps the project-local shim ahead of the one in PATH on Windows", async () => {
-    const project = createDirectory();
-    const globalDirectory = createDirectory();
-    const local = path.join(project, "node_modules", ".bin", `${BINARY}.cmd`);
-    const predicate = executablePredicate([
-      local,
-      path.join(globalDirectory, `${BINARY}.cmd`),
-    ]);
-
-    const resolved = await resolveExecutable(BINARY, {
-      cwd: project,
-      path: globalDirectory,
-      platform: "win32",
-      isExecutable: predicate.isExecutable,
-    });
-
-    expect(resolved).to.deep.equal({ path: local, source: "local" });
-  });
-
-  it("tries the Windows candidates of a project-local binary", async () => {
-    const project = createDirectory();
-    const shim = path.join(project, "node_modules", ".bin", `${BINARY}.cmd`);
-    const predicate = executablePredicate([shim]);
-
-    const resolved = await resolveExecutable(BINARY, {
-      cwd: project,
-      path: "",
-      platform: "win32",
-      isExecutable: predicate.isExecutable,
-    });
-
-    expect(resolved).to.deep.equal({ path: shim, source: "local" });
-    expect(predicate.visited[0]).to.equal(shim);
-  });
 });

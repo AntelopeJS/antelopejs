@@ -37,8 +37,6 @@ const PROJECT_TEMPLATES: gitOps.Template[] = [
 export const INTERFACE_CATALOG = {
   api: {
     name: "api",
-    folderPath: "",
-    gitPath: "",
     manifest: {
       description: "HTTP API",
       package: "@antelopejs/interface-api",

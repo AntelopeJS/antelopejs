@@ -113,8 +113,6 @@ export function interfaceInfo(
 ): InterfaceInfo {
   return {
     name,
-    folderPath: "/tmp/interfaces",
-    gitPath: "/tmp/interfaces",
     manifest: { description: "", package: name, modules: [], ...manifest },
   };
 }

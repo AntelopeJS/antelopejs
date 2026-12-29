@@ -39,7 +39,6 @@ describe("Global installation detection", () => {
     });
 
     expect(installation?.packageManager).to.equal("npm");
-    expect(installation?.binaryPath).to.contain("lib/node_modules");
   });
 
   it("detects an npm global installation on Windows", () => {

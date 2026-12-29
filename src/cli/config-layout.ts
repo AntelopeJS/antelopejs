@@ -1,5 +1,3 @@
-import type { AntelopeConfig } from "@antelopejs/interface-core/config";
-
 import type { ConfigValue } from "../types";
 import {
   isBoolean,
@@ -58,8 +56,8 @@ function literal(text: string, numeric = false, keepsKeyLine = false) {
   return { kind: "literal", text, numeric, keepsKeyLine } as const;
 }
 
-/** A config value of any shape as the source tree {@link printNode} lays out. */
-export function toNode(value: ConfigValue): SourceNode {
+/** A config value of any shape as the source tree {@link toConfigSource} lays out. */
+function toNode(value: ConfigValue): SourceNode {
   if (isString(value)) {
     return literal(quote(value));
   }
@@ -213,14 +211,6 @@ function print(
  * always break, which oxfmt keeps because the object's first property starts
  * on a new line.
  */
-export function toConfigSource(
-  config: Partial<AntelopeConfig>,
-  unit: string,
-): string {
+export function toConfigSource(config: ConfigValue, unit: string): string {
   return print(toNode(config), unit, 0, 0);
-}
-
-/** `node` laid out as {@link toConfigSource} lays out a config, from the first column. */
-export function printNode(node: SourceNode, unit: string): string {
-  return print(node, unit, 0, 0);
 }
