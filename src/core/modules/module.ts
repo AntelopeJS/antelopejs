@@ -11,7 +11,7 @@ import {
   type ModuleCallbacks,
   ModuleState,
 } from "../../types";
-import { isFunction, isObjectOrNull } from "../../utils";
+import { isFunction, isObjectOrNull, trackLoadedFile } from "../../utils";
 import {
   ModuleDiagnostics,
   type ModuleDiagnosticsContext,
@@ -124,6 +124,7 @@ function moduleMainCallbacks(main: ModuleMain): ModuleCallbacks {
 }
 
 async function defaultLoader(mainPath: string): Promise<ModuleCallbacks> {
+  trackLoadedFile(require.resolve(mainPath));
   const main: unknown = await import(mainPath);
   return isModuleMain(main) ? moduleMainCallbacks(main) : {};
 }
