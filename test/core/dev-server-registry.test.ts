@@ -13,6 +13,7 @@ import {
   registerCoreRuntimeInterface,
   ShutdownManager,
 } from "../../src/core/runtime";
+import { ModuleManager } from "../../src/core/modules";
 import { deadPid } from "../helpers/cache-leases";
 import { InMemoryFileSystem } from "../helpers/in-memory-filesystem";
 
@@ -169,6 +170,7 @@ describe("registerCoreRuntimeInterface", () => {
     const shutdownManager = new ShutdownManager();
 
     await registerCoreRuntimeInterface({
+      manager: new ModuleManager(),
       dev: true,
       projectPath: PROJECT_PATH,
       env: "default",
@@ -200,6 +202,7 @@ describe("registerCoreRuntimeInterface", () => {
     );
 
     await registerCoreRuntimeInterface({
+      manager: new ModuleManager(),
       dev: true,
       projectPath: PROJECT_PATH,
       env: "default",
@@ -214,6 +217,7 @@ describe("registerCoreRuntimeInterface", () => {
     const shutdownManager = new ShutdownManager();
 
     await registerCoreRuntimeInterface({
+      manager: new ModuleManager(),
       dev: false,
       projectPath: PROJECT_PATH,
       env: "production",

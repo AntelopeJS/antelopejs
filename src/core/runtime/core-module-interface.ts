@@ -26,10 +26,10 @@ import { buildModuleOverrides, listModuleOverrides } from "./module-config";
 import { activateLoadedModules } from "./module-interfaces";
 import { reloadWatchedModule, replaceInTurn } from "./module-reloading";
 import type { LoaderContextProvider, ModuleOverrideMap } from "./runtime-types";
+import { RunningRuntimes } from "./running-runtimes";
 import { reloadHolds } from "./watch/reload-holds";
 
 const Logger = new Logging.Channel("loader");
-const CORE_MODULE_ID = "antelopejs";
 
 function mapImportOverrides(
   overrides?: Record<string, string[]>,
@@ -127,50 +127,7 @@ interface CoreRuntime {
   onModulesRead?: (manifests: ModuleManifest[]) => Promise<void>;
 }
 
-/** The runtimes of the process, the last one started first. */
-let runtimes: CoreRuntime[] = [];
-
-function isDestroyed({ manager }: CoreRuntime): boolean {
-  return manager.closing !== undefined && manager.listModules().length === 0;
-}
-
-/**
- * The runtime that holds the module whose work is running. A caller that no
- * runtime holds, such as host code, gets the last runtime started, and one
- * that is stopping only when no other runs.
- */
-function callingRuntime(): CoreRuntime {
-  const running = runtimes.find(({ manager }) => !manager.closing);
-  const caller = moduleInterfaceBeta.GetModuleContext();
-  if (!caller) {
-    return running ?? runtimes[0];
-  }
-  const holders = runtimes.filter(({ manager }) =>
-    manager.getModule(caller.module),
-  );
-  return (
-    holders.find(
-      ({ manager }) =>
-        manager.getModule(caller.module)?.contextOwner === caller.owner,
-    ) ??
-    holders.find(({ manager }) => !manager.closing) ??
-    running ??
-    runtimes[0]
-  );
-}
-
-/** Runs `answer` in the core's context, with the runtime of its caller. */
-function inCallingRuntime<Args extends unknown[], Result>(
-  answer: (runtime: CoreRuntime, ...args: Args) => Result,
-): (...args: Args) => Result {
-  return (...args) => {
-    const runtime = callingRuntime();
-    return moduleInterfaceBeta.RunWithModuleContext(
-      { module: CORE_MODULE_ID },
-      () => answer(runtime, ...args),
-    );
-  };
-}
+const runtimes = new RunningRuntimes<CoreRuntime>();
 
 async function getModuleInfo(
   { manager }: CoreRuntime,
@@ -204,20 +161,17 @@ export function registerCoreModuleInterface(
   loadContext: LoaderContextProvider,
   onModulesRead?: (manifests: ModuleManifest[]) => Promise<void>,
 ): void {
-  runtimes = [
-    { manager, loadContext, onModulesRead },
-    ...runtimes.filter((runtime) => !isDestroyed(runtime)),
-  ];
+  runtimes.add({ manager, loadContext, onModulesRead });
   runAsCapturedCaller(undefined, () =>
     coreInterfaceBeta.ImplementInterface(moduleInterfaceBeta, {
       HoldReloads: async () =>
         reloadHolds.take(moduleInterfaceBeta.GetModuleContext()?.module),
       ReleaseReloads: async (holdId: string) => reloadHolds.release(holdId),
-      ListModules: inCallingRuntime(async ({ manager }) =>
+      ListModules: runtimes.answer(async ({ manager }) =>
         manager.listModules(),
       ),
-      GetModuleInfo: inCallingRuntime(getModuleInfo),
-      LoadModule: inCallingRuntime(
+      GetModuleInfo: runtimes.answer(getModuleInfo),
+      LoadModule: runtimes.answer(
         async (
           { manager, loadContext, onModulesRead },
           moduleId: string,
@@ -259,22 +213,22 @@ export function registerCoreModuleInterface(
           });
         },
       ),
-      StartModule: inCallingRuntime(async ({ manager }, moduleId: string) => {
+      StartModule: runtimes.answer(async ({ manager }, moduleId: string) => {
         const entry = manager.getModuleEntry(moduleId);
         if (entry) {
           await manager.startModules([entry]);
         }
       }),
-      StopModule: inCallingRuntime(async ({ manager }, moduleId: string) => {
+      StopModule: runtimes.answer(async ({ manager }, moduleId: string) => {
         await manager.getModule(moduleId)?.stop();
       }),
-      DestroyModule: inCallingRuntime(async ({ manager }, moduleId: string) => {
+      DestroyModule: runtimes.answer(async ({ manager }, moduleId: string) => {
         await manager.getModule(moduleId)?.destroy();
       }),
-      ListModuleDeclarations: inCallingRuntime(async ({ loadContext }) =>
+      ListModuleDeclarations: runtimes.answer(async ({ loadContext }) =>
         listModuleDeclarations((await loadContext()).projectFolder),
       ),
-      SaveModuleDeclaration: inCallingRuntime(
+      SaveModuleDeclaration: runtimes.answer(
         async (
           { loadContext },
           moduleId: string,
@@ -286,14 +240,14 @@ export function registerCoreModuleInterface(
             changes,
           ),
       ),
-      RemoveModuleDeclaration: inCallingRuntime(
+      RemoveModuleDeclaration: runtimes.answer(
         async ({ loadContext }, moduleId: string) =>
           removeModuleDeclaration(
             (await loadContext()).projectFolder,
             moduleId,
           ),
       ),
-      ReloadModule: inCallingRuntime(
+      ReloadModule: runtimes.answer(
         async ({ manager, loadContext }, moduleId: string) => {
           await reloadWatchedModule(manager, moduleId, await loadContext());
         },
