@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { clearPathResolutionCache } from "../../utils";
+import { clearPathResolutionCache, normalizeExistingPath } from "../../utils";
 
 /** Creates `destination` as a hard link to `source`; throws when the filesystem refuses. */
 type FileLinker = (source: string, destination: string) => void;
@@ -174,12 +174,8 @@ function shareFolder(
   destination: string,
   context: CopyContext,
 ): boolean {
-  const target = realDirectory(source);
-  if (!target) {
-    return false;
-  }
   try {
-    context.symlink(target, destination, "junction");
+    context.symlink(normalizeExistingPath(source), destination, "junction");
     return true;
   } catch {
     return false;
@@ -297,7 +293,8 @@ interface TemporaryInstances {
  * Creates a private temporary folder for copies of the package in `folder`,
  * whose own install may not be written. Every `node_modules` a file of the
  * package looks into is linked above `copies`, in the same order, so a copy
- * placed there resolves the same dependencies.
+ * placed there resolves the same dependencies, by the path the module loader
+ * names them by.
  */
 function createTemporaryInstances(folder: string): TemporaryInstances {
   const root = realpathSync.native(
@@ -305,7 +302,7 @@ function createTemporaryInstances(folder: string): TemporaryInstances {
   );
   const installs: string[] = [];
   for (
-    let holder = path.dirname(realDirectory(folder) ?? folder);
+    let holder = path.dirname(normalizeExistingPath(folder));
     holder !== path.dirname(holder);
     holder = path.dirname(holder)
   ) {
