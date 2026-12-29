@@ -21,7 +21,6 @@ const PROVIDER_A = "provider-a";
 const PROVIDER_B = "provider-b";
 const INSTANCE_A = `${INTERFACE}@${PROVIDER_A}`;
 const INSTANCE_B = `${INTERFACE}@${PROVIDER_B}`;
-const INSTANCE_A_OWNER = `${INSTANCE_A}#instance`;
 
 type Register = (id: string) => void;
 
@@ -158,6 +157,12 @@ function outcomeOf<T>(promise: Promise<T>): Promise<T | Error> {
 describe("Resolver interface contexts", () => {
   let fixture: ContextFixture;
 
+  const ownerOf = (instance: string) =>
+    fixture.resolver.runInInstance(
+      instance,
+      () => interfaceModules.GetModuleContext()?.owner,
+    );
+
   beforeEach(() => {
     fixture = createFixture();
   });
@@ -172,7 +177,7 @@ describe("Resolver interface contexts", () => {
     fixture.resolver.loadInstance(INSTANCE_A);
 
     expect(fixture.state.loads).to.deep.equal([
-      { module: INTERFACE, owner: INSTANCE_A_OWNER, kind: "interface" },
+      { module: INTERFACE, owner: ownerOf(INSTANCE_A), kind: "interface" },
     ]);
     expect([...fixture.ownEntries]).to.deep.equal(["own:1"]);
   });
@@ -195,17 +200,10 @@ describe("Resolver interface contexts", () => {
   it("resolves an unowned file's interface request in the instance whose context runs it", () => {
     const elsewhere = { filename: path.join(fixture.root, "elsewhere.js") };
 
-    const resolved = interfaceModules.RunWithModuleContext(
-      {
-        module: INTERFACE,
-        owner: `${INSTANCE_B}#instance`,
-        kind: "interface",
-      },
-      () => ({
-        owns: fixture.resolver.ownsResolutionContext(INTERFACE, elsewhere),
-        instance: fixture.resolver.resolve(INTERFACE, elsewhere)?.instance,
-      }),
-    );
+    const resolved = fixture.resolver.runInInstance(INSTANCE_B, () => ({
+      owns: fixture.resolver.ownsResolutionContext(INTERFACE, elsewhere),
+      instance: fixture.resolver.resolve(INTERFACE, elsewhere)?.instance,
+    }));
 
     expect(resolved).to.deep.equal({ owns: true, instance: INSTANCE_B });
   });
@@ -236,8 +234,8 @@ describe("Resolver interface contexts", () => {
       );
 
       expect(fixture.state.loads.map(({ owner }) => owner)).to.deep.equal([
-        INSTANCE_A_OWNER,
-        INSTANCE_A_OWNER,
+        ownerOf(INSTANCE_A),
+        ownerOf(INSTANCE_A),
       ]);
       expect([...fixture.ownEntries]).to.deep.equal(["own:2"]);
       expect([...fixture.forwarded]).to.deep.equal(["from-consumer"]);
@@ -258,7 +256,7 @@ describe("Resolver interface contexts", () => {
       expect(await outcomeOf(firstProbe())).to.be.instanceOf(
         interfaceCore.ModuleContextInvalidatedError,
       );
-      expect(await secondProbe()).to.equal(INSTANCE_A_OWNER);
+      expect(await secondProbe()).to.equal(ownerOf(INSTANCE_A));
     });
 
     it("leaves a module holding the first evaluation's exports with a detached proxy", () => {

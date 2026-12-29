@@ -56,6 +56,7 @@ const CORE_RESOLVE_FROM = CORE_PACKAGE?.root ?? __dirname;
 const CORE_ENTRY = CORE_PACKAGE?.entry ?? CORE_PKG;
 const CONNECTION_PREFIX = "@ajs.connection/";
 const INSTANCE_OWNER_SUFFIX = "#instance";
+let nextResolver = 1;
 const INTERFACE_CONTEXT_KIND = "interface";
 const PACKAGE_NAME = /^(?:@[^/]+\/)?[^/]+/;
 const RELATIVE_OR_ABSOLUTE = /^(\.{1,2}(\/|\\|$)|\/|[A-Za-z]:[\\/])/;
@@ -109,6 +110,8 @@ export class Resolver {
     (instance) => this.retireInstance(instance),
   );
   private bindings?: BindingGraph;
+  /** Ends the owner of each instance, so that two projects never share one. */
+  private readonly instanceOwnerSuffix = `${INSTANCE_OWNER_SUFFIX}${nextResolver++}`;
   private readonly instanceFiles = new Map<string, string>();
   /** The interface each loaded file of an undeclared, unprovided one belongs to. */
   private readonly unprovidedFiles = new Map<string, string>();
@@ -168,6 +171,17 @@ export class Resolver {
     return (
       module?.contextOwner !== undefined &&
       module.contextOwner === context?.owner
+    );
+  }
+
+  /** Whether this project holds the module or the interface instance `context` names. */
+  ownsContext(context: ModuleExecutionContext): boolean {
+    const module = this.modulesById.get(context.module);
+    return (
+      this.contextInstance(context) !== undefined ||
+      (module !== undefined &&
+        (context.owner === module.contextOwner ||
+          context.owner === context.module))
     );
   }
 
@@ -289,7 +303,7 @@ export class Resolver {
     return runWithModuleContext(
       {
         module: descriptor.interfaceName,
-        owner: `${instance}${INSTANCE_OWNER_SUFFIX}`,
+        owner: `${instance}${this.instanceOwnerSuffix}`,
         kind: INTERFACE_CONTEXT_KIND,
       },
       load,
@@ -400,7 +414,7 @@ export class Resolver {
         this.instanceFiles.delete(file);
       }
     }
-    ReleaseOwner(`${instance}${INSTANCE_OWNER_SUFFIX}`);
+    ReleaseOwner(`${instance}${this.instanceOwnerSuffix}`);
   }
 
   private canonicalPackages(): Map<string, CanonicalPackage> {
@@ -507,11 +521,11 @@ export class Resolver {
   private contextInstance(context: ModuleExecutionContext): string | undefined {
     if (
       context.kind !== INTERFACE_CONTEXT_KIND ||
-      !context.owner?.endsWith(INSTANCE_OWNER_SUFFIX)
+      !context.owner?.endsWith(this.instanceOwnerSuffix)
     ) {
       return undefined;
     }
-    const instance = context.owner.slice(0, -INSTANCE_OWNER_SUFFIX.length);
+    const instance = context.owner.slice(0, -this.instanceOwnerSuffix.length);
     return this.instances.describe(instance) ? instance : undefined;
   }
 
