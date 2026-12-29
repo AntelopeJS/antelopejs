@@ -169,7 +169,7 @@ export async function setupTestEnvironment(
       manager.setInstanceRoot(
         path.join(normalizedConfig.cacheFolder, INSTANCES_FOLDER),
       );
-      await loadModuleEntriesForManager(manager, normalizedConfig, true);
+      await loadModuleEntriesForManager(manager, normalizedConfig);
       ensureGraphIsValid(manager);
       await registerCoreRuntimeInterface({
         dev: false,
@@ -564,11 +564,6 @@ export async function TestModule(
       fs,
       { files, timeout, Mocha },
     );
-    if (failures === EXIT_CODE_ERROR) {
-      await manager.destroyAll();
-      managerActive = false;
-      return EXIT_CODE_ERROR;
-    }
 
     await manager.destroyAll();
     managerActive = false;

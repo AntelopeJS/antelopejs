@@ -27,4 +27,3 @@ export * from "./path-mapper";
 export * from "./resolver";
 export * from "./resolver-detour";
 export * from "./version-checker";
-export * as versionCheckerModule from "./version-checker";

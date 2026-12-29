@@ -120,7 +120,6 @@ describe("runtime module-loading", () => {
 
     assert.ok(thrown instanceof AggregateError);
     expect(thrown.errors[0]).to.equal(startupFailure);
-    assert.ok(thrown instanceof AggregateError);
     expect(thrown.errors[1]).to.have.property("message", "destroy failed");
     expect(manager.destroyAll.calledOnce).to.equal(true);
   });
@@ -168,12 +167,6 @@ describe("runtime module-loading", () => {
     expect(
       messageStub.withArgs("success", "Started modules").callCount,
     ).to.equal(1);
-  });
-});
-
-describe("runtime module-loading", () => {
-  afterEach(() => {
-    sinon.restore();
   });
 
   it("takes the running generation down before LoadModule replaces it", async () => {

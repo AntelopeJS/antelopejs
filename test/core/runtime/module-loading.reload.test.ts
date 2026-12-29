@@ -7,7 +7,6 @@ import {
   getWatchDirs,
   reloadWatchedModule,
 } from "../../../src/core/runtime";
-import { ModuleState } from "../../../src/types";
 import { recordModuleDiagnostics } from "../../helpers/diagnostics-recorder";
 import {
   loaderFixture,
@@ -15,10 +14,7 @@ import {
   manifestFixture,
   moduleFixture,
 } from "../../helpers/module-fixtures";
-import {
-  constructManagedModules,
-  startManagedModules,
-} from "./module-loading.fixtures";
+import { createReloadHarness, placedAsIs } from "./module-loading.fixtures";
 
 describe("runtime module-loading", () => {
   afterEach(() => {
@@ -98,14 +94,7 @@ describe("runtime module-loading", () => {
   it("reloads watched modules and ignores unknown ones", async () => {
     const managerWithoutEntry = managerFixture({
       getLoadedModuleEntry: sinon.stub().returns(undefined),
-      placeModule: sinon
-        .stub()
-        .callsFake(
-          (
-            _id: string,
-            manifest: import("../../../src/core/modules").ModuleManifest,
-          ) => manifest,
-        ),
+      placeModule: placedAsIs(),
       discardPlacedModule: sinon.stub(),
       checkReplacement: sinon.stub(),
       unrequireModuleFiles: sinon.stub(),
@@ -128,41 +117,7 @@ describe("runtime module-loading", () => {
   });
 
   it("reloads watched modules from source when a loader context is provided", async () => {
-    const entry = {
-      module: moduleFixture({
-        id: "alpha",
-        state: ModuleState.Active,
-        manifest: manifestFixture({
-          source: { type: "local", path: "/mods/alpha" },
-        }),
-        destroy: sinon.stub().resolves(),
-      }),
-      config: {
-        config: { enabled: true },
-      },
-    };
-
-    const replaceLoadedModuleStub = sinon.stub().returns(entry);
-    const refreshAssociationsStub = sinon.stub();
-    const manager = managerFixture({
-      getLoadedModuleEntry: sinon.stub().returns(entry),
-      placeModule: sinon
-        .stub()
-        .callsFake(
-          (
-            _id: string,
-            manifest: import("../../../src/core/modules").ModuleManifest,
-          ) => manifest,
-        ),
-      discardPlacedModule: sinon.stub(),
-      checkReplacement: sinon.stub(),
-      unrequireModuleFiles: sinon.stub(),
-      replaceLoadedModule: replaceLoadedModuleStub,
-      refreshAssociations: refreshAssociationsStub,
-      constructModules: sinon.stub().callsFake(constructManagedModules),
-      startModules: sinon.stub().callsFake(startManagedModules),
-    });
-
+    const { oldModule, manager, loaderContext } = createReloadHarness();
     const manifest = manifestFixture({
       name: "alpha",
       version: "1.0.0",
@@ -172,12 +127,7 @@ describe("runtime module-loading", () => {
       source: { type: "local", path: "/mods/alpha" },
       reload: sinon.stub().resolves(),
     });
-    const registryLoadStub = sinon.stub().resolves([manifest]);
-    const loaderContext = loaderFixture({
-      cache: {},
-      projectFolder: "/project",
-      registry: { load: registryLoadStub },
-    });
+    loaderContext.registry.load.resolves([manifest]);
 
     const recorder = recordModuleDiagnostics("alpha");
     try {
@@ -204,70 +154,37 @@ describe("runtime module-loading", () => {
       expect(payload.moduleVersion).to.equal("1.0.0");
     }
 
-    expect(entry.module.destroy.calledOnce).to.equal(true);
+    expect(oldModule.destroy.calledOnce).to.equal(true);
     expect(manager.unrequireModuleFiles.calledWith("alpha")).to.equal(true);
-    const expectedSource = { type: "local", path: "/mods/alpha", id: "alpha" };
+    const expectedSource = {
+      type: "local",
+      path: "/mods/alpha",
+      id: "alpha",
+    } as const;
     expect(
-      registryLoadStub.calledWith(
+      loaderContext.registry.load.calledWith(
         "/project",
         loaderContext.cache,
         expectedSource,
       ),
     ).to.equal(true);
-    expect(replaceLoadedModuleStub.calledOnce).to.equal(true);
-    expect(refreshAssociationsStub.calledOnce).to.equal(true);
+    expect(manager.replaceLoadedModule.calledOnce).to.equal(true);
+    expect(manager.refreshAssociations.calledOnce).to.equal(true);
     expect(manager.constructModules.calledOnce).to.equal(true);
-  });
-});
-
-describe("runtime module-loading", () => {
-  afterEach(() => {
-    sinon.restore();
   });
 
   it("publishes only a failed load span when a replacement cannot load", async () => {
-    const entry = {
-      module: moduleFixture({
-        id: "alpha",
-        state: ModuleState.Active,
-        manifest: manifestFixture({
-          source: { type: "local", path: "/mods/alpha" },
-        }),
-        destroy: sinon.stub().resolves(),
+    const { manager, loaderContext } = createReloadHarness();
+    loaderContext.registry.load.resolves([
+      manifestFixture({
+        name: "alpha",
+        version: "1.0.0",
+        main: "/mods/alpha/no-such-module-entry.js",
+        folder: "/mods/alpha",
+        imports: [],
+        source: { type: "local", path: "/mods/alpha" },
       }),
-      config: { config: {} },
-    };
-    const manager = managerFixture({
-      getLoadedModuleEntry: sinon.stub().returns(entry),
-      placeModule: sinon
-        .stub()
-        .callsFake(
-          (
-            _id: string,
-            manifest: import("../../../src/core/modules").ModuleManifest,
-          ) => manifest,
-        ),
-      discardPlacedModule: sinon.stub(),
-      checkReplacement: sinon.stub(),
-      unrequireModuleFiles: sinon.stub(),
-      replaceLoadedModule: sinon.stub().returns(entry),
-      refreshAssociations: sinon.stub(),
-      constructModules: sinon.stub().callsFake(constructManagedModules),
-      startModules: sinon.stub().callsFake(startManagedModules),
-    });
-    const manifest = manifestFixture({
-      name: "alpha",
-      version: "1.0.0",
-      main: "/mods/alpha/no-such-module-entry.js",
-      folder: "/mods/alpha",
-      imports: [],
-      source: { type: "local", path: "/mods/alpha" },
-    });
-    const loaderContext = loaderFixture({
-      cache: {},
-      projectFolder: "/project",
-      registry: { load: sinon.stub().resolves([manifest]) },
-    });
+    ]);
 
     const recorder = recordModuleDiagnostics("alpha");
     try {
@@ -286,55 +203,13 @@ describe("runtime module-loading", () => {
       "load:asyncEnd",
     ]);
   });
-});
-
-describe("runtime module-loading", () => {
-  afterEach(() => {
-    sinon.restore();
-  });
 
   it("propagates interface compatibility validation during reload", async () => {
-    const entry = {
-      module: moduleFixture({
-        manifest: manifestFixture({
-          source: { type: "local", path: "/mods/alpha" },
-        }),
-        destroy: sinon.stub().resolves(),
-      }),
-      config: { config: {} },
-    };
+    const { manager, loaderContext } = createReloadHarness();
     const compatibilityError = new Error(
       "Incompatible interface package resolution",
     );
-    const manager = managerFixture({
-      getLoadedModuleEntry: sinon.stub().returns(entry),
-      placeModule: sinon
-        .stub()
-        .callsFake(
-          (
-            _id: string,
-            manifest: import("../../../src/core/modules").ModuleManifest,
-          ) => manifest,
-        ),
-      discardPlacedModule: sinon.stub(),
-      checkReplacement: sinon.stub(),
-      unrequireModuleFiles: sinon.stub(),
-      replaceLoadedModule: sinon.stub().returns(entry),
-      refreshAssociations: sinon.stub(),
-      constructModules: sinon.stub().rejects(compatibilityError),
-    });
-    const manifest = manifestFixture({
-      name: "alpha",
-      version: "1.0.0",
-      main: __filename,
-      folder: "/mods/alpha",
-      source: { type: "local", path: "/mods/alpha" },
-    });
-    const loaderContext = loaderFixture({
-      cache: {},
-      projectFolder: "/project",
-      registry: { load: sinon.stub().resolves([manifest]) },
-    });
+    manager.constructModules.rejects(compatibilityError);
 
     let thrown: unknown;
     try {

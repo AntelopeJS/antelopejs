@@ -3,8 +3,6 @@ import { isBoolean, isNumber, isObject, isString } from "./type-guards";
 /**
  * Checks one declared field of a decoded document and throws a
  * {@link FieldError} naming it when the value does not hold the field's type.
- * `loaded` is the same field as an earlier, already typed copy gave it; only
- * {@link asLoaded} reads it, for a field whose type no check can establish.
  * `declared` lets the compiler match each check to the field type it stands
  * for.
  */
@@ -92,10 +90,6 @@ export function section<T>(
   };
 }
 
-function isText(value: unknown): value is string {
-  return isString(value);
-}
-
 function isTextOrList(value: unknown): value is string | string[] {
   return isString(value) || (Array.isArray(value) && value.every(isString));
 }
@@ -104,13 +98,9 @@ function isNumberOrText(value: unknown): value is number | string {
   return isNumber(value) || isString(value);
 }
 
-function isFlag(value: unknown): value is boolean {
-  return isBoolean(value);
-}
-
-export const text = leaf("a string", isText);
+export const text = leaf("a string", isString);
 export const textOrList = leaf("a string or a list of strings", isTextOrList);
-export const flag = leaf("a boolean", isFlag);
+export const flag = leaf("a boolean", isBoolean);
 export const texts = listOf("a list of strings", text);
 export const numberOrText = leaf("a number or a string", isNumberOrText);
 export const number = leaf("a number", isNumber);

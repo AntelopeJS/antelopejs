@@ -21,6 +21,10 @@ import {
   readBuildArtifactOrThrow,
   warnIfBuildIsStale,
 } from "./build-runtime";
+import {
+  registerCoreInterfaces,
+  registerCoreModuleInterface,
+} from "./core-module-interface";
 import { registerCoreRuntimeInterface } from "./dev-server-registry";
 import {
   type LaunchStep,
@@ -29,14 +33,14 @@ import {
 } from "./launch-steps";
 import {
   activateLoadedModules,
+  ensureGraphIsValid,
+  partitionModuleEntries,
+} from "./module-interfaces";
+import {
   constructModules,
   createLoaderContext,
-  ensureGraphIsValid,
-  registerCoreInterfaces,
-  registerCoreModuleInterface,
   startModules,
 } from "./module-loading";
-import { partitionModuleEntries } from "./module-interfaces";
 import {
   claimProcess,
   createShutdownManager,
@@ -324,8 +328,8 @@ function armShutdown(
  * Every step below runs identically no matter where the module set came from;
  * all variation is supplied by `prepare`, so adding a launch mode means
  * writing a {@link ProjectPreparer} rather than re-transcribing this order.
- * `build()` and the test harness stop short of starting modules and keep
- * their own shorter sequences.
+ * `build()` stops short of starting modules and keeps its own shorter
+ * sequence.
  *
  * The modules are stopped on shutdown, and when the policy hands the process
  * signals over, `SIGINT` and `SIGTERM` stop the project from the start of the
@@ -562,7 +566,6 @@ async function completeLaunchSequence(
     loadContext: project.loadContext,
     fs: project.fs,
     shutdownManager,
-    policy: request.policy,
     readHashes: project.readHashes,
     moduleSignatures: project.moduleSignatures,
   };

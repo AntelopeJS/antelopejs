@@ -43,7 +43,6 @@ export async function checkProjectInterfaces(
       const entries = await createModuleEntriesForManager(
         manager,
         normalizedConfig,
-        false,
         await createLoaderContext({ ...normalizedConfig, installCommands }),
       );
       let unresolved: UnresolvedInterfaceDependency[] = [];

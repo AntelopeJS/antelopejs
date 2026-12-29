@@ -15,32 +15,20 @@ import {
   removeModuleDeclaration,
   saveModuleDeclaration,
 } from "../config";
-import type { ModuleConfig, ModuleManager } from "../modules";
+import type {
+  InterfaceConnectionRef,
+  ModuleConfig,
+  ModuleManager,
+} from "../modules";
 import { ModuleManifest } from "../modules";
 import { buildModuleOverrides, listModuleOverrides } from "./module-config";
 import { activateLoadedModules } from "./module-interfaces";
-import {
-  reloadLoadedModuleFromSource,
-  replaceInTurn,
-} from "./module-reloading";
-import type {
-  LoaderContextProvider,
-  ModuleOverrideMap,
-  ModuleOverrideRef,
-} from "./runtime-types";
+import { reloadWatchedModule, replaceInTurn } from "./module-reloading";
+import type { LoaderContextProvider, ModuleOverrideMap } from "./runtime-types";
 import { reloadHolds } from "./watch/reload-holds";
 
 const Logger = new Logging.Channel("loader");
 const CORE_MODULE_ID = "antelopejs";
-
-const MODULE_STATUS_MAP = new Map<
-  string,
-  moduleInterfaceBeta.ModuleInfo["status"]
->([
-  ["loaded", "loaded"],
-  ["constructed", "constructed"],
-  ["active", "active"],
-]);
 
 function mapImportOverrides(
   overrides?: Record<string, string[]>,
@@ -51,7 +39,7 @@ function mapImportOverrides(
   }
 
   for (const [interfaceName, modules] of Object.entries(overrides)) {
-    const overrideEntries = modules.map((module): ModuleOverrideRef => ({
+    const overrideEntries = modules.map((module): InterfaceConnectionRef => ({
       module,
     }));
     mapped.set(interfaceName, overrideEntries);
@@ -73,12 +61,6 @@ function exportImportOverrides(overrides?: ModuleOverrideMap) {
   }
 
   return result;
-}
-
-function getModuleStatus(module: {
-  state: string;
-}): moduleInterfaceBeta.ModuleInfo["status"] {
-  return MODULE_STATUS_MAP.get(module.state) ?? "unknown";
 }
 
 type BetaModuleSource = moduleInterfaceBeta.ModuleDefinition["source"];
@@ -181,7 +163,7 @@ export function registerCoreModuleInterface(
           connections: listModuleOverrides(entry.config.importOverrides),
           exportPriority: Object.fromEntries(entry.config.exportPriority ?? []),
           localPath: entry.module.manifest.folder,
-          status: getModuleStatus(entry.module),
+          status: `${entry.module.state}`,
         };
       },
       LoadModule: async (
@@ -249,11 +231,7 @@ export function registerCoreModuleInterface(
       RemoveModuleDeclaration: async (moduleId: string) =>
         removeModuleDeclaration((await loadContext()).projectFolder, moduleId),
       ReloadModule: async (moduleId: string) => {
-        await reloadLoadedModuleFromSource(
-          manager,
-          await loadContext(),
-          moduleId,
-        );
+        await reloadWatchedModule(manager, moduleId, await loadContext());
       },
     }),
   );

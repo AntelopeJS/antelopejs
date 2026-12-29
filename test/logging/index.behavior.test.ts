@@ -20,325 +20,283 @@ function countOccurrences(output: string, needle: string): number {
   return output.split(needle).length - 1;
 }
 
-{
-  let registerLoggingModule: (this: Mocha.Suite) => void;
+function useLoggingHooks(): void {
+  beforeEach(() => {
+    setLogAudience("app");
+  });
 
-  let registerLevelMap: (this: Mocha.Suite) => void;
-  {
-    registerLevelMap = () => {
-      it("should map level names to numbers", () => {
-        expect(levelMap.trace).to.equal(0);
-        expect(levelMap.debug).to.equal(10);
-        expect(levelMap.info).to.equal(20);
-        expect(levelMap.warn).to.equal(30);
-        expect(levelMap.error).to.equal(40);
-      });
-
-      it("names only its own keys as levels", () => {
-        expect(isLevelName("warn")).to.equal(true);
-        expect(isLevelName("constructor")).to.equal(false);
-        expect(isLevelName("toString")).to.equal(false);
-      });
-    };
-  }
-
-  let registerTerminalOutput: (this: Mocha.Suite) => void;
-  {
-    registerTerminalOutput = () => {
-      it("should write an INFO event to stdout when enabled", () => {
-        setupAntelopeProjectLogging({ enabled: true });
-
-        const output = captureOutput(() => Logging.Info("service ready"));
-
-        expect(output.stdout).to.contain("[INFO]");
-        expect(output.stdout).to.contain("service ready");
-        expect(output.stderr).to.equal("");
-      });
-
-      it("should write nothing when disabled", () => {
-        setupAntelopeProjectLogging({ enabled: false });
-
-        const output = captureOutput(() => Logging.Info("never shown"));
-
-        expect(output.stdout).to.equal("");
-        expect(output.stderr).to.equal("");
-      });
-
-      it("keeps the token a module prints, and hides one in a command core runs", () => {
-        setupAntelopeProjectLogging({ enabled: true });
-        const address = "http://localhost:3001/onboarding?token=";
-
-        const output = captureOutput(() => {
-          Logging.Warn(`open ${address}module-token`);
-          new Logging.Channel("loader.git").Warn(`clone ${address}git-token`);
-          new Logging.Channel("cli.command").Warn(`run ${address}cli-token`);
-        });
-
-        expect(output.stdout).to.contain(`open ${address}module-token`);
-        expect(output.stdout).to.contain(`clone ${address}***`);
-        expect(output.stdout).to.contain(`run ${address}***`);
-      });
-
-      it("should keep each level on its stream while a task is running", () => {
-        setupAntelopeProjectLogging({ enabled: true });
-        const tasks = getProcessTasks();
-        const writeSpy = sinon.spy(tasks, "write");
-        const task = tasks.start("Working");
-
-        const output = captureOutput(() => {
-          Logging.Error("boom");
-          Logging.Info("ready");
-        });
-        task.dismiss();
-
-        expect(writeSpy.firstCall.args[0]).to.equal(process.stderr);
-        expect(writeSpy.secondCall.args[0]).to.equal(process.stdout);
-        expect(output.stderr).to.contain("boom");
-        expect(output.stdout).to.contain("ready");
-        expect(output.stdout).to.not.contain("boom");
-      });
-    };
-  }
-
-  let registerChannelFiltering: (this: Mocha.Suite) => void;
-  {
-    registerChannelFiltering = () => {
-      it("should filter a channel named like an Object.prototype member by its own threshold", () => {
-        setupAntelopeProjectLogging({
-          enabled: true,
-          channelFilter: { constructor: "error" },
-        });
-        const channel = new Logging.Channel("constructor");
-
-        const dropped = captureOutput(() => channel.Info("below threshold"));
-        const kept = captureOutput(() => channel.Error("at threshold"));
-
-        expect(dropped.stdout).to.equal("");
-        expect(kept.stderr).to.contain("at threshold");
-      });
-
-      it("should read a threshold named like an Object.prototype member as an unknown level", () => {
-        setupAntelopeProjectLogging({
-          enabled: true,
-          channelFilter: { "odd-level-probe": "constructor" },
-        });
-        const channel = new Logging.Channel("odd-level-probe");
-
-        const dropped = captureOutput(() => channel.Info("below warn"));
-        const kept = captureOutput(() => channel.Warn("at warn"));
-
-        expect(dropped.stdout).to.equal("");
-        expect(kept.stdout).to.contain("at warn");
-      });
-
-      it("should read an empty threshold as an unknown level", () => {
-        setupAntelopeProjectLogging({
-          enabled: true,
-          channelFilter: { "empty-level-probe": "" },
-        });
-        const channel = new Logging.Channel("empty-level-probe");
-
-        const dropped = captureOutput(() => channel.Info("below warn"));
-        const kept = captureOutput(() => channel.Warn("at warn"));
-
-        expect(dropped.stdout).to.equal("");
-        expect(kept.stdout).to.contain("at warn");
-      });
-
-      it("should leave the channel filters of the caller as they were", () => {
-        const channelFilter = { "caller-probe": "error" };
-        setupAntelopeProjectLogging({ enabled: true, channelFilter });
-
-        addChannelFilter("caller-probe", levelMap.trace);
-
-        expect(channelFilter).to.deep.equal({ "caller-probe": "error" });
-      });
-
-      it("should lower a channel threshold through addChannelFilter", () => {
-        setupAntelopeProjectLogging({ enabled: true });
-        const channel = new Logging.Channel("verbose-probe");
-
-        const before = captureOutput(() => channel.Debug("hidden"));
-        addChannelFilter("verbose-probe", levelMap.trace);
-        const after = captureOutput(() => channel.Debug("revealed"));
-
-        expect(before.stdout).to.equal("");
-        expect(after.stdout).to.contain("revealed");
-      });
-    };
-  }
-
-  let registerModuleTracking: (this: Mocha.Suite) => void;
-  {
-    const checkShouldPrefixTheResponsibleModule: (this: Mocha.Suite) => void =
-      function () {
-        it("should prefix the responsible module", () => {
-          setupAntelopeProjectLogging({
-            enabled: true,
-            moduleTracking: { enabled: true, includes: [], excludes: [] },
-          });
-
-          const output = captureOutput(() =>
-            RunWithResponsibleModule("tagged-probe", () =>
-              Logging.Info("tagged"),
-            ),
-          );
-
-          expect(output.stdout).to.contain("(tagged-probe)");
-        });
-
-        it("should not filter by module when tracking is disabled", () => {
-          setupAntelopeProjectLogging({
-            enabled: true,
-            moduleTracking: {
-              enabled: false,
-              includes: ["kept-probe"],
-              excludes: ["core"],
-            },
-          });
-
-          const output = captureOutput(() => Logging.Info("unfiltered"));
-
-          expect(output.stdout).to.contain("unfiltered");
-          expect(output.stdout).to.not.contain("(core)");
-        });
-
-        it("emits one line for a log raised from a timer callback, without asking again for the module of its own GetResponsibleModule warning", async () => {
-          setupAntelopeProjectLogging({
-            enabled: true,
-            moduleTracking: { enabled: true, includes: [], excludes: [] },
-          });
-
-          const output = await new Promise<CapturedOutput>((resolve) => {
-            setTimeout(() => {
-              resolve(
-                captureOutput(() => Logging.Info("from a timer callback")),
-              );
-            }, 1);
-          });
-
-          expect(
-            countOccurrences(output.stdout, "from a timer callback"),
-          ).to.equal(1);
-          expect(output.stdout).to.contain("(core)");
-          expect(
-            countOccurrences(output.stderr, ASYNC_CONTEXT_WARNING),
-          ).to.be.at.most(1);
-        });
-
-        it("should hide core logs when core is excluded", () => {
-          setupAntelopeProjectLogging({
-            enabled: true,
-            moduleTracking: { enabled: true, includes: [], excludes: ["core"] },
-          });
-
-          const output = captureOutput(() => Logging.Info("framework"));
-
-          expect(output.stdout).to.equal("");
-        });
-
-        it("should hide core logs when includes omits core", () => {
-          setupAntelopeProjectLogging({
-            enabled: true,
-            moduleTracking: {
-              enabled: true,
-              includes: ["kept-probe"],
-              excludes: [],
-            },
-          });
-
-          const output = captureOutput(() => Logging.Info("framework"));
-
-          expect(output.stdout).to.equal("");
-        });
-
-        it("should keep core logs when includes lists core", () => {
-          setupAntelopeProjectLogging({
-            enabled: true,
-            moduleTracking: {
-              enabled: true,
-              includes: ["kept-probe", "core"],
-              excludes: [],
-            },
-          });
-
-          const output = captureOutput(() => Logging.Info("framework"));
-
-          expect(output.stdout).to.contain("framework");
-          expect(output.stdout).to.contain("(core)");
-        });
-      };
-
-    const checkShouldApplyIncludesAndExcludes: (this: Mocha.Suite) => void =
-      function () {
-        it("should apply includes and excludes together", () => {
-          setupAntelopeProjectLogging({
-            enabled: true,
-            moduleTracking: {
-              enabled: true,
-              includes: ["kept-probe"],
-              excludes: ["noisy-probe"],
-            },
-          });
-
-          const kept = captureOutput(() =>
-            RunWithResponsibleModule("kept-probe", () => Logging.Info("kept")),
-          );
-          const excluded = captureOutput(() =>
-            RunWithResponsibleModule("noisy-probe", () =>
-              Logging.Info("noisy"),
-            ),
-          );
-          const unlisted = captureOutput(() =>
-            RunWithResponsibleModule("other-probe", () =>
-              Logging.Info("other"),
-            ),
-          );
-
-          expect(kept.stdout).to.contain("kept");
-          expect(excluded.stdout).to.equal("");
-          expect(unlisted.stdout).to.equal("");
-        });
-      };
-
-    registerModuleTracking = () => {
-      describe("should prefix the responsible module", function () {
-        checkShouldPrefixTheResponsibleModule.call(this);
-      });
-
-      describe("should apply includes and excludes together", function () {
-        checkShouldApplyIncludesAndExcludes.call(this);
-      });
-    };
-  }
-
-  registerLoggingModule = () => {
-    beforeEach(() => {
-      setLogAudience("app");
-    });
-
-    afterEach(() => {
-      sinon.restore();
-      setupAntelopeProjectLogging({ enabled: false });
-    });
-    describe("levelMap", function () {
-      registerLevelMap.call(this);
-    });
-    describe("terminal output", function () {
-      registerTerminalOutput.call(this);
-    });
-    describe("channel filtering", function () {
-      registerChannelFiltering.call(this);
-    });
-    describe("module tracking", function () {
-      registerModuleTracking.call(this);
-    });
-  };
-
-  describe("Logging Module", function () {
-    registerLoggingModule.call(this);
+  afterEach(() => {
+    sinon.restore();
+    setupAntelopeProjectLogging({ enabled: false });
   });
 }
+
+describe("Logging Module: levelMap", () => {
+  useLoggingHooks();
+
+  it("should map level names to numbers", () => {
+    expect(levelMap.trace).to.equal(0);
+    expect(levelMap.debug).to.equal(10);
+    expect(levelMap.info).to.equal(20);
+    expect(levelMap.warn).to.equal(30);
+    expect(levelMap.error).to.equal(40);
+  });
+
+  it("names only its own keys as levels", () => {
+    expect(isLevelName("warn")).to.equal(true);
+    expect(isLevelName("constructor")).to.equal(false);
+    expect(isLevelName("toString")).to.equal(false);
+  });
+});
+
+describe("Logging Module: terminal output", () => {
+  useLoggingHooks();
+
+  it("should write an INFO event to stdout when enabled", () => {
+    setupAntelopeProjectLogging({ enabled: true });
+
+    const output = captureOutput(() => Logging.Info("service ready"));
+
+    expect(output.stdout).to.contain("[INFO]");
+    expect(output.stdout).to.contain("service ready");
+    expect(output.stderr).to.equal("");
+  });
+
+  it("should write nothing when disabled", () => {
+    setupAntelopeProjectLogging({ enabled: false });
+
+    const output = captureOutput(() => Logging.Info("never shown"));
+
+    expect(output.stdout).to.equal("");
+    expect(output.stderr).to.equal("");
+  });
+
+  it("keeps the token a module prints, and hides one in a command core runs", () => {
+    setupAntelopeProjectLogging({ enabled: true });
+    const address = "http://localhost:3001/onboarding?token=";
+
+    const output = captureOutput(() => {
+      Logging.Warn(`open ${address}module-token`);
+      new Logging.Channel("loader.git").Warn(`clone ${address}git-token`);
+      new Logging.Channel("cli.command").Warn(`run ${address}cli-token`);
+    });
+
+    expect(output.stdout).to.contain(`open ${address}module-token`);
+    expect(output.stdout).to.contain(`clone ${address}***`);
+    expect(output.stdout).to.contain(`run ${address}***`);
+  });
+
+  it("should keep each level on its stream while a task is running", () => {
+    setupAntelopeProjectLogging({ enabled: true });
+    const tasks = getProcessTasks();
+    const writeSpy = sinon.spy(tasks, "write");
+    const task = tasks.start("Working");
+
+    const output = captureOutput(() => {
+      Logging.Error("boom");
+      Logging.Info("ready");
+    });
+    task.dismiss();
+
+    expect(writeSpy.firstCall.args[0]).to.equal(process.stderr);
+    expect(writeSpy.secondCall.args[0]).to.equal(process.stdout);
+    expect(output.stderr).to.contain("boom");
+    expect(output.stdout).to.contain("ready");
+    expect(output.stdout).to.not.contain("boom");
+  });
+});
+
+describe("Logging Module: channel filtering", () => {
+  useLoggingHooks();
+
+  it("should filter a channel named like an Object.prototype member by its own threshold", () => {
+    setupAntelopeProjectLogging({
+      enabled: true,
+      channelFilter: { constructor: "error" },
+    });
+    const channel = new Logging.Channel("constructor");
+
+    const dropped = captureOutput(() => channel.Info("below threshold"));
+    const kept = captureOutput(() => channel.Error("at threshold"));
+
+    expect(dropped.stdout).to.equal("");
+    expect(kept.stderr).to.contain("at threshold");
+  });
+
+  it("should read a threshold named like an Object.prototype member as an unknown level", () => {
+    setupAntelopeProjectLogging({
+      enabled: true,
+      channelFilter: { "odd-level-probe": "constructor" },
+    });
+    const channel = new Logging.Channel("odd-level-probe");
+
+    const dropped = captureOutput(() => channel.Info("below warn"));
+    const kept = captureOutput(() => channel.Warn("at warn"));
+
+    expect(dropped.stdout).to.equal("");
+    expect(kept.stdout).to.contain("at warn");
+  });
+
+  it("should read an empty threshold as an unknown level", () => {
+    setupAntelopeProjectLogging({
+      enabled: true,
+      channelFilter: { "empty-level-probe": "" },
+    });
+    const channel = new Logging.Channel("empty-level-probe");
+
+    const dropped = captureOutput(() => channel.Info("below warn"));
+    const kept = captureOutput(() => channel.Warn("at warn"));
+
+    expect(dropped.stdout).to.equal("");
+    expect(kept.stdout).to.contain("at warn");
+  });
+
+  it("should leave the channel filters of the caller as they were", () => {
+    const channelFilter = { "caller-probe": "error" };
+    setupAntelopeProjectLogging({ enabled: true, channelFilter });
+
+    addChannelFilter("caller-probe", levelMap.trace);
+
+    expect(channelFilter).to.deep.equal({ "caller-probe": "error" });
+  });
+
+  it("should lower a channel threshold through addChannelFilter", () => {
+    setupAntelopeProjectLogging({ enabled: true });
+    const channel = new Logging.Channel("verbose-probe");
+
+    const before = captureOutput(() => channel.Debug("hidden"));
+    addChannelFilter("verbose-probe", levelMap.trace);
+    const after = captureOutput(() => channel.Debug("revealed"));
+
+    expect(before.stdout).to.equal("");
+    expect(after.stdout).to.contain("revealed");
+  });
+});
+
+describe("Logging Module: module tracking", () => {
+  useLoggingHooks();
+
+  it("should prefix the responsible module", () => {
+    setupAntelopeProjectLogging({
+      enabled: true,
+      moduleTracking: { enabled: true, includes: [], excludes: [] },
+    });
+
+    const output = captureOutput(() =>
+      RunWithResponsibleModule("tagged-probe", () => Logging.Info("tagged")),
+    );
+
+    expect(output.stdout).to.contain("(tagged-probe)");
+  });
+
+  it("should not filter by module when tracking is disabled", () => {
+    setupAntelopeProjectLogging({
+      enabled: true,
+      moduleTracking: {
+        enabled: false,
+        includes: ["kept-probe"],
+        excludes: ["core"],
+      },
+    });
+
+    const output = captureOutput(() => Logging.Info("unfiltered"));
+
+    expect(output.stdout).to.contain("unfiltered");
+    expect(output.stdout).to.not.contain("(core)");
+  });
+
+  it("emits one line for a log raised from a timer callback, without asking again for the module of its own GetResponsibleModule warning", async () => {
+    setupAntelopeProjectLogging({
+      enabled: true,
+      moduleTracking: { enabled: true, includes: [], excludes: [] },
+    });
+
+    const output = await new Promise<CapturedOutput>((resolve) => {
+      setTimeout(() => {
+        resolve(captureOutput(() => Logging.Info("from a timer callback")));
+      }, 1);
+    });
+
+    expect(countOccurrences(output.stdout, "from a timer callback")).to.equal(
+      1,
+    );
+    expect(output.stdout).to.contain("(core)");
+    expect(
+      countOccurrences(output.stderr, ASYNC_CONTEXT_WARNING),
+    ).to.be.at.most(1);
+  });
+
+  it("should hide core logs when core is excluded", () => {
+    setupAntelopeProjectLogging({
+      enabled: true,
+      moduleTracking: { enabled: true, includes: [], excludes: ["core"] },
+    });
+
+    const output = captureOutput(() => Logging.Info("framework"));
+
+    expect(output.stdout).to.equal("");
+  });
+
+  it("should hide core logs when includes omits core", () => {
+    setupAntelopeProjectLogging({
+      enabled: true,
+      moduleTracking: {
+        enabled: true,
+        includes: ["kept-probe"],
+        excludes: [],
+      },
+    });
+
+    const output = captureOutput(() => Logging.Info("framework"));
+
+    expect(output.stdout).to.equal("");
+  });
+
+  it("should keep core logs when includes lists core", () => {
+    setupAntelopeProjectLogging({
+      enabled: true,
+      moduleTracking: {
+        enabled: true,
+        includes: ["kept-probe", "core"],
+        excludes: [],
+      },
+    });
+
+    const output = captureOutput(() => Logging.Info("framework"));
+
+    expect(output.stdout).to.contain("framework");
+    expect(output.stdout).to.contain("(core)");
+  });
+});
+
+describe("Logging Module: module tracking includes and excludes", () => {
+  useLoggingHooks();
+
+  it("should apply includes and excludes together", () => {
+    setupAntelopeProjectLogging({
+      enabled: true,
+      moduleTracking: {
+        enabled: true,
+        includes: ["kept-probe"],
+        excludes: ["noisy-probe"],
+      },
+    });
+
+    const kept = captureOutput(() =>
+      RunWithResponsibleModule("kept-probe", () => Logging.Info("kept")),
+    );
+    const excluded = captureOutput(() =>
+      RunWithResponsibleModule("noisy-probe", () => Logging.Info("noisy")),
+    );
+    const unlisted = captureOutput(() =>
+      RunWithResponsibleModule("other-probe", () => Logging.Info("other")),
+    );
+
+    expect(kept.stdout).to.contain("kept");
+    expect(excluded.stdout).to.equal("");
+    expect(unlisted.stdout).to.equal("");
+  });
+});
 
 describe("Logging audience", () => {
   afterEach(() => {

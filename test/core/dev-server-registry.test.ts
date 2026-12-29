@@ -13,6 +13,7 @@ import {
   registerCoreRuntimeInterface,
   ShutdownManager,
 } from "../../src/core/runtime";
+import { deadPid } from "../helpers/cache-leases";
 import { InMemoryFileSystem } from "../helpers/in-memory-filesystem";
 
 const PROJECT_PATH = "/project";
@@ -27,16 +28,12 @@ const WS_ENDPOINTS: DevServerEndpoint[] = [
   { protocol: "ws", host: "localhost", port: 5012 },
 ];
 
-function createStore(
-  fs: InMemoryFileSystem,
-  isPidAlive?: (pid: number) => boolean,
-): DevRegistryStore {
+function createStore(fs: InMemoryFileSystem): DevRegistryStore {
   return new DevRegistryStore({
     projectPath: PROJECT_PATH,
     fs,
     pid: OWNER_PID,
     startedAt: STARTED_AT,
-    isPidAlive,
   });
 }
 
@@ -118,9 +115,9 @@ describe("DevRegistryStore", () => {
     const fs = new InMemoryFileSystem();
     await fs.writeFile(
       REGISTRY_PATH,
-      JSON.stringify({ pid: 999, startedAt: "", servers: {} }),
+      JSON.stringify({ pid: deadPid(), startedAt: "", servers: {} }),
     );
-    const store = createStore(fs, () => false);
+    const store = createStore(fs);
 
     await store.removeOrphanRegistry();
 
@@ -131,9 +128,9 @@ describe("DevRegistryStore", () => {
     const fs = new InMemoryFileSystem();
     await fs.writeFile(
       REGISTRY_PATH,
-      JSON.stringify({ pid: 999, startedAt: "", servers: {} }),
+      JSON.stringify({ pid: process.pid, startedAt: "", servers: {} }),
     );
-    const store = createStore(fs, () => true);
+    const store = createStore(fs);
 
     await store.removeOrphanRegistry();
 
@@ -144,7 +141,7 @@ describe("DevRegistryStore", () => {
     for (const content of ["null", "5", "[]", '{"pid":"12"}', "{}"]) {
       const fs = new InMemoryFileSystem();
       await fs.writeFile(REGISTRY_PATH, content);
-      const store = createStore(fs, () => true);
+      const store = createStore(fs);
       await store.removeOrphanRegistry();
       expect(await fs.exists(REGISTRY_PATH)).to.equal(false);
     }
@@ -153,7 +150,7 @@ describe("DevRegistryStore", () => {
   it("removes a corrupt registry file", async () => {
     const fs = new InMemoryFileSystem();
     await fs.writeFile(REGISTRY_PATH, "not-json");
-    const store = createStore(fs, () => true);
+    const store = createStore(fs);
 
     await store.removeOrphanRegistry();
 
@@ -199,7 +196,7 @@ describe("registerCoreRuntimeInterface", () => {
     const fs = new InMemoryFileSystem();
     await fs.writeFile(
       REGISTRY_PATH,
-      JSON.stringify({ pid: 999, startedAt: "", servers: {} }),
+      JSON.stringify({ pid: deadPid(), startedAt: "", servers: {} }),
     );
 
     await registerCoreRuntimeInterface({
@@ -207,7 +204,6 @@ describe("registerCoreRuntimeInterface", () => {
       projectPath: PROJECT_PATH,
       env: "default",
       fs,
-      isPidAlive: () => false,
     });
 
     expect(await fs.exists(REGISTRY_PATH)).to.equal(false);

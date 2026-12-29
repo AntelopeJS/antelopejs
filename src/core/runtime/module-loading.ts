@@ -6,7 +6,7 @@ import { Logging } from "@antelopejs/interface-core/logging";
 
 import type { ExpandedModuleConfig } from "../config";
 import { NodeFileSystem } from "../filesystem";
-import type { ManagedModule, ModuleManager } from "../modules";
+import type { ModuleManager } from "../modules";
 import {
   MissingModuleLockError,
   ModuleCache,
@@ -17,28 +17,17 @@ import {
 } from "../modules";
 import { pluralize, runTask } from "../output";
 import {
-  registerCoreInterfaces as registerInterfaces,
-  registerCoreModuleInterface as registerModuleInterface,
+  registerCoreInterfaces,
+  registerCoreModuleInterface,
 } from "./core-module-interface";
 import { toModuleConfig } from "./module-config";
-import {
-  activateLoadedModules as activateModules,
-  ensureGraphIsValid as validateGraph,
-  ensureNoRangeConflicts as throwRangeConflicts,
-  findEntryRangeConflicts as findEntryConflicts,
-  planInterfacePackages as planPackages,
-} from "./module-interfaces";
 import { throwModuleLoadFailure } from "./module-load-failure";
-import { reloadWatchedModule as reloadModule } from "./module-reloading";
 import type {
   LoaderConfig,
   LoaderContext,
-  LoaderContextProvider,
   ModuleManifestEntry,
   NormalizedLoadedConfig,
 } from "./runtime-types";
-import type { InterfaceRangeConflict } from "../output";
-import type { UnresolvedInterface } from "../resolution";
 
 const Logger = new Logging.Channel("loader");
 
@@ -75,28 +64,6 @@ export async function createLoaderContext(
     projectFolder: config.projectFolder,
     locks,
   };
-}
-
-export async function activateLoadedModules(
-  manager: ModuleManager,
-  created: ManagedModule[],
-  autostart: boolean,
-): Promise<void> {
-  return activateModules(manager, created, autostart);
-}
-
-export function registerCoreModuleInterface(
-  manager: ModuleManager,
-  loadContext: LoaderContextProvider,
-  onModulesRead?: (manifests: ModuleManifest[]) => Promise<void>,
-): void {
-  return registerModuleInterface(manager, loadContext, onModulesRead);
-}
-
-export async function registerCoreInterfaces(
-  manager: ModuleManager,
-): Promise<ModuleManifest> {
-  return registerInterfaces(manager);
 }
 
 function buildManifestEntries(
@@ -204,14 +171,6 @@ export function getWatchDirs(source: ModuleSource): string[] {
   return localSource.watchDir ? [localSource.watchDir] : [""];
 }
 
-export async function reloadWatchedModule(
-  manager: ModuleManager,
-  moduleId: string,
-  loaderContext: LoaderContext,
-): Promise<void> {
-  return reloadModule(manager, moduleId, loaderContext);
-}
-
 /**
  * Registers the core interfaces on `manager` and loads the entries of the
  * project without adding them to it.
@@ -219,33 +178,24 @@ export async function reloadWatchedModule(
 export async function createModuleEntriesForManager(
   manager: ModuleManager,
   config: NormalizedLoadedConfig,
-  runtimeInterface: boolean,
-  loaderContext?: LoaderContext,
+  loaderContext: LoaderContext,
 ): Promise<ModuleManifestEntry[]> {
-  const resolvedLoaderContext =
-    loaderContext ?? (await createLoaderContext(config));
-  if (runtimeInterface) {
-    registerCoreModuleInterface(manager, async () => resolvedLoaderContext);
-  }
-
   await registerCoreInterfaces(manager);
-  return buildModuleConfigs(config, resolvedLoaderContext);
+  return buildModuleConfigs(config, loaderContext);
 }
 
 export async function loadModuleEntriesForManager(
   manager: ModuleManager,
   config: NormalizedLoadedConfig,
-  runtimeInterface: boolean,
-  loaderContext?: LoaderContext,
-): Promise<ModuleManifestEntry[]> {
+): Promise<void> {
+  const loaderContext = await createLoaderContext(config);
+  registerCoreModuleInterface(manager, async () => loaderContext);
   const entries = await createModuleEntriesForManager(
     manager,
     config,
-    runtimeInterface,
     loaderContext,
   );
   manager.addModules(entries);
-  return entries;
 }
 
 export async function constructModules(manager: ModuleManager): Promise<void> {
@@ -299,28 +249,4 @@ export async function destroyModulesAfterFailure(
     );
   }
   throw cause;
-}
-
-export function ensureGraphIsValid(manager: ModuleManager): void {
-  return validateGraph(manager);
-}
-
-export function ensureNoRangeConflicts(
-  rangeConflicts: InterfaceRangeConflict[],
-): void {
-  return throwRangeConflicts(rangeConflicts);
-}
-
-export function findEntryRangeConflicts(
-  manager: ModuleManager,
-  entries: ModuleManifestEntry[],
-  planRequired: (manager: ModuleManager) => void,
-): Promise<InterfaceRangeConflict[]> {
-  return findEntryConflicts(manager, entries, planRequired);
-}
-
-export function planInterfacePackages(
-  manager: ModuleManager,
-): UnresolvedInterface[] {
-  return planPackages(manager);
 }

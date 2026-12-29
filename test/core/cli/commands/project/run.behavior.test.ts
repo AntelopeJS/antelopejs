@@ -14,7 +14,7 @@ import {
   cliUiModule as cliUi,
   getProcessUi,
 } from "../../../../../src/core/output";
-import { launchModule as indexModule } from "../../../../../src/core/repl";
+import { projectLaunchModule as indexModule } from "../../../../../src/core/repl";
 import { collectStderr } from "../../../../helpers/capture-output";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 

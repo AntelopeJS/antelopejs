@@ -1,9 +1,10 @@
 import type { AntelopeLogging } from "@antelopejs/interface-core/config";
 
-import type { ExpandedModuleConfig, LoadedConfig } from "../config";
+import type { LoadedConfig } from "../config";
 import type { DownloaderRegistry } from "../downloaders";
 import type { NodeFileSystem } from "../filesystem";
 import type {
+  InterfaceConnectionRef,
   ModuleCache,
   ModuleConfig,
   ModuleLockMode,
@@ -11,15 +12,9 @@ import type {
   ModuleManager,
   ModuleManifest,
 } from "../modules";
-import type { RuntimePolicy } from "./runtime-policy";
 import type { ShutdownManager } from "./shutdown/index";
 
-export interface ModuleOverrideRef {
-  module?: string;
-  id?: string;
-}
-
-export type ModuleOverrideMap = Map<string, ModuleOverrideRef[]>;
+export type ModuleOverrideMap = Map<string, InterfaceConnectionRef[]>;
 
 export interface ModuleManifestEntry {
   manifest: ModuleManifest;
@@ -36,9 +31,7 @@ export interface BuildOptions {
 }
 
 export interface NormalizedLoadedConfig extends LoadedConfig {
-  cacheFolder: string;
   projectFolder: string;
-  modules: Record<string, ExpandedModuleConfig>;
   /** How package modules use the project's module locks; `record` by default. */
   moduleLocks?: ModuleLockMode;
 }
@@ -135,19 +128,12 @@ export type ProjectPreparer = (
   env: string,
 ) => Promise<PreparedProject>;
 
-export interface StartedProject {
+export interface StartedProject extends Pick<
+  PreparedProject,
+  "dev" | "fs" | "loadContext" | "readHashes"
+> {
   manager: ModuleManager;
-  dev: boolean;
-  loadContext: LoaderContextProvider;
-  fs: NodeFileSystem;
   shutdownManager: ShutdownManager;
-  policy: RuntimePolicy;
-  /**
-   * The hash of each file a change of which restarts a watched project, as
-   * the launch read it: `undefined` for a file that was absent. Empty
-   * unless the project launches from its configuration.
-   */
-  readHashes: ReadonlyMap<string, string | undefined>;
   /**
    * The signature of each local module's watch folders, by module name, as
    * the launch hashed them before the module loaded. Empty unless the
