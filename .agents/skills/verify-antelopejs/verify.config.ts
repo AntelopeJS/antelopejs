@@ -111,6 +111,7 @@ const config: VerifyConfig = {
         "src/core/runtime/launch-sequence.ts",
         "src/core/runtime/launch-steps.ts",
         "src/core/runtime/module-reloading.ts",
+        "src/core/runtime/prepare-config.ts",
         "src/core/runtime/process-claim.ts",
         "src/core/runtime/runtime-bootstrap.ts",
         "src/core/runtime/shutdown/shutdown-manager.ts",

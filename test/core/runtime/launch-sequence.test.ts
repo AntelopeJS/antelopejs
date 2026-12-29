@@ -27,7 +27,11 @@ import * as logging from "../../../src/logging";
 const STARTED_FLAG = "__ajsLaunchSequenceStarted";
 const CONSTRUCTED_HOOK = "__ajsLaunchSequenceConstructed";
 const LAUNCH_STEP_COUNT = 3;
-const DEV_PROJECT = { dev: true, readHashes: new Map() };
+const DEV_PROJECT = {
+  dev: true,
+  readHashes: new Map(),
+  moduleSignatures: new Map(),
+};
 
 interface LaunchGlobals {
   [STARTED_FLAG]?: boolean;

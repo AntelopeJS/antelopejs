@@ -8,12 +8,13 @@ import {
   LaunchEnvLoads,
   tryFindConfigPath,
 } from "../config";
-import type { NodeFileSystem } from "../filesystem";
 import type { ModuleManager } from "../modules";
 import {
+  claimProcess,
+  type ConfiguredProject,
   createProjectWatcher,
+  createShutdownManager,
   type FileChange,
-  type LoaderContext,
   type ProjectPreparer,
   type ShutdownManager,
   type StartedProject,
@@ -21,7 +22,6 @@ import {
   getActiveShutdownManager,
   LaunchInterruptedError,
   type LaunchStep,
-  type PreparedProject,
   prepareFromArtifact,
   prepareFromConfig,
   prepareFromRefreshedArtifact,
@@ -30,7 +30,9 @@ import {
   runLaunchSteps,
   type RuntimePolicy,
   scanLocalModules,
+  setupProcessHandlers,
   tolerateInvalidatedModuleWork,
+  type WatchedModule,
 } from "../runtime";
 
 const Logger = new Logging.Channel("loader");
@@ -56,18 +58,40 @@ function keepRunningThroughFailedReloads(
   }, SHUTDOWN_PRIORITY_CLEANUP);
 }
 
+interface LaunchTarget {
+  projectFolder: string;
+  env: string;
+  options: LaunchOptions;
+}
+
+/** A project to watch, whether its modules run or their launch failed. */
+interface WatchedProject extends Pick<
+  StartedProject,
+  "fs" | "moduleSignatures" | "readHashes" | "shutdownManager"
+> {
+  cacheFolder: string;
+  listModules: () => Promise<WatchedModule[]>;
+  /** Takes in the changes of one module. */
+  reload: (moduleId: string) => Promise<void>;
+}
+
 async function setupWatching(
-  manager: ModuleManager,
-  fs: NodeFileSystem,
-  { projectFolder, env, options }: Omit<PostLaunch, "started">,
-  { shutdownManager, readHashes, moduleSignatures }: StartedProject,
-  loaderContext: LoaderContext,
+  target: LaunchTarget,
+  {
+    cacheFolder,
+    fs,
+    listModules,
+    moduleSignatures,
+    readHashes,
+    reload,
+    shutdownManager,
+  }: WatchedProject,
 ): Promise<void> {
-  const [{ HotReload }, moduleLoading] = await Promise.all([
-    import("../runtime").then((entry) => entry.watchHotReloadModule),
-    import("../runtime").then((entry) => entry.moduleLoadingModule),
-  ]);
-  const watcher = createProjectWatcher(projectFolder, loaderContext);
+  const { projectFolder } = target;
+  const { HotReload } = await import("../runtime").then(
+    (entry) => entry.watchHotReloadModule,
+  );
+  const watcher = createProjectWatcher(projectFolder, cacheFolder);
   const loadedSignatures = new Map(moduleSignatures);
   const hotReload = new HotReload(
     async (moduleId) => {
@@ -76,7 +100,7 @@ async function setupWatching(
         return;
       }
       loadedSignatures.delete(moduleId);
-      await moduleLoading.reloadWatchedModule(manager, moduleId, loaderContext);
+      await reload(moduleId);
       loadedSignatures.set(moduleId, signature);
     },
     () => holding(),
@@ -91,7 +115,7 @@ async function setupWatching(
       restartHeld = true;
       return;
     }
-    await restartProject(projectFolder, env, options);
+    await restartProject(target);
   };
   const untilWatcherQuiet = async (): Promise<void> => {
     const releasedAt = Date.now();
@@ -116,7 +140,7 @@ async function setupWatching(
     }
     if (restartHeld) {
       restartHeld = false;
-      await restartProject(projectFolder, env, options);
+      await restartProject(target);
       return;
     }
     await hotReload.settle();
@@ -136,10 +160,7 @@ async function setupWatching(
   keepRunningThroughFailedReloads(shutdownManager);
 
   watcher.startWatching();
-  const scanned = await scanLocalModules(
-    watcher,
-    Array.from(manager.getLoadedModules(), ({ module }) => module.manifest),
-  );
+  const scanned = await scanLocalModules(watcher, await listModules());
 
   const configPath = await tryFindConfigPath(projectFolder, fs);
   if (configPath) {
@@ -167,17 +188,17 @@ async function setupWatching(
   watcher.onModuleChanged(moduleChanged);
   watcher.startWatching();
   for (const id of scanned) {
-    if (watcher.getModuleSignature(id) !== loadedSignatures.get(id)) {
+    const signature = watcher.getModuleSignature(id);
+    if (!loadedSignatures.has(id)) {
+      loadedSignatures.set(id, signature);
+    } else if (signature !== loadedSignatures.get(id)) {
       moduleChanged(id);
     }
   }
 }
 
-interface PostLaunch {
+interface PostLaunch extends LaunchTarget {
   started: StartedProject;
-  projectFolder: string;
-  env: string;
-  options: LaunchOptions;
 }
 
 function warnAboutUnsupportedOptions({ started, options }: PostLaunch): void {
@@ -188,20 +209,51 @@ function warnAboutUnsupportedOptions({ started, options }: PostLaunch): void {
 
 async function startWatching({
   started,
-  projectFolder,
-  env,
-  options,
+  ...target
 }: PostLaunch): Promise<void> {
-  if (!started.dev || !options.watch) {
+  if (!started.dev || !target.options.watch) {
     return;
   }
-  await setupWatching(
-    started.manager,
-    started.fs,
-    { projectFolder, env, options },
-    started,
-    await started.loadContext(),
-  );
+  const { manager } = started;
+  const [loaderContext, moduleLoading] = await Promise.all([
+    started.loadContext(),
+    import("../runtime").then((entry) => entry.moduleLoadingModule),
+  ]);
+  await setupWatching(target, {
+    ...started,
+    cacheFolder: loaderContext.cache.path,
+    listModules: async () =>
+      Array.from(manager.getLoadedModules(), ({ module }) => module.manifest),
+    reload: (moduleId) =>
+      moduleLoading.reloadWatchedModule(manager, moduleId, loaderContext),
+  });
+}
+
+/**
+ * Keeps dev running after a restart that failed, with no module loaded, and
+ * launches the project again on an edit of its configuration, its `.env` or
+ * one of its local modules. An edit saved while the launch failed counts.
+ */
+async function waitForRepair(
+  failed: ConfiguredProject,
+  target: LaunchTarget,
+): Promise<void> {
+  const shutdownManager = createShutdownManager(DEFAULT_RUNTIME_POLICY);
+  setupProcessHandlers(shutdownManager);
+  claimProcess(shutdownManager, DEFAULT_RUNTIME_POLICY);
+  reloadHolds.dropUnwatched();
+  await setupWatching(target, {
+    ...failed,
+    listModules: failed.listWatchedModules,
+    reload: async (moduleId) => {
+      if (shutdownManager.active) {
+        return;
+      }
+      Logger.Info(`Module ${moduleId} changed, restarting project...`);
+      await restartProject(target);
+    },
+    shutdownManager,
+  });
 }
 
 async function startInteractiveSession({
@@ -262,13 +314,13 @@ export async function startProject(
 async function checkConfiguration(
   projectFolder: string,
   env: string,
-): Promise<PreparedProject | undefined> {
+): Promise<ConfiguredProject | undefined> {
   const envLoads = new LaunchEnvLoads();
   try {
     return await envLoads.record(() => prepareFromConfig(projectFolder, env));
   } catch (error) {
     Logger.Error(
-      "The configuration does not load, so the project keeps running with the previous one:",
+      "The configuration does not load, so the project does not restart until an edit repairs it:",
       error,
     );
     return undefined;
@@ -283,18 +335,20 @@ async function checkConfiguration(
  * does not load. The watcher of the restarted project compares the files with
  * what `checked` read, so the edit that repairs them restarts it again.
  */
-function prepareRestart(checked: PreparedProject): ProjectPreparer {
-  return async (projectFolder, env) => {
-    try {
-      return await prepareFromConfig(projectFolder, env);
-    } catch (error) {
-      Logger.Error(
-        "The configuration saved during the restart does not load, so the project restarts with the one before it:",
-        error,
-      );
-      return checked;
-    }
-  };
+async function prepareRestart(
+  checked: ConfiguredProject,
+  projectFolder: string,
+  env: string,
+): Promise<ConfiguredProject> {
+  try {
+    return await prepareFromConfig(projectFolder, env);
+  } catch (error) {
+    Logger.Error(
+      "The configuration saved during the restart does not load, so the project restarts with the one before it:",
+      error,
+    );
+    return checked;
+  }
 }
 
 let isRestarting = false;
@@ -302,19 +356,53 @@ let hasNewerChange = false;
 
 /**
  * Shuts the running project down and launches it again, once its
- * configuration loads: a mistake in an edit leaves the project running, and
- * the next edit restarts it. Work the destroyed
- * generations left pending stays tolerated for the whole restart, since the
- * shutdown withdraws the previous launch's tolerance before the new launch
- * adds its own. A change seen while the project is already shutting down
- * leaves nothing to restart, and a restart that a shutdown interrupts ends
- * there: the project is stopping.
+ * configuration loads: a mistake in an edit leaves the project as it is, and
+ * the next edit restarts it. A restart that a shutdown interrupts ends there:
+ * the project is stopping.
+ *
+ * @returns the project as the launch read it, when the launch failed.
  */
-async function restartProject(
-  projectFolder: string,
-  env: string,
-  options: LaunchOptions,
-): Promise<void> {
+async function relaunch(
+  running: ShutdownManager | undefined,
+  { projectFolder, env, options }: LaunchTarget,
+): Promise<ConfiguredProject | undefined> {
+  let checked: ConfiguredProject | undefined;
+  do {
+    hasNewerChange = false;
+    checked = await checkConfiguration(projectFolder, env);
+  } while (!checked && hasNewerChange);
+  if (!checked || running?.active) {
+    return undefined;
+  }
+  await running?.shutdown();
+  let prepared = checked;
+  const prepare: ProjectPreparer = async () => {
+    prepared = await prepareRestart(prepared, projectFolder, env);
+    return prepared;
+  };
+  try {
+    await startProject(prepare, projectFolder, env, options);
+    return undefined;
+  } catch (error) {
+    if (error instanceof LaunchInterruptedError) {
+      return undefined;
+    }
+    Logger.Error(
+      "The project did not start after this edit, and waits for the next one:",
+      error,
+    );
+    return prepared;
+  }
+}
+
+/**
+ * Restarts the project for an edit, and waits for the next edit when the
+ * launch fails. Work the destroyed generations left pending stays tolerated
+ * throughout, since the shutdown withdraws the previous launch's tolerance
+ * before the new launch, or the wait, adds its own. A change seen while the
+ * project is already shutting down leaves nothing to restart.
+ */
+async function restartProject(target: LaunchTarget): Promise<void> {
   if (isRestarting) {
     hasNewerChange = true;
     return;
@@ -325,23 +413,14 @@ async function restartProject(
   const withdraw = tolerateInvalidatedModuleWork();
 
   try {
-    let checked: PreparedProject | undefined;
-    do {
-      hasNewerChange = false;
-      checked = await checkConfiguration(projectFolder, env);
-    } while (!checked && hasNewerChange);
-    if (!checked || running?.active) {
-      return;
-    }
-    await running?.shutdown();
-    await startProject(prepareRestart(checked), projectFolder, env, options);
-  } catch (error) {
-    if (!(error instanceof LaunchInterruptedError)) {
-      throw error;
+    const failed = await relaunch(running, target).finally(() => {
+      isRestarting = false;
+    });
+    if (failed) {
+      await waitForRepair(failed, target);
     }
   } finally {
     withdraw();
-    isRestarting = false;
   }
 }
 

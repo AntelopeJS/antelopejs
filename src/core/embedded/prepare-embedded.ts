@@ -141,6 +141,7 @@ export function prepareEmbedded(
       createEntries: () => createEmbeddedEntries(options, projectFolder, fs),
       instanceRoot: path.join(cacheFolder, INSTANCES_FOLDER),
       readHashes: new Map(),
+      moduleSignatures: new Map(),
       unresolvedInterfacesFix: UNRESOLVED_INTERFACES_FIX,
       missingPackageFix: MISSING_PACKAGE_FIX,
     };

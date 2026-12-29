@@ -8,6 +8,7 @@ export * from "./module-config";
 export * from "./module-load-failure";
 export * from "./module-loading";
 export * as moduleLoadingModule from "./module-loading";
+export * from "./prepare-config";
 export * from "./process-claim";
 export * as processClaimModule from "./process-claim";
 export * from "./runtime-bootstrap";
