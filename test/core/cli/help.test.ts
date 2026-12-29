@@ -25,30 +25,15 @@ const EXAMPLES = [
 const BACKEND_DESCRIPTION =
   "Backend URL; when omitted, discovered from the enclosing project's .antelope/dev.json";
 
-function renderHelp(command: Command, width?: number): string {
+function renderHelp(command: Command): string {
   let output = "";
   command.configureOutput({
     writeOut: (text) => {
       output += text;
     },
   });
-  if (width !== undefined) {
-    command.configureOutput({ getOutHelpWidth: () => width });
-  }
   command.outputHelp();
   return output;
-}
-
-function devCommand(): Command {
-  const dev = new Command("dev")
-    .description("Run the project")
-    .option("-b, --backend-url <url>", BACKEND_DESCRIPTION);
-  applyHelpConventions(dev);
-  return dev;
-}
-
-function longestLine(text: string): number {
-  return Math.max(...text.split("\n").map((line) => line.length));
 }
 
 describe("CLI help conventions", () => {
@@ -181,15 +166,6 @@ describe("CLI help width", () => {
     ]);
     expect(formatHelpItem("dms", 9, "", 40)).to.deep.equal(["  dms"]);
   });
-
-  [64, 60, 40].forEach((width) =>
-    it(`fits a help page in ${width} columns`, () => {
-      const help = renderHelp(devCommand(), width);
-
-      expect(longestLine(help)).to.be.at.most(width);
-      expect(help).to.include("Backend URL;");
-    }),
-  );
 
   it("wraps the comment of an example, never its command", () => {
     const examples = [

@@ -80,11 +80,8 @@ describe("copyTemplate scaffold", function () {
     cleanupTempDir(root);
   });
 
-  it("leaves out the template agent layer and keeps the rest", async function () {
-    this.timeout(30_000);
+  async function copyFixtureTemplate(dist: string): Promise<void> {
     const repo = buildTemplateRepository(root);
-    const dist = path.join(root, "project");
-
     await gitOperationsModule.copyTemplate(
       {
         name: "fixture",
@@ -93,6 +90,13 @@ describe("copyTemplate scaffold", function () {
       },
       dist,
     );
+  }
+
+  it("leaves out the template agent layer and keeps the rest", async function () {
+    this.timeout(30_000);
+    const dist = path.join(root, "project");
+
+    await copyFixtureTemplate(dist);
 
     expect(existsSync(path.join(dist, ".agents"))).to.equal(false);
     expect(existsSync(path.join(dist, ".claude", "skills"))).to.equal(false);
@@ -107,17 +111,9 @@ describe("copyTemplate scaffold", function () {
 
   it("leaves out the template repository's own workflows and keeps the project's", async function () {
     this.timeout(30_000);
-    const repo = buildTemplateRepository(root);
     const dist = path.join(root, "project");
 
-    await gitOperationsModule.copyTemplate(
-      {
-        name: "fixture",
-        repository: pathToFileURL(repo).href,
-        branch: "main",
-      },
-      dist,
-    );
+    await copyFixtureTemplate(dist);
 
     const github = path.join(dist, ".github");
     expect(
@@ -134,7 +130,6 @@ describe("copyTemplate scaffold", function () {
 
   it("keeps the agent layer a target directory already holds", async function () {
     this.timeout(30_000);
-    const repo = buildTemplateRepository(root);
     const dist = path.join(root, "existing");
     mkdirSync(path.join(dist, ".agents", "skills", "mine"), {
       recursive: true,
@@ -151,14 +146,7 @@ describe("copyTemplate scaffold", function () {
       "# mine too\n",
     );
 
-    await gitOperationsModule.copyTemplate(
-      {
-        name: "fixture",
-        repository: pathToFileURL(repo).href,
-        branch: "main",
-      },
-      dist,
-    );
+    await copyFixtureTemplate(dist);
 
     expect(
       readText(path.join(dist, ".agents", "skills", "mine", "SKILL.md")),

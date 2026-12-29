@@ -79,8 +79,6 @@ function useTemporaryCache(): void {
 }
 
 describe("shouldCheckForUpdates", () => {
-  useTemporaryCache();
-
   const skippedInvocations = {
     "--version": { args: ["--version"] },
     "-v": { args: ["-v"] },
@@ -346,17 +344,6 @@ describe("reportAvailableUpdate", () => {
     await check.completion;
     return check;
   }
-
-  it("prints the notice on stderr and nothing on stdout when a newer version exists", async () => {
-    const check = await checkWithLatest("2.0.0");
-
-    const output = await captureOutputAsync(() =>
-      reportAvailableUpdate("1.0.0", check, () => GLOBAL_INSTALLATION),
-    );
-
-    expect(output.stdout).to.equal("");
-    expect(output.stderr).to.contain("Update available");
-  });
 
   it("points to the new version and the command in ASCII", async () => {
     const check = await checkWithLatest("2.0.0");

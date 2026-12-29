@@ -2,6 +2,7 @@ import { expect } from "chai";
 import fs from "node:fs";
 import sinon from "sinon";
 
+import packageJson from "../../../package.json";
 import { getCoreVersion } from "../../../src/cli";
 
 describe("Core version", () => {
@@ -10,11 +11,7 @@ describe("Core version", () => {
   });
 
   it("reads the version of the core package.json", () => {
-    sinon
-      .stub(fs, "readFileSync")
-      .returns(JSON.stringify({ version: "9.9.9" }));
-
-    expect(getCoreVersion()).to.equal("9.9.9");
+    expect(getCoreVersion()).to.equal(packageJson.version);
   });
 
   it("falls back when the package.json cannot be read", () => {

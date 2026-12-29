@@ -33,20 +33,20 @@ describe("getInstallCommand in a pnpm workspace", () => {
     ).to.equal("pnpm install --no-frozen-lockfile --prefer-offline");
   });
 
-  it("installs a member a recursive pattern lists through its workspace", async () => {
-    const fs = await workspace("packages:\n  - ./**\n  - '!**/test/**'\n");
-
-    expect(
-      await getInstallCommand("/repo/modules/app", false, fs, "update"),
-    ).to.match(/^pnpm install (?!.*--ignore-workspace)/);
-  });
-
   for (const packages of [
+    "packages:\n  - ./**\n  - '!**/test/**'\n",
     "packages:\n- modules/*\n",
     "packages: [modules/*]\n",
     "packages: ['other/*', \"modules/*\"] # flow list\n",
     "packages: [\n  other/*,\n  modules/*\n]\n",
     "packages:\n  - 'my mods/*'\n  - modules/*\n",
+    "base: &modules\n  - modules/*\npackages: *modules\n",
+    "base: &globs\n  packages: [modules/*]\n<<: *globs\n",
+    "packages:\n  - 'modules/{app,lib}'\n",
+    "packages:\n  - 'modules/[ab]pp'\n",
+    "packages:\n  - 'modules/[!b]pp'\n",
+    "packages:\n  - 'modules/ap?'\n",
+    "packages:\n  - '!(other)/*'\n",
   ]) {
     it(`installs a member that ${JSON.stringify(packages)} lists through its workspace`, async () => {
       const fs = await workspace(packages);
@@ -68,35 +68,6 @@ describe("getInstallCommand in a pnpm workspace", () => {
       await getInstallCommand("/repo/my mods/app", false, fs, "update"),
     ).to.match(/^pnpm install (?!.*--ignore-workspace)/);
   });
-
-  for (const packages of [
-    "base: &modules\n  - modules/*\npackages: *modules\n",
-    "base: &globs\n  packages: [modules/*]\n<<: *globs\n",
-  ]) {
-    it(`installs a member that ${JSON.stringify(packages)} lists through an alias`, async () => {
-      const fs = await workspace(packages);
-
-      expect(
-        await getInstallCommand("/repo/modules/app", false, fs, "update"),
-      ).to.match(/^pnpm install (?!.*--ignore-workspace)/);
-    });
-  }
-
-  for (const pattern of [
-    "modules/{app,lib}",
-    "modules/[ab]pp",
-    "modules/[!b]pp",
-    "modules/ap?",
-    "!(other)/*",
-  ]) {
-    it(`installs a member the glob ${pattern} lists through its workspace`, async () => {
-      const fs = await workspace(`packages:\n  - '${pattern}'\n`);
-
-      expect(
-        await getInstallCommand("/repo/modules/app", false, fs, "update"),
-      ).to.match(/^pnpm install (?!.*--ignore-workspace)/);
-    });
-  }
 
   for (const member of ["/repo/.hidden/app", "/repo/vendor/node_modules/app"]) {
     it(`installs ${member}, which pnpm's ** search skips, alone`, async () => {
