@@ -31,18 +31,13 @@ import {
 } from "../../../fixtures";
 import { UNSET_EXIT_CODE } from "../../../../../helpers/exit-code";
 
-export const ADDED_MOD_A = { added: ["modA"], skipped: [], failed: [] };
+const ADDED_MOD_A = { added: ["modA"], skipped: [], failed: [] };
 
 type RangeCheckStub = sinon.SinonStubbedMember<
   typeof interfaceRangesModule.checkProjectInterfaces
 >;
 
-interface TaskOutputStubs {
-  message: sinon.SinonStubbedMember<ReturnType<typeof getProcessUi>["message"]>;
-  summary: sinon.SinonStubbedMember<ReturnType<typeof getProcessUi>["summary"]>;
-}
-
-export function stubTaskOutput(): TaskOutputStubs {
+export function stubTaskOutput() {
   return {
     message: sinon.stub(getProcessUi(), "message"),
     summary: sinon.stub(getProcessUi(), "summary"),
@@ -115,10 +110,6 @@ export function installFixture() {
       );
       await writeFile(path.join(pkgDir, "index.js"), "module.exports = {};");
     }
-    await writeFile(
-      path.join(tempModuleDir, "package.json"),
-      JSON.stringify({ name: "fake-module", version: "1.0.0" }),
-    );
   });
 
   after(async () => {
@@ -186,9 +177,7 @@ export function installFixture() {
       .resolves(interfaceInfos(Object.values(catalog), modules));
     const output = stubTaskOutput();
     const infoStub = sinon.stub(cliUi, "info");
-    sinon.stub(cliUi, "success");
     const warningStub = sinon.stub(cliUi, "warning");
-    sinon.stub(cliUi, "error");
     const addStub = sinon
       .stub(projectModulesAddModule, "addModules")
       .resolves(ADDED_MOD_A);
@@ -215,4 +204,37 @@ export function installFixture() {
     prototypeIfaceName,
     stubUnresolvedImport,
   };
+}
+
+export function stubEnvironments(
+  fixture: ReturnType<typeof installFixture>,
+  environments: NonNullable<AntelopeConfig["environments"]> = {
+    staging: {},
+    prod: {},
+  },
+) {
+  sinon.stub(common, "readConfig").resolves({
+    name: "proj",
+    environments,
+    modules: {},
+  });
+  sinon
+    .stub(common, "readUserConfig")
+    .resolves({ git: common.DEFAULT_GIT_REPO });
+  sinon.stub(common, "displayNonDefaultGitWarning").returns();
+  const catalogLoad = sinon.stub(gitOps, "loadManifestFromGit").resolves({
+    interfaces: {
+      [fixture.ifaceName]: "test-iface",
+      [fixture.ifaceName2]: "test-iface2",
+    },
+    starredInterfaces: [],
+    templates: [],
+  });
+  const loadStub = stubLoadedConfig();
+  sinon.stub(ModuleCache.prototype, "load").resolves();
+  sinon.stub(ModuleManifest, "create").rejects(new Error("skip core"));
+  const output = stubTaskOutput();
+  sinon.stub(cliUi, "info");
+  sinon.stub(cliUi, "warning");
+  return { catalogLoad, loadStub, output };
 }

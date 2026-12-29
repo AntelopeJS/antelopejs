@@ -176,10 +176,7 @@ function bumpFixes(
         env: environment,
       }),
     );
-  const dependencies = bumps.filter(
-    (bump): bump is EnvironmentBump & DependencyBump =>
-      bump.kind === "dependency",
-  );
+  const dependencies = bumps.filter((bump) => bump.kind === "dependency");
   return [
     ...(bumps.some(isFixable) ? [fixHint(options)] : []),
     ...new Set(updates.map((command) => `Or run ${command}`)),

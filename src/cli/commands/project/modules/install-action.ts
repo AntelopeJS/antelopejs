@@ -42,7 +42,6 @@ import {
 } from "../../shared/project-command";
 import { addModules, type AddCommandResult } from "./add-action";
 import { type Implementations, loadImplementations } from "./implementations";
-import { ownVersion } from "./own-version";
 import { assertRunningCoreMatchesProject } from "./fix-core-guard";
 import { checkInterfaceVersions } from "./interface-check";
 import {
@@ -91,7 +90,6 @@ const CORE_MODULE_ID = "antelopejs";
 const INSTALL_COMMAND = "ajs project modules install";
 const YES_FLAG = "--yes";
 const DEFAULT_ENVIRONMENT = "default";
-const GROUP_KEY_SEPARATOR = ":";
 const DEV_COMMAND = "ajs project dev";
 const DEV_DESCRIPTION = "run the project with its new modules";
 
@@ -190,13 +188,12 @@ async function analyzeConfig(
     id: m.name,
     folder: m.folder,
     dependencies: m.manifest.dependencies ?? {},
-    optionalDependencies: m.manifest.optionalDependencies ?? {},
   }));
 
   const requiredVersions = new Map(
     consumers.map((consumer) => [
       consumer.id,
-      { ...consumer.dependencies, ...consumer.optionalDependencies },
+      new Map(Object.entries(consumer.dependencies)),
     ]),
   );
 
@@ -209,7 +206,7 @@ async function analyzeConfig(
     unresolvedImports: unresolved.map((u) => ({
       interfacePackage: u.interfacePackage,
       moduleId: u.moduleId,
-      version: ownVersion(requiredVersions.get(u.moduleId), u.interfacePackage),
+      version: requiredVersions.get(u.moduleId)?.get(u.interfacePackage),
     })),
   };
 }
@@ -432,7 +429,7 @@ function groupByEnvironmentAndMode(
 ): Map<string, ModuleToInstall[]> {
   const groups = new Map<string, ModuleToInstall[]>();
   modules.forEach((module) => {
-    const key = [module.env, module.source.type].join(GROUP_KEY_SEPARATOR);
+    const key = `${module.env}:${module.source.type}`;
     groups.set(key, [...(groups.get(key) ?? []), module]);
   });
   return groups;
