@@ -30,7 +30,6 @@ export interface UnresolvedInterface {
 }
 
 interface InterfacePackageInfo {
-  isInterface: boolean;
   standalone: boolean;
 }
 
@@ -38,11 +37,6 @@ export interface InterfaceResolutionResult {
   unresolved: UnresolvedInterface[];
   stubbed: UnresolvedInterface[];
 }
-
-const NOT_AN_INTERFACE: InterfacePackageInfo = {
-  isInterface: false,
-  standalone: false,
-};
 
 /**
  * Tells an interface package from a runtime module by the shape of its
@@ -75,19 +69,18 @@ export function readInterfacePackageInfo(
   dep: string,
   consumerFolder: string,
   modulePackages: ReadonlySet<string>,
-): InterfacePackageInfo {
+): InterfacePackageInfo | undefined {
   if (modulePackages.has(dep)) {
-    return NOT_AN_INTERFACE;
+    return undefined;
   }
   const resolvedPackage = resolvePackage(dep, consumerFolder);
   if (!resolvedPackage?.antelopeJs) {
-    return NOT_AN_INTERFACE;
+    return undefined;
   }
   if (!isInterfacePackageManifest(dep, resolvedPackage.antelopeJs)) {
-    return NOT_AN_INTERFACE;
+    return undefined;
   }
   return {
-    isInterface: true,
     standalone: Boolean(resolvedPackage.antelopeJs.standalone),
   };
 }
@@ -118,39 +111,32 @@ export function findUnresolvedInterfaces(
   const unresolved: UnresolvedInterface[] = [];
   const stubbed: UnresolvedInterface[] = [];
   for (const consumer of consumers) {
-    for (const dep of Object.keys(consumer.dependencies)) {
+    const entries: [string, boolean][] = [
+      ...Object.keys(consumer.dependencies).map((dep): [string, boolean] => [
+        dep,
+        false,
+      ]),
+      ...Object.keys(consumer.optionalDependencies ?? {}).map(
+        (dep): [string, boolean] => [dep, true],
+      ),
+    ];
+    for (const [dep, optional] of entries) {
       if (implementedInterfaces.has(dep)) continue;
       const info = readInterfacePackageInfo(
         dep,
         consumer.folder,
         modulePackages,
       );
-      if (!info.isInterface) continue;
-      if (info.standalone) {
+      if (!info) continue;
+      if (optional || info.standalone) {
         stubbed.push({
           moduleId: consumer.id,
           interfacePackage: dep,
-          standalone: true,
+          standalone: info.standalone,
         });
       } else {
         unresolved.push({ moduleId: consumer.id, interfacePackage: dep });
       }
-    }
-
-    const optional = consumer.optionalDependencies ?? {};
-    for (const dep of Object.keys(optional)) {
-      if (implementedInterfaces.has(dep)) continue;
-      const info = readInterfacePackageInfo(
-        dep,
-        consumer.folder,
-        modulePackages,
-      );
-      if (!info.isInterface) continue;
-      stubbed.push({
-        moduleId: consumer.id,
-        interfacePackage: dep,
-        standalone: info.standalone,
-      });
     }
   }
 

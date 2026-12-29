@@ -1,6 +1,5 @@
 /** An interface package, as far as binding is concerned. */
 export interface BindingInterface {
-  name: string;
   /** Interface packages this package imports, read from its manifest. */
   dependencies: readonly string[];
 }
@@ -13,7 +12,6 @@ export interface BindingConnection {
 
 /** A module, as far as binding is concerned. */
 export interface BindingModule {
-  id: string;
   /** Interfaces the module implements. It binds each to an instance of its own. */
   implements: readonly string[];
   /**
@@ -77,9 +75,10 @@ export interface ModuleBindings {
   /** Instance key of every interface the module imports, directly or through self-hosted ones. */
   keys: ReadonlyMap<string, string>;
   /**
-   * For each interface with `importOverrides` entries, the instance key each
-   * entry names, in entry order. A named entry is keyed in its connection's
-   * scope: every interface with an entry of that id is bound to that entry.
+   * For each interface in `listedConnections` (or `connections`), the instance
+   * key each entry names, in entry order. A named entry is keyed in its
+   * connection's scope: every interface with an entry of that id is bound to
+   * that entry.
    */
   connectionKeys: ReadonlyMap<string, readonly string[]>;
 }

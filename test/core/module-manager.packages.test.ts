@@ -1,5 +1,4 @@
 import type { ModuleSourceLocal } from "@antelopejs/interface-core/config";
-import { internal } from "@antelopejs/interface-core/internal";
 import { expect } from "chai";
 import assert from "node:assert/strict";
 import { rm } from "node:fs/promises";
@@ -23,17 +22,14 @@ import {
   createResolutionManager,
   createStubbedConsumersFixture,
   createTempModuleWithInterfacePkg,
+  resetInternalRegistry,
   resolveStubbedCanonicalRoot,
   trackInstanceFiles,
+  withCacheEntries,
 } from "./module-manager.fixtures";
 
 describe("ModuleManager", () => {
-  beforeEach(() => {
-    internal.moduleByFolder.splice(0, internal.moduleByFolder.length);
-    for (const key of Object.keys(internal.interfaceConnections)) {
-      delete internal.interfaceConnections[key];
-    }
-  });
+  beforeEach(resetInternalRegistry);
 
   it("cleans every live module after a start failure", async () => {
     const calls: string[] = [];
@@ -83,12 +79,7 @@ describe("ModuleManager", () => {
       await createTempModuleWithInterfacePkg();
 
     try {
-      const source: ModuleSourceLocal = { type: "local", path: modulePath };
-      const manifest = await ModuleManifest.create(
-        modulePath,
-        source,
-        "provider",
-      );
+      const manifest = await createLocalManifest(modulePath);
       manifest.implements = [interfacePkg];
 
       const resolver = new Resolver(new PathMapper(() => false));
@@ -149,12 +140,7 @@ describe("ModuleManager", () => {
 });
 
 describe("ModuleManager", () => {
-  beforeEach(() => {
-    internal.moduleByFolder.splice(0, internal.moduleByFolder.length);
-    for (const key of Object.keys(internal.interfaceConnections)) {
-      delete internal.interfaceConnections[key];
-    }
-  });
+  beforeEach(resetInternalRegistry);
 
   it("canonicalizes nested interface imports while preparing routes", async () => {
     const fixture = await createNestedInterfaceFixture();
@@ -202,7 +188,6 @@ describe("ModuleManager", () => {
       expect(error?.message).to.include(
         "consumer requires interface-shared@^1.0.0, but the canonical package is 2.0.0",
       );
-      expect(error).to.be.instanceOf(InterfaceResolutionError);
       assert.ok(error instanceof InterfaceResolutionError);
       const [conflict] = error.conflicts.rangeConflicts;
       expect(conflict.moduleId).to.equal("consumer");
@@ -258,12 +243,7 @@ describe("ModuleManager", () => {
 });
 
 describe("ModuleManager", () => {
-  beforeEach(() => {
-    internal.moduleByFolder.splice(0, internal.moduleByFolder.length);
-    for (const key of Object.keys(internal.interfaceConnections)) {
-      delete internal.interfaceConnections[key];
-    }
-  });
+  beforeEach(resetInternalRegistry);
 
   it("skips non-resolvable interface names in interfacePackages", async () => {
     const fs = new InMemoryFileSystem();
@@ -307,62 +287,50 @@ describe("ModuleManager", () => {
       path.resolve("other", "file.js"),
     ];
 
-    const previous: NodeJS.Require["cache"] = {};
-    for (const entry of cacheEntries) {
-      previous[entry] = require.cache[entry];
-      require.cache[entry] = new Module(entry);
-    }
-
-    manager["loaded"].set("test", {
-      module: moduleFixture({
-        manifest: manifestFixture({
-          folder: moduleFolder,
-          main: path.join(moduleFolder, "index.js"),
+    withCacheEntries(cacheEntries, () => {
+      manager["loaded"].set("test", {
+        module: moduleFixture({
+          manifest: manifestFixture({
+            folder: moduleFolder,
+            main: path.join(moduleFolder, "index.js"),
+          }),
         }),
-      }),
-      config: {},
-    });
-    manager["loaded"].set("test.child", {
-      module: moduleFixture({
-        manifest: manifestFixture({
-          folder: submoduleFolder,
+        config: {},
+      });
+      manager["loaded"].set("test.child", {
+        module: moduleFixture({
+          manifest: manifestFixture({
+            folder: submoduleFolder,
+          }),
         }),
-      }),
-      config: {},
+        config: {},
+      });
+      trackInstanceFiles(manager, "interface-test", interfaceRoot, [
+        declarationEntry,
+      ]);
+
+      manager.unrequireModuleFiles("test");
+
+      expect(require.cache[path.join(moduleFolder, "index.js")]).to.equal(
+        undefined,
+      );
+      expect(require.cache[path.join(moduleFolder, "src", "util.js")]).to.equal(
+        undefined,
+      );
+      expect(require.cache[declarationEntry]).to.not.equal(undefined);
+      expect(
+        require.cache[path.join(submoduleFolder, "index.js")],
+      ).to.not.equal(undefined);
+      expect(
+        require.cache[path.join(nodeModulesFolder, "dep.js")],
+      ).to.not.equal(undefined);
+      expect(require.cache[path.resolve("other", "file.js")]).to.not.equal(
+        undefined,
+      );
+
+      manager.unrequireModuleFiles("test", false);
+
+      expect(require.cache[declarationEntry]).to.equal(undefined);
     });
-    trackInstanceFiles(manager, "interface-test", interfaceRoot, [
-      declarationEntry,
-    ]);
-
-    manager.unrequireModuleFiles("test");
-
-    expect(require.cache[path.join(moduleFolder, "index.js")]).to.equal(
-      undefined,
-    );
-    expect(require.cache[path.join(moduleFolder, "src", "util.js")]).to.equal(
-      undefined,
-    );
-    expect(require.cache[declarationEntry]).to.not.equal(undefined);
-    expect(require.cache[path.join(submoduleFolder, "index.js")]).to.not.equal(
-      undefined,
-    );
-    expect(require.cache[path.join(nodeModulesFolder, "dep.js")]).to.not.equal(
-      undefined,
-    );
-    expect(require.cache[path.resolve("other", "file.js")]).to.not.equal(
-      undefined,
-    );
-
-    manager.unrequireModuleFiles("test", false);
-
-    expect(require.cache[declarationEntry]).to.equal(undefined);
-
-    for (const entry of cacheEntries) {
-      if (previous[entry]) {
-        require.cache[entry] = previous[entry];
-      } else {
-        delete require.cache[entry];
-      }
-    }
   });
 });

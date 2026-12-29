@@ -1,6 +1,7 @@
 import { isModuleNamespaceObject } from "node:util/types";
 
 import { evictESModules, trackESModule } from "./es-module-files";
+import { createLoadedFileMatcher } from "./package-resolution";
 
 /**
  * Removes the cached files `isEvicted` selects, and every link to them from
@@ -42,4 +43,9 @@ export function evictCachedFiles(
       file.parent = undefined;
     }
   }
+}
+
+/** Evicts every cached file whose path lies inside `folder`. */
+export function evictFolder(folder: string): void {
+  evictCachedFiles(createLoadedFileMatcher(folder));
 }

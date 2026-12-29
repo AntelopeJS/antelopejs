@@ -46,7 +46,6 @@ function toBindingModule(
   };
   const connections = toBindingConnections(config.importOverrides);
   return {
-    id: module.id,
     implements: (module.manifest.implements ?? []).filter((name) =>
       packages.has(name),
     ),
@@ -227,7 +226,6 @@ export function collectBindingInterfaces(
       continue;
     }
     interfaces.set(name, {
-      name,
       dependencies: readInterfaceDependencies(name, root, packages),
     });
   }

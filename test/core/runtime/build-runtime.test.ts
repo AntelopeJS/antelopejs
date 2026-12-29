@@ -149,7 +149,6 @@ function createArtifact(
           thrown = error;
         }
 
-        expect(thrown).to.be.instanceOf(Error);
         assert.ok(thrown instanceof Error);
         expect(thrown.message).to.include("No build found");
       });
@@ -213,7 +212,6 @@ function createArtifact(
         thrown = error;
       }
 
-      expect(thrown).to.be.instanceOf(Error);
       assert.ok(thrown instanceof Error);
       expect(thrown.message).to.include("Module 'beta' not found");
     });

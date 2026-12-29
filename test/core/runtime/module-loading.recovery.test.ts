@@ -348,7 +348,6 @@ describe("runtime module-loading", () => {
       thrown = error;
     }
 
-    expect(thrown).to.be.instanceOf(AggregateError);
     assert.ok(thrown instanceof AggregateError);
     expect(thrown.errors).to.have.length(2);
     expect(harness.entry.module).to.not.equal(harness.oldModule);

@@ -218,7 +218,7 @@ export class Resolver {
     if (!name || name === CORE_PKG || this.interfacePackages.has(name)) {
       return undefined;
     }
-    const { isInterface } = readInterfacePackageInfo(
+    const info = readInterfacePackageInfo(
       name,
       path.dirname(parent.filename),
       new Set(
@@ -227,7 +227,7 @@ export class Resolver {
         ),
       ),
     );
-    return isInterface ? name : undefined;
+    return info ? name : undefined;
   }
 
   /**

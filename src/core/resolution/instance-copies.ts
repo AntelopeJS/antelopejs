@@ -14,7 +14,12 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { clearPathResolutionCache, normalizeExistingPath } from "../../utils";
+import {
+  areVariantsWithin,
+  clearPathResolutionCache,
+  isProcessAlive,
+  normalizeExistingPath,
+} from "../../utils";
 
 /** Creates `destination` as a hard link to `source`; throws when the filesystem refuses. */
 type FileLinker = (source: string, destination: string) => void;
@@ -96,15 +101,6 @@ function linkTarget(source: string): string | undefined {
   }
 }
 
-function isWithin(folder: string, target: string): boolean {
-  const relative = path.relative(folder, target);
-  return (
-    relative !== ".." &&
-    !relative.startsWith(`..${path.sep}`) &&
-    !path.isAbsolute(relative)
-  );
-}
-
 function keepLink(
   target: string,
   destination: string,
@@ -135,7 +131,7 @@ function placeLink(
   if (!target) {
     return false;
   }
-  if (isWithin(context.sourceRoot, target)) {
+  if (areVariantsWithin([target], [context.sourceRoot])) {
     return keepLink(target, destination, context);
   }
   context.followedLinks.push(
@@ -323,24 +319,10 @@ function createTemporaryInstances(folder: string): TemporaryInstances {
   return { root, copies };
 }
 
-function isRunning(pid: number): boolean {
-  if (pid === process.pid) {
-    return true;
-  }
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    if (!(error instanceof Error)) throw error;
-    const systemError: NodeJS.ErrnoException = error;
-    return systemError.code === "EPERM";
-  }
-}
-
 function pruneGenerations(base: string): void {
   for (const entry of readdirSync(base)) {
     const owner = GENERATION_PATTERN.exec(entry)?.[1];
-    if (owner && !isRunning(Number(owner))) {
+    if (owner && !isProcessAlive(Number(owner))) {
       rmSync(path.join(base, entry), { recursive: true, force: true });
     }
   }

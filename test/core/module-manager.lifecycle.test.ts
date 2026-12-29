@@ -1,4 +1,3 @@
-import { internal } from "@antelopejs/interface-core/internal";
 import { expect } from "chai";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -6,14 +5,10 @@ import sinon from "sinon";
 import { ModuleManager } from "../../src/core/modules";
 import { ModuleState } from "../../src/types";
 import { manifestFixture, moduleFixture } from "../helpers/module-fixtures";
+import { resetInternalRegistry } from "./module-manager.fixtures";
 
 describe("ModuleManager", () => {
-  beforeEach(() => {
-    internal.moduleByFolder.splice(0, internal.moduleByFolder.length);
-    for (const key of Object.keys(internal.interfaceConnections)) {
-      delete internal.interfaceConnections[key];
-    }
-  });
+  beforeEach(resetInternalRegistry);
 
   it("constructs and starts a provided module list", async () => {
     const manager = new ModuleManager();
@@ -41,7 +36,7 @@ describe("ModuleManager", () => {
     expect(startStub.calledOnce).to.equal(true);
   });
 
-  it("should stop and destroy modules in reverse startup order", async () => {
+  it("should stop modules in reverse startup order", async () => {
     const calls: string[] = [];
     const manager = new ModuleManager();
 
@@ -55,9 +50,6 @@ describe("ModuleManager", () => {
         },
         stop: async () => {
           calls.push(`stop:${id}`);
-        },
-        destroy: async () => {
-          calls.push(`destroy:${id}`);
         },
         state: ModuleState.Active,
         manifest: manifestFixture({
@@ -121,12 +113,7 @@ describe("ModuleManager", () => {
 });
 
 describe("ModuleManager", () => {
-  beforeEach(() => {
-    internal.moduleByFolder.splice(0, internal.moduleByFolder.length);
-    for (const key of Object.keys(internal.interfaceConnections)) {
-      delete internal.interfaceConnections[key];
-    }
-  });
+  beforeEach(resetInternalRegistry);
 
   it("should continue stopping when one module stop fails", async () => {
     const calls: string[] = [];
@@ -176,19 +163,13 @@ describe("ModuleManager", () => {
     }
 
     expect(calls).to.deep.equal(["stop:modC", "stop:modA"]);
-    expect(thrown).to.be.instanceOf(AggregateError);
     assert.ok(thrown instanceof AggregateError);
     expect(thrown.errors).to.have.length(1);
   });
 });
 
 describe("ModuleManager", () => {
-  beforeEach(() => {
-    internal.moduleByFolder.splice(0, internal.moduleByFolder.length);
-    for (const key of Object.keys(internal.interfaceConnections)) {
-      delete internal.interfaceConnections[key];
-    }
-  });
+  beforeEach(resetInternalRegistry);
 
   it("waits for sibling constructs and aggregates rollback errors", async () => {
     const calls: string[] = [];
@@ -258,19 +239,13 @@ describe("ModuleManager", () => {
       "destroy:a",
     ]);
     expect(detach.calledOnce).to.equal(true);
-    expect(thrown).to.be.instanceOf(AggregateError);
     assert.ok(thrown instanceof AggregateError);
     expect(thrown.errors).to.have.length(2);
   });
 });
 
 describe("ModuleManager", () => {
-  beforeEach(() => {
-    internal.moduleByFolder.splice(0, internal.moduleByFolder.length);
-    for (const key of Object.keys(internal.interfaceConnections)) {
-      delete internal.interfaceConnections[key];
-    }
-  });
+  beforeEach(resetInternalRegistry);
 
   it("destroys every module and clears state after multiple failures", async () => {
     const calls: string[] = [];
@@ -311,7 +286,6 @@ describe("ModuleManager", () => {
     }
 
     expect(calls).to.deep.equal(["c", "b", "a"]);
-    expect(thrown).to.be.instanceOf(AggregateError);
     assert.ok(thrown instanceof AggregateError);
     expect(thrown.errors).to.have.length(2);
     expect(manager.listModules()).to.deep.equal([]);

@@ -170,7 +170,6 @@ describe("runtime process claim", () => {
     } catch (error) {
       thrown = error;
     }
-    expect(thrown).to.be.instanceOf(AggregateError);
     assert.ok(thrown instanceof AggregateError);
     expect(thrown.errors).to.have.length(2);
     expect(modules.destroyAll.calledAfter(modules.stopAll)).to.equal(true);

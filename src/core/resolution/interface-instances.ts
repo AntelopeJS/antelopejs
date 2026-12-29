@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 
-import { createLoadedFileMatcher, evictCachedFiles } from "../../utils";
+import { evictFolder } from "../../utils";
 import type { BindingGraph, InstanceDescriptor } from "./binding-graph-types";
 import {
   createInstanceCopy,
@@ -23,10 +23,6 @@ export interface CanonicalPackage {
 interface InstanceCopy {
   root: string;
   generation: string;
-}
-
-function evictFolder(folder: string): void {
-  evictCachedFiles(createLoadedFileMatcher(folder));
 }
 
 function hashKey(key: string): string {

@@ -63,7 +63,6 @@ function isSameCarried(left: CarriedBinding, right: CarriedBinding): boolean {
 
 class BindingGraphBuilder {
   private readonly nodes: ModuleNode[];
-  private readonly nodeById = new Map<string, ModuleNode>();
   private readonly moduleIds: string[];
   private readonly providers: ProviderTable;
   private readonly pins = new Map<string, Pins>();
@@ -84,7 +83,6 @@ class BindingGraphBuilder {
     this.instances = new InstanceTable(input, this.providers);
     for (const node of this.nodes) {
       this.pins.set(node.id, node.pins);
-      this.nodeById.set(node.id, node);
     }
   }
 
@@ -195,24 +193,13 @@ class BindingGraphBuilder {
    * per value, source and origin.
    */
   private settle(component: readonly string[]): void {
-    const nodes = this.nodesOf(component);
+    const nodes = this.nodes.filter(({ id }) => component.includes(id));
     let before: string;
     do {
       before = this.snapshot(component);
       nodes.forEach((node) => this.resolveModule(node));
       nodes.forEach((node) => this.pushDown(node));
     } while (this.snapshot(component) !== before);
-  }
-
-  private nodesOf(component: readonly string[]): ModuleNode[] {
-    const nodes: ModuleNode[] = [];
-    for (const id of component) {
-      const node = this.nodeById.get(id);
-      if (node) {
-        nodes.push(node);
-      }
-    }
-    return nodes;
   }
 
   /** Changes whenever a round does: a module's carried bindings only grow. */
@@ -245,32 +232,26 @@ class BindingGraphBuilder {
       ...this.importsOf(module),
       ...module.implements,
     ]) {
-      this.keyOf(moduleId, interfaceName, target);
+      this.keyOf(interfaceName, target);
     }
     this.scopes.set(moduleId, target.scope);
     this.keys.set(moduleId, target.keys);
   }
 
-  private keyOf(
-    moduleId: string,
-    interfaceName: string,
-    target: ResolutionTarget,
-  ): string {
+  private keyOf(interfaceName: string, target: ResolutionTarget): string {
     const existing = target.keys.get(interfaceName);
     if (existing) {
       return existing;
     }
     if (target.keying.has(interfaceName)) {
-      return this.unprovidedCycle(moduleId, interfaceName, target);
+      return this.unprovidedCycle(interfaceName, target);
     }
     target.keying.add(interfaceName);
-    const binding =
-      target.scope.get(interfaceName) ??
-      this.bind(moduleId, interfaceName, target);
+    const binding = this.bind(interfaceName, target);
     target.scope.set(interfaceName, binding);
     const key = binding.provider
-      ? this.providedInstance(moduleId, interfaceName, binding.provider, target)
-      : this.selfHostedInstance(moduleId, interfaceName, target);
+      ? this.providedInstance(interfaceName, binding.provider, target)
+      : this.selfHostedInstance(interfaceName, target);
     target.keying.delete(interfaceName);
     target.keys.set(interfaceName, key);
     return key;
@@ -282,7 +263,6 @@ class BindingGraphBuilder {
    * would import itself.
    */
   private unprovidedCycle(
-    moduleId: string,
     interfaceName: string,
     target: ResolutionTarget,
   ): string {
@@ -291,39 +271,36 @@ class BindingGraphBuilder {
       ...keying.slice(keying.indexOf(interfaceName)),
       interfaceName,
     ];
-    target.report(describeUnprovidedCycle(moduleId, keying[0], cycle));
+    target.report(describeUnprovidedCycle(target.node.id, keying[0], cycle));
     return `${interfaceName}{cycle}`;
   }
 
   private providedInstance(
-    moduleId: string,
     interfaceName: string,
     provider: string,
     target: ResolutionTarget,
   ): string {
-    if (provider !== moduleId) {
+    if (provider !== target.node.id) {
       target.edges?.add(provider);
     }
     return this.instances.provided(interfaceName, provider);
   }
 
   private selfHostedInstance(
-    moduleId: string,
     interfaceName: string,
     target: ResolutionTarget,
   ): string {
     const dependencies = this.dependenciesOf(interfaceName).map((dependency) =>
-      this.keyOf(moduleId, dependency, target),
+      this.keyOf(dependency, target),
     );
     return this.instances.selfHosted(interfaceName, dependencies);
   }
 
   private bind(
-    moduleId: string,
     interfaceName: string,
     target: ResolutionTarget,
   ): InterfaceBinding {
-    const { module, pins } = target.node;
+    const { id: moduleId, module, pins } = target.node;
     const override = target.overrides?.get(interfaceName);
     if (override === undefined && module.implements.includes(interfaceName)) {
       return { provider: moduleId, reason: "implements" };
@@ -507,7 +484,7 @@ class BindingGraphBuilder {
     interfaceName: string,
     connection: BindingConnection,
   ): string {
-    return this.keyOf(node.id, interfaceName, {
+    return this.keyOf(interfaceName, {
       node,
       scope: new Map(),
       keys: new Map(),

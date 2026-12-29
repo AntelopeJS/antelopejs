@@ -200,7 +200,6 @@ describe("ModuleLifecycle", () => {
       thrown = error;
     }
 
-    expect(thrown).to.be.instanceOf(AggregateError);
     assert.ok(thrown instanceof AggregateError);
     expect(thrown.errors).to.have.length(2);
     expect(lifecycle.state).to.equal(ModuleState.Active);

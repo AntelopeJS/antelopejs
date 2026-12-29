@@ -5,9 +5,13 @@ import {
 } from "@antelopejs/interface-core";
 import { Logging } from "@antelopejs/interface-core/logging";
 import Module from "node:module";
-import path from "node:path";
 import type {} from "../../node-module-internals";
-import { isFunction, isObject, isObjectOrArray } from "../../utils";
+import {
+  createLoadedFileMatcher,
+  isFunction,
+  isObject,
+  isObjectOrArray,
+} from "../../utils";
 
 const Logger = new Logging.Channel("loader");
 
@@ -142,15 +146,6 @@ export function neutralizeInterfaceAsyncProxies(
   });
 }
 
-function isWithin(filePath: string, dirPath: string): boolean {
-  const normalizedDir = path.resolve(dirPath);
-  const normalizedFile = path.resolve(filePath);
-  if (normalizedFile === normalizedDir) {
-    return true;
-  }
-  return normalizedFile.startsWith(normalizedDir + path.sep);
-}
-
 /**
  * Makes every async proxy of an interface package reject instead of waiting.
  *
@@ -164,9 +159,10 @@ export function neutralizeInterfacePackage(
   reason: string = NO_PROVIDER_REASON,
 ): void {
   const cache = Module._cache;
+  const isInPackage = createLoadedFileMatcher(packageRoot);
   const seen = new WeakSet<object>();
   for (const filename of Object.keys(cache)) {
-    if (!isWithin(filename, packageRoot)) {
+    if (!isInPackage(filename)) {
       continue;
     }
     walk(cache[filename], { interfaceName, reason, seen });

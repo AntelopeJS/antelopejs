@@ -42,7 +42,7 @@ function interfaces(): Map<string, BindingInterface> {
   return new Map(
     Object.entries(INTERFACES).map(([name, dependencies]) => [
       name,
-      { name, dependencies },
+      { dependencies },
     ]),
   );
 }
@@ -65,7 +65,6 @@ function modules(
     Object.entries(specs).map(([id, spec]) => [
       id,
       {
-        id,
         implements: spec.implements ?? [],
         disabledExports: new Set(spec.disabled),
         uses: spec.uses ?? [],

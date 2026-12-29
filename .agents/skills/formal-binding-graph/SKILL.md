@@ -15,7 +15,7 @@ Use Node 24 from `.nvmrc` and install the pinned lockfile dependencies. From the
 TERM=xterm-256color FC_SEED=20261116 pnpm exec mocha --require ts-node/register --require test/setup.ts test/core/resolution/binding-graph.properties.test.ts test/integration/interface-binding.properties.test.ts --exit
 ```
 
-Expect `3 passing`: the graph property, the unprovided cycle example, and the launched-project property. All of them also run in `pnpm test`.
+Expect `2 passing`: the graph property and the launched-project property. All of them also run in `pnpm test`.
 Change `FC_SEED` to explore another sample. Keep the failing seed and printed counterexample when reporting a failure. The same seed reproduces the same generation and shrinking with the pinned dependency version.
 
 ## Judge the result
@@ -53,7 +53,7 @@ Each fix was removed alone from a scratch copy of the code, then the properties 
 | #489, disabled export keeps its own instance (run on its parent commit) | Property 2: `i0@m2` is not private. |
 | #491, an undeclared import of a private interface finds it unprovided (parent commit) | Property 4: every instance of `i0` is private. |
 | #492, `selected` from the binding (its `src` diff reversed) | The launched-project property: a module that disables its export, beside a provider and a consumer, reports the wrong connections. |
-| #495, a provider-less cycle is an error (its `src` diff reversed) | The cycle example and property 4 fail with `Maximum call stack size exceeded`. |
+| #495, a provider-less cycle is an error (its `src` diff reversed) | Property 4 fails with `Maximum call stack size exceeded`. |
 | #496, an implementer's connection to another provider (its `src` diff reversed) | Property 3 in the graph property, and the launched-project property. |
 
 ## Bounds and exclusions

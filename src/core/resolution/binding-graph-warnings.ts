@@ -39,36 +39,20 @@ function pinTargets(view: BindingWarningView, moduleId: string): string[] {
   return roots.size > 0 ? [...roots].sort() : [moduleId];
 }
 
-function ambiguousDefault(
-  view: BindingWarningView,
-  interfaceName: string,
-  binding: InterfaceBinding,
-): string | undefined {
-  const ambiguous =
-    binding.reason === "default" &&
-    view.providers.providersOf(interfaceName).length > 1 &&
-    view.providers.defaultCandidates(interfaceName).length > 1;
-  return ambiguous ? view.providers.defaultProvider(interfaceName) : undefined;
-}
-
 function ambiguityWarning(
   view: BindingWarningView,
   moduleId: string,
   interfaceName: string,
   chosen: string,
 ): string {
-  const providers = view.providers.providersOf(interfaceName);
   return describeAmbiguousDefault({
     moduleId,
     interfaceName,
     chosen,
-    providers,
-    priorities: new Map(
-      providers.map((provider) => [
-        provider,
-        view.providers.priorityOf(provider, interfaceName),
-      ]),
-    ),
+    providers: view.providers.providersOf(interfaceName).map((id) => ({
+      id,
+      priority: view.providers.priorityOf(id, interfaceName),
+    })),
     pinTargets: pinTargets(view, moduleId),
   });
 }
@@ -76,12 +60,13 @@ function ambiguityWarning(
 /** Modules bound to a default that ties with another provider. */
 export function collectAmbiguityWarnings(view: BindingWarningView): string[] {
   return [...view.scopes].flatMap(([moduleId, scope]) =>
-    [...scope].flatMap(([interfaceName, binding]) => {
-      const chosen = ambiguousDefault(view, interfaceName, binding);
-      return chosen === undefined
-        ? []
-        : [ambiguityWarning(view, moduleId, interfaceName, chosen)];
-    }),
+    [...scope].flatMap(([interfaceName, binding]) =>
+      binding.reason === "default" &&
+      binding.provider !== undefined &&
+      view.providers.defaultCandidates(interfaceName).length > 1
+        ? [ambiguityWarning(view, moduleId, interfaceName, binding.provider)]
+        : [],
+    ),
   );
 }
 

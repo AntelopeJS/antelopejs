@@ -170,7 +170,6 @@ describe("runtime module-loading", () => {
       },
     );
 
-    expect(caught).to.be.instanceOf(CliError);
     assert.ok(caught instanceof CliError);
     expect(caught.problem).to.deep.equal({
       title: "Could not load 2 of 3 modules",
