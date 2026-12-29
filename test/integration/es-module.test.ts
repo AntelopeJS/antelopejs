@@ -2,6 +2,7 @@ import { ReloadModule } from "@antelopejs/interface-core/modules";
 import { expect } from "chai";
 import assert from "node:assert/strict";
 import path from "node:path";
+import { inspect } from "node:util";
 
 import { type AntelopeRuntime, createRuntime } from "../../src";
 import {
@@ -16,6 +17,28 @@ import { cleanupTempDir, makeTempDir } from "../helpers/temp";
 
 const SEEN_KEY = "__antelopeESModuleSeen";
 const ES_MODULE = { type: "module" };
+
+/** ES modules that call `Ping`, by how they load its interface. */
+const CONSUMERS = [
+  [
+    "a static import",
+    `import { Ping } from "${PING_INTERFACE}";
+export const start = async () => { globalThis.${SEEN_KEY}.push(Ping()); };`,
+  ],
+  [
+    "a dynamic import",
+    `export const start = async () => {
+  const { Ping } = await import("${PING_INTERFACE}");
+  globalThis.${SEEN_KEY}.push(Ping());
+};`,
+  ],
+  [
+    "createRequire",
+    `import { createRequire } from "node:module";
+const { Ping } = createRequire(import.meta.url)("${PING_INTERFACE}");
+export const start = async () => { globalThis.${SEEN_KEY}.push(Ping()); };`,
+  ],
+] as const;
 
 /**
  * Where the modules of a test live: ts-node, which runs the tests, refuses to
@@ -63,27 +86,35 @@ describe("ES module files of a module", () => {
     cleanupTempDir(root);
   });
 
-  it("reach the provider of an interface they hold a nested copy of", async function () {
-    if (process.versions.bun) this.skip();
-    const consumer = `import { Ping } from "${PING_INTERFACE}";
-export const start = () => { globalThis.${SEEN_KEY}.push(Ping()); };`;
-    writeModules({
-      ...pingProvider("p", "pong"),
-      ...nestedIn("p", PING_INTERFACE_FILES),
-      ...moduleFiles("consumer", consumer, {
-        ...ES_MODULE,
-        dependencies: { [PING_INTERFACE]: "^1.0.0" },
-      }),
-      ...nestedIn("consumer", PING_INTERFACE_FILES),
-    });
-    runtime = embed("p", "consumer");
-    await runtime.start();
+  for (const [loader, source] of CONSUMERS) {
+    const isRefused = process.versions.bun && loader !== "createRequire";
+    it(`never wait on a nested copy of an interface loaded with ${loader}`, async () => {
+      writeModules({
+        ...pingProvider("p", "pong"),
+        ...nestedIn("p", PING_INTERFACE_FILES),
+        ...moduleFiles("consumer", source, {
+          ...ES_MODULE,
+          dependencies: { [PING_INTERFACE]: "^1.0.0" },
+        }),
+        ...nestedIn("consumer", PING_INTERFACE_FILES),
+      });
+      runtime = embed("p", "consumer");
+      if (isRefused) {
+        await assert.rejects(runtime.start(), (error) =>
+          /cannot import '@fixture\/ping' on Bun.*createRequire/.test(
+            inspect(error),
+          ),
+        );
+        return;
+      }
+      await runtime.start();
 
-    const waiting = new Promise((resolve) =>
-      setTimeout(resolve, 1000, "no answer"),
-    );
-    expect(await Promise.race([seen[0], waiting])).to.equal("pong");
-  });
+      const waiting = new Promise((resolve) =>
+        setTimeout(resolve, 1000, "no answer"),
+      );
+      expect(await Promise.race([seen[0], waiting])).to.equal("pong");
+    });
+  }
 
   for (const [loader, entry, manifest] of [
     ["import", 'import version from "./version.mjs";', ES_MODULE],
