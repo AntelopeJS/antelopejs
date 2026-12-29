@@ -280,7 +280,7 @@ export const prepareFromRefreshedArtifact: ProjectPreparer = async (
   env,
 ) => {
   const fs = new NodeFileSystem();
-  const { artifact, readAgain, missingOptionalModules } =
+  const { artifact, readAgain, missingOptionalModules, warnings } =
     await readRefreshedBuild(projectFolder, env, fs);
 
   return prepareFromBuiltArtifact(
@@ -289,6 +289,7 @@ export const prepareFromRefreshedArtifact: ProjectPreparer = async (
     projectFolder,
     fs,
     async (artifact) => {
+      warnings.forEach((warning) => Logger.Warn(warning));
       for (const id of missingOptionalModules(artifact)) {
         Logger.Warn(
           `Optional module ${id} is not in the build; starting without it. Run 'ajs project build' to add it.`,

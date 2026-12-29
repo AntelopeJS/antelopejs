@@ -28,8 +28,8 @@ export const GetUser = InterfaceFunction<(id: string) => User>();
 
 // 2. Implementing module requires the interface and attaches onto it
 import { ImplementInterface } from "@antelopejs/interface-core";
-import * as UserInterface from "@antelopejs/interface-user";
-ImplementInterface(UserInterface, { GetUser: (id) => db.find(id) });
+import { GetUser } from "@antelopejs/interface-user";
+ImplementInterface({ GetUser }, { GetUser: (id) => db.find(id) });
 
 // Consumer requires the same interface and calls through the proxy
 const user = await GetUser("42");   // queued until an implementation attaches

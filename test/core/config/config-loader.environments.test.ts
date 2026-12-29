@@ -145,3 +145,59 @@ describe("ConfigLoader on environments, overrides and module files", () => {
     });
   });
 });
+
+describe("ConfigLoader on a version an environment gives a module", () => {
+  afterEach(() => sinon.restore());
+
+  it("warns when the module has no package source, which has none to replace", async () => {
+    const local = { type: "local", path: "./api" } as const;
+    const git = { type: "git", remote: "https://example.com/api.git" } as const;
+    const packaged = { type: "package", package: "api", version: "1" } as const;
+    const bump = { version: "2.0.0" };
+    const production = {
+      local: bump,
+      git: bump,
+      packaged: bump,
+      moved: { source: packaged, ...bump },
+      shorthand: bump,
+      disabled: { disabled: true, ...bump },
+      added: bump,
+    };
+    sinon.stub(tsConfigFile, "loadTsConfigFile").resolves({
+      name: "app",
+      modules: {
+        local: { source: local },
+        git: { source: git },
+        packaged: { source: packaged },
+        moved: { source: local },
+        shorthand: "1.0.0",
+        disabled: { source: local },
+        other: { source: local },
+      },
+      environments: {
+        production: { modules: production },
+        staging: { modules: { other: bump } },
+      },
+    });
+    const fs = new InMemoryFileSystem();
+    await fs.writeFile("/project/antelope.config.ts", "");
+    const warnings: string[] = [];
+    const { modules } = await new ConfigLoader(fs).load(
+      "/project",
+      "production",
+      undefined,
+      undefined,
+      (warning) => warnings.push(warning),
+    );
+
+    const reported = /'(\w+)' sets .* module '(\w+)'.* a '(\w+)' source, and/;
+    expect(
+      warnings.map((warning) => reported.exec(warning)?.slice(1)),
+    ).to.deep.equal([
+      ["production", "local", "local"],
+      ["production", "git", "git"],
+    ]);
+    expect(modules.git.source).to.deep.equal(git);
+    expect(modules.moved.source).to.include(packaged);
+  });
+});

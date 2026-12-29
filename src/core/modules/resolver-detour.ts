@@ -1,8 +1,8 @@
-import Module, { type ModuleHooks } from "node:module";
+import Module from "node:module";
 import path from "node:path";
 
 import type {} from "../../node-module-internals";
-import { installImportHook } from "./import-hook";
+import { type ImportHook, installImportHook } from "./import-hook";
 import {
   installLoaderHook,
   type LoaderHook,
@@ -24,7 +24,7 @@ class ResolverDetourCoordinator {
   private originalResolver?: ModuleResolver;
   private installedResolver?: ModuleResolver;
   private loaderHook?: LoaderHook;
-  private importHook?: ModuleHooks;
+  private importHook?: ImportHook;
 
   attach(owner: symbol, resolver: Resolver): boolean {
     if (this.leases.some((lease) => lease.owner === owner)) {

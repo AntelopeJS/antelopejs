@@ -1,3 +1,4 @@
+import { Logging } from "@antelopejs/interface-core/logging";
 import path from "node:path";
 
 import { NodeFileSystem } from "../filesystem";
@@ -11,6 +12,8 @@ import {
   hashRestartFiles,
   listDeclaredLocalModules,
 } from "./watch/project-watch";
+
+const Logger = new Logging.Channel("loader");
 
 /**
  * Prepare a project from its live `antelope.config.ts`, resolving and
@@ -26,7 +29,10 @@ export async function prepareFromConfig(
     projectFolder,
     new NodeFileSystem(),
   );
-  const { fs, normalizedConfig } = await loadProjectConfig(projectFolder, env);
+  const { fs, normalizedConfig, warnings } = await loadProjectConfig(
+    projectFolder,
+    env,
+  );
   const loadContext = memoizeLoaderContext(() =>
     createLoaderContext(normalizedConfig, fs),
   );
@@ -37,7 +43,7 @@ export async function prepareFromConfig(
     dev: true,
     logging: normalizedConfig.logging,
     loadContext,
-    verify: async () => {},
+    verify: async () => warnings.forEach((warning) => Logger.Warn(warning)),
     startUpdateCheck: async (stopping) => {
       startOutdatedModulesCheck(normalizedConfig.modules, stopping);
     },

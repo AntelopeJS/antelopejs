@@ -78,6 +78,36 @@ function withMergeableModules(
   };
 }
 
+function findEnvironment(
+  { environments }: AntelopeConfig,
+  name: string | undefined,
+): Partial<AntelopeConfig> | undefined {
+  return name && environments && Object.hasOwn(environments, name)
+    ? environments[name]
+    : undefined;
+}
+
+/**
+ * A warning for each version `environment` gives a module that loads from
+ * another source than a package: such a source has no version to replace.
+ */
+function ignoredVersionWarnings(
+  name: string,
+  environment: Partial<AntelopeConfig>,
+  { modules = {} }: AntelopeConfig,
+): string[] {
+  return Object.entries(environment.modules ?? {}).flatMap(([id, change]) => {
+    const entry: string | ModuleEntryConfig = modules[id];
+    if (isString(change) || !change.version || isString(entry)) {
+      return [];
+    }
+    const type = entry.source?.type ?? "package";
+    return type === "package" || entry.disabled
+      ? []
+      : `Environment '${name}' sets version '${change.version}' of module '${id}', which is ignored: the module has a '${type}' source, and only a 'package' source has a version. Remove the version, or give the module a 'package' source in that environment.`;
+  });
+}
+
 /** The texts of a variable mapped to `disabled` that leave a module enabled. */
 const KEPT_ENABLED = new Set<string | undefined>([undefined, "false"]);
 
@@ -145,13 +175,15 @@ export class ConfigLoader {
 
   /**
    * Resolves the project configuration for `environment`, with the
-   * `envOverrides` it declares read through `variables`.
+   * `envOverrides` it declares read through `variables`. Calls `warn` for
+   * each module version of the environment that is ignored.
    */
   async load(
     projectFolder: string,
     environment?: string,
     configPath?: string,
     variables: OverrideReader = readProcessEnv,
+    warn: (warning: string) => void = () => {},
   ): Promise<LoadedConfig> {
     const rawConfig = await this.loadConfigSource(
       projectFolder,
@@ -160,16 +192,14 @@ export class ConfigLoader {
     );
 
     let config = { ...rawConfig };
-    const environmentConfig =
-      environment &&
-      rawConfig.environments &&
-      Object.hasOwn(rawConfig.environments, environment)
-        ? rawConfig.environments[environment]
-        : undefined;
-    if (environmentConfig) {
+    const environmentConfig = findEnvironment(rawConfig, environment);
+    if (environment && environmentConfig) {
       config = mergeDeep(
         withMergeableModules(config, environmentConfig),
         environmentConfig,
+      );
+      ignoredVersionWarnings(environment, environmentConfig, config).forEach(
+        (warning) => warn(warning),
       );
     }
 
