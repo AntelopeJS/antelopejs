@@ -222,7 +222,7 @@ export async function loadInterfacesFromGit(
  * on purpose. They are left out through a sparse checkout, so files the target
  * directory already holds at these paths are kept.
  */
-export const SCAFFOLD_EXCLUDED_PATHS = [
+const SCAFFOLD_EXCLUDED_PATHS = [
   ".agents",
   ".claude/skills",
   ".github/workflows/module-locks.yml",
