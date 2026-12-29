@@ -8,11 +8,7 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "strict": true,
-    "types": [
-      "node"
-    ],
+    "types": ["node"]
   },
-  "include": [
-    "*.mjs"
-  ]
+  "include": ["formal-*/*.mjs"]
 }

@@ -46,8 +46,6 @@ docs:
 node .agents/skills/verify-antelopejs/bin/verify-ajs.mts journey "$RUN" project-init [journey-id...]
 ```
 
-Each journey's steps, checks and evidence are in `bin/journeys/` and under `$RUN/evidence/project-init/<journey>/`.
-
 ## Gotchas
 
 - The workspace template (`fixtures/template-verify-workspace`) stands in for DMS Adonis: its workspace package `demo` builds with a `verify-clean` binary from a `file:` dependency, as DMS Adonis builds with `rimraf`, and its `antelopejs-sync` is a stand-in that needs a git repository and reports drift in the same words as the real tool, so nothing reaches the registry.

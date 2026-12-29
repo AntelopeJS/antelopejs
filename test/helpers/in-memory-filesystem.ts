@@ -38,25 +38,10 @@ export class InMemoryFileSystem implements IFileSystem {
   private getParent(
     filePath: string,
   ): { parent: MemoryNode; name: string } | undefined {
-    const parts = pathParts(filePath);
-    const name = parts.pop();
-    if (!name) {
-      return undefined;
-    }
-
-    let current = this.root;
-    for (const part of parts) {
-      if (current.type !== "directory" || !current.children) {
-        return undefined;
-      }
-      const child = current.children.get(part);
-      if (!child) {
-        return undefined;
-      }
-      current = child;
-    }
-
-    return { parent: current, name };
+    const resolved = path.resolve(path.sep, filePath);
+    const name = path.basename(resolved);
+    const parent = this.getNode(path.dirname(resolved));
+    return name && parent ? { parent, name } : undefined;
   }
 
   async readFile(filePath: string): Promise<Buffer> {

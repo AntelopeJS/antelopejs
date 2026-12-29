@@ -13,6 +13,7 @@ import {
   processClaimModule as processClaim,
   type ShutdownManager,
 } from "../../src/core/runtime";
+import { readMarker, stopProjects, waitFor } from "../helpers/watch-project";
 
 const VALUE_VARIABLE_PREFIX = "AJS_ENV_RELOAD_VALUE_";
 const MARKER_TIMEOUT_MS = 8000;
@@ -28,25 +29,8 @@ exports.stop = () => {};
 exports.destroy = () => {};
 `;
 
-async function readMarker(markerPath: string): Promise<string | undefined> {
-  try {
-    return await fs.readFile(markerPath, "utf-8");
-  } catch {
-    return undefined;
-  }
-}
-
 async function waitForMarker(markerPath: string, value: string): Promise<void> {
-  const deadline = Date.now() + MARKER_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    if ((await readMarker(markerPath)) === value) {
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, MARKER_POLL_MS));
-  }
-  throw new Error(
-    `Marker is ${await readMarker(markerPath)}, expected ${value}`,
-  );
+  await waitFor(async () => (await readMarker(markerPath)) === value);
 }
 
 interface EnvProject {
@@ -105,31 +89,6 @@ async function waitForNextLaunch(
   throw new Error("No restart claimed the process");
 }
 
-async function waitUntil(condition: () => boolean): Promise<void> {
-  const deadline = Date.now() + MARKER_TIMEOUT_MS;
-  while (!condition()) {
-    if (Date.now() >= deadline) {
-      throw new Error("Condition not met in time");
-    }
-    await new Promise((resolve) => setTimeout(resolve, MARKER_POLL_MS));
-  }
-}
-
-/**
- * Stops the project, then any project a restart launches once the one it
- * replaces has stopped: a restart under way when the test ends would otherwise
- * keep running into the next test.
- */
-async function stopProjects(): Promise<void> {
-  for (
-    let running = getActiveShutdownManager();
-    running;
-    running = getActiveShutdownManager()
-  ) {
-    await running.shutdown();
-  }
-}
-
 describe("project .env in watch mode", () => {
   let projectFolder: string;
 
@@ -170,7 +129,7 @@ describe("project .env in watch mode", () => {
     const exit = sinon.stub(process, "exit");
     try {
       await fs.writeFile(configPath, "export default { modules: {");
-      await waitUntil(() => logged.called);
+      await waitFor(() => logged.called);
       expect(getActiveShutdownManager()).to.equal(running);
 
       await fs.writeFile(configPath, valid.replace("unset", "repaired"));
@@ -249,7 +208,7 @@ export default async () => {
     const lookups = sinon.spy(processClaim, "getActiveShutdownManager");
     running.register(async () => {
       await fs.writeFile(envPath, `${valueVariable(projectFolder)}=late\n`);
-      await waitUntil(() => lookups.called);
+      await waitFor(() => lookups.called);
     }, SHUTDOWN_PRIORITY_FIRST);
     try {
       await running.shutdown();
@@ -325,12 +284,12 @@ describe("a restart whose modules fail in watch mode", () => {
 
   async function saveFailing(config: string): Promise<ShutdownManager> {
     await fs.writeFile(project.configPath, config);
-    await waitUntil(() =>
+    await waitFor(() =>
       failures.logged.args.some(([message]) =>
         String(message).includes("waits for the next one"),
       ),
     );
-    await waitUntil(() => getActiveShutdownManager() !== undefined);
+    await waitFor(() => getActiveShutdownManager() !== undefined);
     const waiting = getActiveShutdownManager();
     assert.ok(waiting);
     return waiting;

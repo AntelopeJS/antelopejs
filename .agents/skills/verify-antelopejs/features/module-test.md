@@ -30,5 +30,3 @@ docs:
 ```bash
 node .agents/skills/verify-antelopejs/bin/verify-ajs.mts journey "$RUN" module-test [journey-id...]
 ```
-
-Each journey's steps, checks and evidence are in `bin/journeys/` and under `$RUN/evidence/module-test/<journey>/`.

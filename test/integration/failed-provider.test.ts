@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 
 import launch from "../../src";
+import { flattenErrors } from "../helpers/flatten-errors";
 import { COMPILE_ONCE } from "../helpers/typescript-child";
 
 const CLI_ENTRY = path.resolve(__dirname, "../../src/core/cli/index.ts");
@@ -159,15 +160,6 @@ exports.construct = () =>
   );
 
   return projectFolder;
-}
-
-function flattenErrors(error: Error): string[] {
-  if (error instanceof AggregateError) {
-    return error.errors.flatMap((nested) =>
-      nested instanceof Error ? flattenErrors(nested) : [String(nested)],
-    );
-  }
-  return [String(error)];
 }
 
 function runCli(projectFolder: string): Promise<ProcessResult> {

@@ -33,14 +33,3 @@ const FEATURES = {
 
 /** Every feature of the map with its journeys. */
 export const FEATURE_JOURNEYS = new Map<string, Journey[]>(Object.entries(FEATURES));
-
-const SERIAL: readonly (readonly [keyof typeof FEATURES, string])[] = [];
-
-/**
- * The features whose journeys must run one after another, each with the
- * reason. A journey of any other feature may run at the same time as any other
- * journey: it owns its HOME, work folder, evidence folder and ports, and reads
- * nothing another journey leaves. A feature belongs here only when one of its
- * journeys does read what an earlier one left.
- */
-export const SERIAL_FEATURES: ReadonlyMap<string, string> = new Map(SERIAL);

@@ -7,20 +7,10 @@ import os from "node:os";
 import path from "node:path";
 
 import launch, { build } from "../../src";
-import { getActiveShutdownManager } from "../../src/core/runtime";
+import { stopProjects } from "../helpers/watch-project";
 
 const DEBUG_LEVEL = 10;
 const VARIABLE = "AJS_PROJECT_ENV_LOGGING_TEST";
-
-async function stopProjects(): Promise<void> {
-  for (
-    let running = getActiveShutdownManager();
-    running;
-    running = getActiveShutdownManager()
-  ) {
-    await running.shutdown();
-  }
-}
 
 describe("project .env names at startup", () => {
   let projectFolder: string;

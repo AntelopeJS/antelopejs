@@ -23,8 +23,6 @@ The fixed journey every run drives, whatever the diff touches: create a project 
 node .agents/skills/verify-antelopejs/bin/verify-ajs.mts journey "$RUN" smoke [journey-id...]
 ```
 
-Each journey's steps, checks and evidence are in `bin/journeys/` and under `$RUN/evidence/smoke/<journey>/`.
-
 ## Gotchas
 
 - The smoke feature covers no glob: it runs for every diff, so it never marks a file as mapped.

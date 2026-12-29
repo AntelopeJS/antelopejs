@@ -37,8 +37,6 @@ The root of `ajs`: version, help, command routing, exit codes and the output fla
 node .agents/skills/verify-antelopejs/bin/verify-ajs.mts journey "$RUN" cli-shell [journey-id...]
 ```
 
-Each journey's steps, checks and evidence are in `bin/journeys/` and under `$RUN/evidence/cli-shell/<journey>/`.
-
 ## Gotchas
 
 - `src/core/output/**` is shared by every command; a change there runs this feature, and the verifier picks other features whose output it alters.

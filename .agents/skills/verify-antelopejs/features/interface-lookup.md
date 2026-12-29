@@ -26,8 +26,6 @@ The cache that `ajs project dev` and `ajs project build` fill is the source the 
 node .agents/skills/verify-antelopejs/bin/verify-ajs.mts journey "$RUN" interface-lookup [journey-id...]
 ```
 
-Each journey's steps, checks and evidence are in `bin/journeys/` and under `$RUN/evidence/interface-lookup/<journey>/`.
-
 ## Gotchas
 
 - The resolver is not part of this repository. The journey clones `https://github.com/AntelopeJS/agent-skills.git` once into `~/.cache/verify-antelopejs/agent-skills.git`, fetches `main` on each run, and reads the resolver from a worktree of that commit. Set `AJS_VERIFY_AGENT_SKILLS_REF` to another ref, such as the parent of agent-skills#76 (`1fd50e186^`), to see the journey fail on the resolver that read `.antelope/cache/<package>` without its version. The fetch needs the network; the lookups run with `--offline`.

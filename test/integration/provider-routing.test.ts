@@ -3,10 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import launch, { type ModuleManager } from "../../src";
-import {
-  createLoaderContext,
-  reloadWatchedModule,
-} from "../../src/core/runtime";
+import { reloadProjectModule } from "../helpers/reload-module";
 import {
   createCircularSubpathProject,
   createStandaloneCircularProject,
@@ -217,11 +214,7 @@ describe("provider-aware runtime", () => {
         project.consumerAIndex,
         consumerSource("consumer-reloaded"),
       );
-      const context = await createLoaderContext({
-        projectFolder: project.folder,
-        cacheFolder: path.join(project.folder, ".cache"),
-      });
-      await reloadWatchedModule(manager, "consumer-a", context);
+      await reloadProjectModule(manager, project.folder, "consumer-a");
       expect(routingResults()["consumer-reloaded"]).to.include({
         value: "b",
         module: "provider-b",
@@ -245,11 +238,7 @@ describe("provider-aware runtime", () => {
       assert.ok(providerClasses);
       expect(providerClasses).to.have.length(3);
       expect(new Set(providerClasses).size).to.equal(2);
-      expect(providerClasses[2]).to.equal(
-        providerClasses.find(
-          (value, index) => index < 2 && value === providerClasses[2],
-        ),
-      );
+      expect(providerClasses.slice(0, 2)).to.include(providerClasses[2]);
       expect(routingResults()["consumer-a"]).to.include({
         hasCanonicalClassIdentity: true,
         providerMetadata: "canonical",

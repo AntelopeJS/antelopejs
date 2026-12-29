@@ -34,8 +34,6 @@ docs:
 node .agents/skills/verify-antelopejs/bin/verify-ajs.mts journey "$RUN" plugins [journey-id...]
 ```
 
-Each journey's steps, checks and evidence are in `bin/journeys/` and under `$RUN/evidence/plugins/<journey>/`.
-
 ## Gotchas
 
 - Installing a missing plugin and a real global `update` need the network and a global prefix; report them under Not verified when `plugin.ts` or `update.ts` changes.

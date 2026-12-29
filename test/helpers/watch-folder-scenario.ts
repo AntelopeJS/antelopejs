@@ -9,7 +9,7 @@ import {
   WATCH_RETRY_DELAY_MS,
   WATCH_RETRY_LIMIT,
 } from "../../src/core/runtime";
-import { FolderWorld } from "./watch-folder-world";
+import { FolderWorld, isInside } from "./watch-folder-world";
 
 const project = path.resolve("/proj");
 const moduleRoot = path.join(project, "modules", "mod");
@@ -127,10 +127,6 @@ function populate(world: FolderWorld, target: FolderName): void {
       }
     }
   }
-}
-
-function isInside(candidate: string, folder: string): boolean {
-  return candidate === folder || candidate.startsWith(`${folder}${path.sep}`);
 }
 
 /** The folders a failure may hit: ancestors of every scanned root, which only `MissingFolders` watches. */

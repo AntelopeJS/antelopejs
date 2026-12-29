@@ -3,23 +3,8 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import launch, { ModuleManager } from "../../src";
-import type { JsonValue } from "../helpers/json";
+import { createModule, writeProjectConfig } from "../helpers/launch-project";
 
-async function createModule(folder: string, name: string) {
-  await fs.mkdir(folder, { recursive: true });
-  await fs.writeFile(
-    path.join(folder, "package.json"),
-    JSON.stringify({ name, version: "1.0.0", main: "index.js" }, null, 2),
-  );
-  await fs.writeFile(path.join(folder, "index.js"), "module.exports = {};");
-}
-
-async function writeProjectConfig(projectFolder: string, config: JsonValue) {
-  await fs.writeFile(
-    path.join(projectFolder, "antelope.config.ts"),
-    `export default ${JSON.stringify(config, null, 2)};\n`,
-  );
-}
 describe("Launch Function", () => {
   it("boots when a variable consumer serves an interface awaited during construct, so construction does not wait on the variable graph", async () => {
     const projectFolder = await fs.mkdtemp(

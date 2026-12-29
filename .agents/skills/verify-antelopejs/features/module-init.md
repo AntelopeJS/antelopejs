@@ -37,8 +37,6 @@ docs:
 node .agents/skills/verify-antelopejs/bin/verify-ajs.mts journey "$RUN" module-init [journey-id...]
 ```
 
-Each journey's steps, checks and evidence are in `bin/journeys/` and under `$RUN/evidence/module-init/<journey>/`.
-
 ## Gotchas
 
 - `--interfaces` needs interface folders in the manifest repository; the offline manifest has one, `greeter`.

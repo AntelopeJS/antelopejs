@@ -97,12 +97,7 @@ exports.destroy = () => {};
 function connectionPackages(): FixturePackage[] {
   return [
     { name: DATABASE, files: DATABASE_FILES },
-    {
-      name: DATA_API,
-      files: DATA_API_FILES,
-      dependencies: [DATABASE],
-      antelopeJs: { standalone: true },
-    },
+    { ...DATA_API_PACKAGE, antelopeJs: STANDALONE },
     {
       name: RUNNER,
       files: {

@@ -1,0 +1,5 @@
+{
+  "extends": "../../.agents/skills/tsconfig.json",
+  "include": ["formal-*/*.mjs"],
+  "antelopejs": { "editorOnly": true }
+}

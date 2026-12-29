@@ -5,7 +5,10 @@ import os from "node:os";
 import path from "node:path";
 
 import launch, { type ModuleManager } from "../../src";
-import type { JsonValue } from "../helpers/json";
+import {
+  linkInterfaceCoreDependency,
+  writeProjectConfig,
+} from "./provider-routing.fixtures";
 
 interface TestGlobals {
   [REGISTRATIONS_KEY]?: Array<[string, string]>;
@@ -56,20 +59,6 @@ exports.destroy = () => {};
 `;
 }
 
-async function linkInterfaceCore(folder: string): Promise<string> {
-  const interfaceCore = path.dirname(
-    require.resolve(`${CORE_INTERFACE_NAME}/package.json`),
-  );
-  const modules = path.join(folder, "node_modules");
-  await fs.mkdir(path.join(modules, "@antelopejs"), { recursive: true });
-  await fs.symlink(
-    interfaceCore,
-    path.join(modules, "@antelopejs", "interface-core"),
-    "dir",
-  );
-  return modules;
-}
-
 async function writeInterfacePackage(
   folder: string,
   name: string,
@@ -92,7 +81,7 @@ async function writeInterfacePackage(
   if (runtimeSource) {
     await fs.writeFile(path.join(interfaceFolder, "runtime.js"), runtimeSource);
   }
-  await linkInterfaceCore(interfaceFolder);
+  await linkInterfaceCoreDependency(interfaceFolder);
   return interfaceFolder;
 }
 
@@ -119,21 +108,11 @@ async function writeFixtureModule(
     }),
   );
   await fs.writeFile(path.join(moduleFolder, "index.js"), options.source);
-  const modules = await linkInterfaceCore(moduleFolder);
+  const modules = await linkInterfaceCoreDependency(moduleFolder);
   await fs.symlink(
     interfaceFolder,
     path.join(modules, options.interfaceName),
     "dir",
-  );
-}
-
-async function writeProjectConfig(
-  folder: string,
-  config: JsonValue,
-): Promise<void> {
-  await fs.writeFile(
-    path.join(folder, "antelope.config.ts"),
-    `export default ${JSON.stringify(config)};\n`,
   );
 }
 

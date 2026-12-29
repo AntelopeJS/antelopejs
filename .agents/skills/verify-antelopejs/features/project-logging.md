@@ -30,8 +30,6 @@ docs:
 node .agents/skills/verify-antelopejs/bin/verify-ajs.mts journey "$RUN" project-logging [journey-id...]
 ```
 
-Each journey's steps, checks and evidence are in `bin/journeys/` and under `$RUN/evidence/project-logging/<journey>/`.
-
 ## Gotchas
 
 - `show --json` merges the defaults, so a key the user never set still appears.

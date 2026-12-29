@@ -1,7 +1,7 @@
 import { chmodSync, readFileSync, symlinkSync } from "node:fs";
 import path from "node:path";
 
-import { equal, exitIs, fileHas, has, lacks } from "../lib/checks.mts";
+import { equal, exitFails, exitIs, fileHas, has, lacks } from "../lib/checks.mts";
 import { field, items, parseJson, textField } from "../lib/json.mts";
 import type { Journey, JourneyContext } from "../lib/journey.mts";
 import { REPO_DIR } from "../lib/run.mts";
@@ -148,14 +148,10 @@ export const pluginJourneys: Journey[] = [
       const update = await context.ajs("update", ["update"]);
       context.expect(update.folder, [exitIs(update, 1), has("stderr", update.stderr, /not installed globally/)]);
       const plugin = await context.ajs("update unknown plugin", ["update", "nope"]);
-      context.expect(plugin.folder, [exitFailsOrUsage(plugin)]);
+      context.expect(plugin.folder, [exitFails(plugin)]);
     },
   },
 ];
-
-function exitFailsOrUsage(result: { exitCode: number | null }) {
-  return { name: "non-zero exit code", pass: result.exitCode !== 0 && result.exitCode !== null, detail: `exit code ${result.exitCode}` };
-}
 
 /** The root of `ajs`: version, help, unknown commands and the output flags. */
 export const shellJourneys: Journey[] = [
