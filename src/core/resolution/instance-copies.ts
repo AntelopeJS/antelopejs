@@ -41,6 +41,11 @@ interface InstanceCopyOptions {
    * module does.
    */
   skippedFolder?: string;
+  /**
+   * Links the copy to the `node_modules` of the folder instead of copying
+   * them, so both evaluate the same dependencies.
+   */
+  sharesDependencies?: boolean;
 }
 
 /** What an instance copy could not keep inside itself. */
@@ -59,6 +64,7 @@ interface CopyContext {
   sourceRoot: string;
   destinationRoot: string;
   skippedFolder?: string;
+  sharesDependencies: boolean;
   followedLinks: string[];
 }
 
@@ -163,6 +169,23 @@ function copyDirectory(
   context.ancestors.delete(real);
 }
 
+function shareFolder(
+  source: string,
+  destination: string,
+  context: CopyContext,
+): boolean {
+  const target = realDirectory(source);
+  if (!target) {
+    return false;
+  }
+  try {
+    context.symlink(target, destination, "junction");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 type EntryKind = "directory" | "file" | "other";
 
 function entryKind(source: string): EntryKind | undefined {
@@ -182,6 +205,13 @@ function copyEntry(
   destination: string,
   context: CopyContext,
 ): void {
+  if (
+    context.sharesDependencies &&
+    path.basename(source) === NODE_MODULES &&
+    shareFolder(source, destination, context)
+  ) {
+    return;
+  }
   if (placeLink(source, destination, context)) {
     return;
   }
@@ -218,6 +248,7 @@ export function createInstanceCopy(
     link = linkSync,
     symlink = symlinkSync,
     skippedFolder,
+    sharesDependencies = false,
   }: InstanceCopyOptions = {},
 ): InstanceCopyReport {
   rmSync(destination, { recursive: true, force: true });
@@ -230,6 +261,7 @@ export function createInstanceCopy(
     sourceRoot: realDirectory(source) ?? path.resolve(source),
     destinationRoot: destination,
     skippedFolder: skippedFolder && realDirectory(skippedFolder),
+    sharesDependencies,
     followedLinks,
   });
   clearPathResolutionCache();
@@ -359,6 +391,14 @@ export class InstanceFolders {
         throw error;
       }
     }
+    return this.placeApart(source, create);
+  }
+
+  /**
+   * Calls `create` with a temporary folder from which a copy of `source`
+   * resolves the same dependencies as `source` does.
+   */
+  placeApart<Copy>(source: string, create: (folder: string) => Copy): Copy {
     const temporary =
       this.temporary.get(source) ?? createTemporaryInstances(source);
     this.temporary.set(source, temporary);

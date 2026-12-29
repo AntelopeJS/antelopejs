@@ -216,7 +216,10 @@ export async function destroyAll(this: ManagerContext): Promise<void> {
   );
   clearPathResolutionCache();
   this.evictModuleFiles(this.loaded.keys(), false);
-  evictInterfacePackageCopies(this.interfacePackagePlans);
+  evictInterfacePackageCopies(
+    this.interfacePackagePlans,
+    this.resolver.instances,
+  );
   this.isolation.releaseAll();
   this.resolver.releaseInstances();
   const errors = [...results.errors, ...this.clearManagedState()];

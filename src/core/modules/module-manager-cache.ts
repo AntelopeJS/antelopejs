@@ -11,6 +11,7 @@ import {
   normalizeExistingPath,
   type PathMatcher,
 } from "../../utils";
+import type { InterfaceInstances } from "../resolution";
 import { INTERFACE_CORE_PACKAGE } from "./module-manager-bindings";
 import {
   type InterfacePackagePlan,
@@ -178,10 +179,11 @@ export function belongsToInterfacePackageTree(
  * Drops every copy of the planned interface packages from the require cache,
  * the canonical one and each consumer's, so the next generation can choose its
  * canonical copy afresh. `@antelopejs/interface-core` stays: the core itself
- * implements it.
+ * implements it. So does a copy that another runtime of the process uses.
  */
 export function evictInterfacePackageCopies(
   plans: ReadonlyMap<string, InterfacePackagePlan>,
+  instances: InterfaceInstances,
 ): void {
   const packageRoots = [...plans]
     .filter(([packageName]) => packageName !== INTERFACE_CORE_PACKAGE)
@@ -191,6 +193,7 @@ export function evictInterfacePackageCopies(
         resolvedPackage ? [resolvedPackage] : [],
       ),
     ])
+    .filter(({ realRoot }) => !instances.isUsedElsewhere(realRoot))
     .flatMap(({ root, realRoot }) => [root, realRoot]);
   evictCachedFiles(createLoadedFileMatcher(...packageRoots));
 }
