@@ -246,22 +246,6 @@ function localModule(watchDir: string[]): Partial<AntelopeConfig> {
   };
 }
 
-/** The module entry `ajs project init` adds for a template's local module, a new object per call. */
-const initModule = (): Partial<AntelopeConfig> => ({
-  name: "app",
-  modules: {
-    app: {
-      source: {
-        type: "local",
-        path: ".",
-        watchDir: ["src"],
-        installCommand: ["npx tsc"],
-        reloadCommand: ["npx tsc"],
-      },
-    },
-  },
-});
-
 const CASES = {
   "a new project": { name: "my-project", modules: {} },
   "an array too wide for its line": localModule([LONG, "lib"]),
@@ -349,7 +333,7 @@ describe("antelope.config.ts written by the CLI", () => {
     const project = makeTempDir("ajs-config-layout-");
     try {
       await writeConfig(project, { name: "app", modules: {} });
-      await writeConfig(project, initModule());
+      await writeConfig(project, localModule(["src"]));
       const source = readText(path.join(project, "antelope.config.ts"));
       expect(firstDifference(source, oxfmt(source))).to.equal("");
     } finally {
@@ -366,7 +350,7 @@ describe("antelope.config.ts written by the CLI", () => {
         configPath,
         readText(configPath).replace("modules: {},", "modules: {\n  },"),
       );
-      await writeConfig(project, initModule());
+      await writeConfig(project, localModule(["src"]));
       const source = readText(configPath);
       expect(firstDifference(source, oxfmt(source))).to.equal("");
     } finally {

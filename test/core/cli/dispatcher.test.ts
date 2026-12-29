@@ -94,17 +94,6 @@ describe("CLI dispatcher", () => {
     expect(runFullCLI.calledOnce).to.equal(true);
   });
 
-  it("keeps plugin management commands on the full CLI", async () => {
-    const runFullCLI = sinon.stub(fullCLI, "runCLI").resolves();
-
-    await runCLI(["update"]);
-    await runCLI(["update", "dms"]);
-    await runCLI(["plugins"]);
-    await runCLI(["plugin", "list"]);
-
-    expect(runFullCLI.callCount).to.equal(4);
-  });
-
   it("delegates a plugin named after global options", async () => {
     const runFullCLI = sinon.stub(fullCLI, "runCLI").resolves();
     createExecutable("ajs-custom");

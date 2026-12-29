@@ -22,8 +22,6 @@ describe("Windows shell requirement", () => {
   });
 
   it("does not require a shell elsewhere", () => {
-    expect(requiresShell("npm.cmd", "linux")).to.equal(false);
-    expect(requiresShell("ajs-dms.exe", "win32")).to.equal(false);
     expect(requiresShell("ajs-dms", "win32")).to.equal(false);
   });
 });

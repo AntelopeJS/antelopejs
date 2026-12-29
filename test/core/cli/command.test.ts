@@ -1,6 +1,5 @@
 import { expect } from "chai";
 import { ChildProcess } from "node:child_process";
-import sinon from "sinon";
 
 import { expectInstanceOf, rejectionOf } from "./fixtures";
 
@@ -15,10 +14,6 @@ import {
 const FAILING_COMMAND = `node -e "console.log('partial'); console.error('oops'); process.exit(3)"`;
 
 describe("Command Execution", () => {
-  afterEach(() => {
-    sinon.restore();
-  });
-
   describe("ExecuteCMD spawn options", () => {
     it("adds CI to the caller environment", () => {
       const options = nonInteractiveOptions({
@@ -70,21 +65,18 @@ describe("Command Execution", () => {
     });
 
     it("rejects with an ExecError carrying the command, its output and exit code", async () => {
-      try {
-        await ExecuteCMD(FAILING_COMMAND, {});
-        expect.fail("Should have rejected");
-      } catch (failure) {
-        expectInstanceOf(failure, ExecError);
-        expect(failure.name).to.equal("ExecError");
-        expect(failure.command).to.equal(FAILING_COMMAND);
-        expect(failure.stdout.trim()).to.equal("partial");
-        expect(failure.stderr.trim()).to.equal("oops");
-        expect(failure.exitCode).to.equal(3);
-        expect(failure.output.trim()).to.equal("oops\npartial");
-        expect(failure.message).to.equal(
-          `Command '${FAILING_COMMAND}' failed with exit code 3`,
-        );
-      }
+      const failure = await rejectionOf(ExecuteCMD(FAILING_COMMAND, {}));
+
+      expectInstanceOf(failure, ExecError);
+      expect(failure.name).to.equal("ExecError");
+      expect(failure.command).to.equal(FAILING_COMMAND);
+      expect(failure.stdout.trim()).to.equal("partial");
+      expect(failure.stderr.trim()).to.equal("oops");
+      expect(failure.exitCode).to.equal(3);
+      expect(failure.output.trim()).to.equal("oops\npartial");
+      expect(failure.message).to.equal(
+        `Command '${FAILING_COMMAND}' failed with exit code 3`,
+      );
     });
 
     it("falls back to stdout when the command wrote nothing on stderr", () => {
@@ -99,13 +91,10 @@ describe("Command Execution", () => {
     });
 
     it("defaults the exit code to 1 when the command was killed", async () => {
-      try {
-        await ExecuteCMD("kill -TERM $$", {});
-        expect.fail("Should have rejected");
-      } catch (err) {
-        expectInstanceOf(err, ExecError);
-        expect(err.exitCode).to.equal(1);
-      }
+      const err = await rejectionOf(ExecuteCMD("kill -TERM $$", {}));
+
+      expectInstanceOf(err, ExecError);
+      expect(err.exitCode).to.equal(1);
     });
   });
 
@@ -121,14 +110,11 @@ describe("Command Execution", () => {
     });
 
     it("rejects with an ExecError naming the command and its exit code", async () => {
-      try {
-        await ExecuteFile("sh", ["-c", "exit 4"], {});
-        expect.fail("Should have rejected");
-      } catch (err) {
-        expectInstanceOf(err, ExecError);
-        expect(err.command).to.equal("sh -c exit 4");
-        expect(err.exitCode).to.equal(4);
-      }
+      const err = await rejectionOf(ExecuteFile("sh", ["-c", "exit 4"], {}));
+
+      expectInstanceOf(err, ExecError);
+      expect(err.command).to.equal("sh -c exit 4");
+      expect(err.exitCode).to.equal(4);
     });
 
     it("terminates the executable when the signal aborts", async () => {

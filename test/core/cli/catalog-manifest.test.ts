@@ -3,6 +3,7 @@ import * as fsPromises from "node:fs/promises";
 import path from "node:path";
 import sinon from "sinon";
 
+import { gitOperationsModule as gitOps } from "../../../src/cli";
 import {
   commandModule as command,
   remoteFolderName,
@@ -13,24 +14,12 @@ import { cleanupTempDir, makeTempDir, writeJson } from "../../helpers/temp";
 import type { JsonValue } from "../../helpers/json";
 
 const GIT_URL = "https://example.com/catalog.git";
-const COLD_LOAD_TIMEOUT_MS = 60000;
-
-async function loadGitOps() {
-  delete require.cache[require.resolve("../../../src/cli")];
-  delete require.cache[require.resolve("../../../src/utils")];
-  const entry = await import("../../../src/cli");
-  return entry.gitOperationsModule;
-}
 
 describe("catalog manifests read from a git catalog", () => {
   let homeDir: string;
   let restoreHome: () => void;
   let repoPath: string;
-
-  before(async function () {
-    this.timeout(COLD_LOAD_TIMEOUT_MS);
-    await import("../../../src/cli");
-  });
+  let executeFileStub: sinon.SinonStub;
 
   beforeEach(async () => {
     homeDir = makeTempDir("ajs-catalog-");
@@ -44,7 +33,7 @@ describe("catalog manifests read from a git catalog", () => {
     await fsPromises.mkdir(path.join(repoPath, "interfaces", "foo"), {
       recursive: true,
     });
-    sinon
+    executeFileStub = sinon
       .stub(command, "ExecuteFile")
       .resolves({ code: 0, stdout: "", stderr: "" });
   });
@@ -65,9 +54,34 @@ describe("catalog manifests read from a git catalog", () => {
 
   it("loads a catalog that lists only interfaces", async () => {
     writeCatalog({ interfaces: { "@scope/foo": "foo" } });
-    const gitOps = await loadGitOps();
     const manifest = await gitOps.loadManifestFromGit(GIT_URL);
     expect(manifest.interfaces).to.deep.equal({ "@scope/foo": "foo" });
+  });
+
+  it("loads requested interfaces and skips missing ones", async () => {
+    writeCatalog({ interfaces: {}, starredInterfaces: [], templates: [] });
+    writeInterface({
+      description: "foo",
+      package: "@antelopejs/foo",
+      modules: [],
+    });
+
+    const infos = await gitOps.loadInterfacesFromGit(GIT_URL, [
+      "foo",
+      "missing",
+    ]);
+
+    expect(Object.keys(infos)).to.deep.equal(["foo"]);
+    expect(infos.foo.name).to.equal("foo");
+  });
+
+  it("propagates a git command failure when loading the catalog", async () => {
+    const cloneError = new Error("git clone failed");
+    executeFileStub.rejects(cloneError);
+
+    expect(await rejectionOf(gitOps.loadManifestFromGit(GIT_URL))).to.equal(
+      cloneError,
+    );
   });
 
   it("refuses a template without a repository", async () => {
@@ -76,7 +90,6 @@ describe("catalog manifests read from a git catalog", () => {
       starredInterfaces: [],
       templates: [{ name: "Blank", branch: "main" }],
     });
-    const gitOps = await loadGitOps();
     const error = await rejectionOf(gitOps.loadManifestFromGit(GIT_URL));
     expect(error.message).to.match(
       /templates\[0\]\.repository must be a string/,
@@ -90,7 +103,6 @@ describe("catalog manifests read from a git catalog", () => {
       package: "@scope/foo",
       modules: [{ name: "foo-impl", source: { type: "svn" } }],
     });
-    const gitOps = await loadGitOps();
     const error = await rejectionOf(
       gitOps.loadInterfacesFromGit(GIT_URL, ["foo"]),
     );
@@ -100,7 +112,6 @@ describe("catalog manifests read from a git catalog", () => {
   it("reads an interface manifest that is not an object as one with no implementations", async () => {
     writeCatalog({ interfaces: {}, starredInterfaces: [], templates: [] });
     writeInterface(5);
-    const gitOps = await loadGitOps();
     const { foo } = await gitOps.loadInterfacesFromGit(GIT_URL, ["foo"]);
     expect(foo.manifest.modules ?? []).to.deep.equal([]);
   });

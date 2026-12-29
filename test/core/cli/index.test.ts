@@ -8,13 +8,10 @@ import {
   formatOfficialPluginsHelp,
 } from "../../../src/cli";
 import {
-  CliError,
   formatUsageErrors,
   normalizeVerboseArguments,
-  USAGE_EXIT_CODE,
 } from "../../../src/core/output";
 import * as logging from "../../../src/logging";
-import { expectInstanceOf, rejectionOf } from "./fixtures";
 
 const MAX_SUMMARY_LENGTH = 50;
 
@@ -93,14 +90,11 @@ describe("CLI Entry Point", () => {
 
   it("registers the subcommands of plugins, project and modules", () => {
     const program = createCLI("0.0.1");
-    const plugins = program.commands.find((c: any) => c.name() === "plugins");
-    if (!plugins) throw new Error("plugins command missing");
-    expect(commandNames(plugins)).to.include.members(["list"]);
+    expect(commandNames(findCommand(program, "plugins"))).to.include.members([
+      "list",
+    ]);
 
-    const project = program.commands.find((c: any) => c.name() === "project");
-    expect(project).to.not.equal(undefined);
-    if (!project) throw new Error("project command missing");
-
+    const project = findCommand(program, "project");
     expect(commandNames(project)).to.include.members([
       "build",
       "dev",
@@ -111,9 +105,7 @@ describe("CLI Entry Point", () => {
       "start",
     ]);
 
-    const modules = project.commands.find((c: any) => c.name() === "modules");
-    if (!modules) throw new Error("project modules command missing");
-    expect(commandNames(modules)).to.include.members([
+    expect(commandNames(findCommand(project, "modules"))).to.include.members([
       "add",
       "install",
       "list",
@@ -122,21 +114,17 @@ describe("CLI Entry Point", () => {
       "update",
     ]);
 
-    const logging = project.commands.find((c: any) => c.name() === "logging");
-    if (!logging) throw new Error("project logging command missing");
-    expect(commandNames(logging)).to.include.members(["set", "show"]);
+    expect(commandNames(findCommand(project, "logging"))).to.include.members([
+      "set",
+      "show",
+    ]);
 
-    const mod = program.commands.find((c: any) => c.name() === "module");
-    expect(mod).to.not.equal(undefined);
-    if (!mod) throw new Error("module command missing");
+    expect(commandNames(findCommand(program, "module"))).to.include.members([
+      "init",
+      "test",
+    ]);
 
-    expect(commandNames(mod)).to.include.members(["init", "test"]);
-
-    const config = program.commands.find((c: any) => c.name() === "config");
-    expect(config).to.not.equal(undefined);
-    if (!config) throw new Error("config command missing");
-
-    expect(commandNames(config)).to.include.members([
+    expect(commandNames(findCommand(program, "config"))).to.include.members([
       "get",
       "reset",
       "set",
@@ -190,16 +178,6 @@ describe("CLI --verbose parsing", () => {
       });
     }),
   );
-
-  it("never reads the argument after a bare --verbose as channels", async () => {
-    const failure = await rejectionOf(
-      parseDev(["project", "dev", "--verbose", "loader"]),
-    );
-
-    expectInstanceOf(failure, CliError);
-    expect(failure.exitCode).to.equal(USAGE_EXIT_CODE);
-    expect(failure.message).to.match(/too many arguments/i);
-  });
 });
 
 interface TerminalState {

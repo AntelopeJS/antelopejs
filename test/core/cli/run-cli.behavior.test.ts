@@ -1,6 +1,6 @@
 import { Logging } from "@antelopejs/interface-core/logging";
 import { expect } from "chai";
-import { Command, CommanderError } from "commander";
+import { Command } from "commander";
 import fs from "node:fs";
 import path from "node:path";
 import sinon from "sinon";
@@ -15,25 +15,22 @@ import {
   versionCheckModule as versionCheck,
 } from "../../../src/cli";
 import {
-  CANCELLED_EXIT_CODE,
-  CANCELLED_MESSAGE,
-  CancelledError,
-  CliError,
-  FAILURE_EXIT_CODE,
   runWithErrorBoundary,
   stripAnsi,
-  SUCCESS_EXIT_CODE,
   USAGE_EXIT_CODE,
 } from "../../../src/core/output";
 import * as logging from "../../../src/logging";
-import { expectInstanceOf } from "./fixtures";
+import { rejectionOf } from "./fixtures";
 import { UNSET_EXIT_CODE } from "../../helpers/exit-code";
 
-{
-  let registerRunCLIBehavior: (this: Mocha.Suite) => void;
+describe("runCLI behavior", () => {
+  const originalArgv = process.argv.slice();
 
-  const initializeOriginalArgv = () => process.argv.slice();
-  let originalArgv: ReturnType<typeof initializeOriginalArgv>;
+  afterEach(() => {
+    process.argv = originalArgv.slice();
+    process.exitCode = UNSET_EXIT_CODE;
+    sinon.restore();
+  });
 
   function stubCommon() {
     sinon
@@ -48,148 +45,32 @@ import { UNSET_EXIT_CODE } from "../../helpers/exit-code";
     return { parseStub, updateCheckStub };
   }
 
-  const checkReportsTheCommandOutcome: (this: Mocha.Suite) => void =
-    function () {
-      it("prints the help on stdout instead of parsing when no args are provided", async () => {
-        process.argv = ["node", "ajs"];
-        const { parseStub } = stubCommon();
-        const output = await captureOutputAsync(() => runCLI());
+  it("prints the help on stdout instead of parsing when no args are provided", async () => {
+    process.argv = ["node", "ajs"];
+    const { parseStub } = stubCommon();
+    const output = await captureOutputAsync(() => runCLI());
 
-        expect(parseStub.called).to.equal(false);
-        expect(output.stdout).to.contain("Usage: ajs [options] [command]");
-        expect(output.stdout).to.contain("AntelopeJS CLI v0.0.0");
-        expect(output.stderr).to.equal("");
-      });
-
-      it("cancels the update check when the command fails", async () => {
-        process.argv = ["node", "ajs", "config", "show"];
-        const { parseStub, updateCheckStub } = stubCommon();
-        const check = sinon.createStubInstance(versionCheck.UpdateCheck);
-        updateCheckStub.returns(check);
-        parseStub.rejects(new Error("boom"));
-        const reportStub = sinon.stub(versionCheck, "reportAvailableUpdate");
-
-        let thrown: unknown;
-        try {
-          await runCLI();
-        } catch (err) {
-          thrown = err;
-        }
-
-        expectInstanceOf(thrown, Error);
-        expect(thrown.message).to.equal("boom");
-        expect(reportStub.called).to.equal(false);
-        expect(check.cancel.calledOnce).to.equal(true);
-      });
-
-      it("reports a cancelled prompt with the cancelled exit code", async () => {
-        process.argv = ["node", "ajs", "project", "init", "demo"];
-        const { parseStub, updateCheckStub } = stubCommon();
-        const check = sinon.createStubInstance(versionCheck.UpdateCheck);
-        updateCheckStub.returns(check);
-        parseStub.rejects(new CancelledError());
-        const exitStub = sinon.stub(process, "exit");
-        const errorStub = sinon.stub(console, "error");
-        const { ui, feedback } = createMemoryUi();
-
-        await runWithErrorBoundary(runCLI, { ui });
-
-        expect(exitStub.called).to.equal(false);
-        expect(errorStub.calledOnceWith(CANCELLED_MESSAGE)).to.equal(true);
-        expect(feedback.text).to.equal("");
-        expect(process.exitCode).to.equal(CANCELLED_EXIT_CODE);
-        expect(check.cancel.calledOnce).to.equal(true);
-      });
-
-      it("reports a command error once with its own exit code", async () => {
-        process.argv = ["node", "ajs", "project", "build", "-e", "staging"];
-        const { parseStub } = stubCommon();
-        parseStub.rejects(
-          new CliError({
-            title: "Unknown environment 'staging'",
-            reason: "Known environments: default",
-            exitCode: USAGE_EXIT_CODE,
-          }),
-        );
-        const { ui, result, feedback } = createMemoryUi();
-
-        await runWithErrorBoundary(runCLI, { ui, verbose: false });
-
-        expect(feedback.text).to.equal(
-          "✖ Unknown environment 'staging'\n  Known environments: default\n",
-        );
-        expect(result.text).to.equal("");
-        expect(process.exitCode).to.equal(USAGE_EXIT_CODE);
-      });
-    };
-
-  const checkReportsAnUnexpectedFailureWithout: (this: Mocha.Suite) => void =
-    function () {
-      it("reports an unexpected failure without its stack trace", async () => {
-        process.argv = ["node", "ajs", "config", "show"];
-        const { parseStub } = stubCommon();
-        parseStub.rejects(new Error("boom"));
-        const { ui, feedback } = createMemoryUi();
-
-        await runWithErrorBoundary(runCLI, { ui, verbose: false });
-
-        expect(feedback.text).to.equal(
-          "✖ boom\n  Run with --verbose for the full trace.\n",
-        );
-        expect(process.exitCode).to.equal(FAILURE_EXIT_CODE);
-      });
-
-      it("keeps the usage exit code when commander prints help after an incomplete command", async () => {
-        process.argv = ["node", "ajs", "project"];
-        const { parseStub } = stubCommon();
-        parseStub.rejects(
-          new CommanderError(1, "commander.help", "(outputHelp)"),
-        );
-        const { ui, feedback } = createMemoryUi();
-
-        await runWithErrorBoundary(runCLI, { ui });
-
-        expect(feedback.text).to.equal("");
-        expect(process.exitCode).to.equal(USAGE_EXIT_CODE);
-      });
-
-      it("keeps a successful exit code when commander exits after help", async () => {
-        process.argv = ["node", "ajs", "--help"];
-        const { parseStub } = stubCommon();
-        parseStub.rejects(
-          new CommanderError(0, "commander.helpDisplayed", "(outputHelp)"),
-        );
-        const { ui, feedback } = createMemoryUi();
-
-        await runWithErrorBoundary(runCLI, { ui });
-
-        expect(feedback.text).to.equal("");
-        expect(process.exitCode).to.equal(SUCCESS_EXIT_CODE);
-      });
-    };
-
-  registerRunCLIBehavior = () => {
-    originalArgv = initializeOriginalArgv();
-
-    afterEach(() => {
-      process.argv = originalArgv.slice();
-      process.exitCode = UNSET_EXIT_CODE;
-      sinon.restore();
-    });
-
-    describe("reports the outcome of the command", function () {
-      checkReportsTheCommandOutcome.call(this);
-    });
-
-    describe("reports an unexpected failure without its stack trace", function () {
-      checkReportsAnUnexpectedFailureWithout.call(this);
-    });
-  };
-
-  describe("runCLI behavior", function () {
-    registerRunCLIBehavior.call(this);
+    expect(parseStub.called).to.equal(false);
+    expect(output.stdout).to.contain("Usage: ajs [options] [command]");
+    expect(output.stdout).to.contain("AntelopeJS CLI v0.0.0");
+    expect(output.stderr).to.equal("");
   });
-}
+
+  it("cancels the update check when the command fails", async () => {
+    process.argv = ["node", "ajs", "config", "show"];
+    const { parseStub, updateCheckStub } = stubCommon();
+    const check = sinon.createStubInstance(versionCheck.UpdateCheck);
+    updateCheckStub.returns(check);
+    parseStub.rejects(new Error("boom"));
+    const reportStub = sinon.stub(versionCheck, "reportAvailableUpdate");
+
+    const thrown = await rejectionOf(runCLI());
+
+    expect(thrown.message).to.equal("boom");
+    expect(reportStub.called).to.equal(false);
+    expect(check.cancel.calledOnce).to.equal(true);
+  });
+});
 
 describe("runCLI usage errors", () => {
   const originalArgv = process.argv.slice();

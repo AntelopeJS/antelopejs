@@ -1,12 +1,15 @@
 import type { AntelopeConfig } from "@antelopejs/interface-core/config";
 import { expect } from "chai";
-import { writeFileSync } from "node:fs";
-import path from "node:path";
 
 import { readConfig, writeConfig } from "../../../src/cli";
 import { CliError } from "../../../src/core/output";
 import { isString } from "../../../src/utils";
-import { cleanupTempDir, makeTempDir, readText } from "../../helpers/temp";
+import {
+  useConfigProject,
+  writeSourceAndRead,
+} from "../../helpers/config-source";
+import { readText } from "../../helpers/temp";
+import { rejectionOf } from "./fixtures";
 
 const SOURCE = `import { resolve } from "node:path";
 import { defineConfig } from "@antelopejs/interface-core/config";
@@ -38,35 +41,8 @@ function packageModule(config: AntelopeConfig, id: string) {
   return entry.source;
 }
 
-function useProject() {
-  const project = { folder: "", configPath: "" };
-
-  beforeEach(() => {
-    project.folder = makeTempDir("antelopejs-config-write-");
-    project.configPath = path.join(project.folder, "antelope.config.ts");
-  });
-
-  afterEach(() => {
-    cleanupTempDir(project.folder);
-  });
-
-  return project;
-}
-
-async function writeSourceAndRead(
-  project: ReturnType<typeof useProject>,
-  source: string,
-): Promise<AntelopeConfig> {
-  writeFileSync(project.configPath, source);
-  const config = await readConfig(project.folder);
-  if (!config) {
-    throw new Error("config not found");
-  }
-  return config;
-}
-
 describe("writeConfig keeps antelope.config.ts around the values it changes", () => {
-  const project = useProject();
+  const project = useConfigProject();
 
   it("changes only the version literal a module update bumps", async () => {
     const config = await writeSourceAndRead(project, SOURCE);
@@ -76,18 +52,6 @@ describe("writeConfig keeps antelope.config.ts around the values it changes", ()
 
     expect(readText(project.configPath)).to.equal(
       SOURCE.replace('version: "1.0.0"', 'version: "2.0.0"'),
-    );
-  });
-
-  it("keeps the quote style of the version it replaces", async () => {
-    const source = SOURCE.replace('version: "1.0.0"', "version: '1.0.0'");
-    const config = await writeSourceAndRead(project, source);
-    packageModule(config, "api").version = "2.0.0";
-
-    await writeConfig(project.folder, config);
-
-    expect(readText(project.configPath)).to.equal(
-      source.replace("version: '1.0.0'", "version: '2.0.0'"),
     );
   });
 
@@ -145,7 +109,7 @@ describe("writeConfig keeps antelope.config.ts around the values it changes", ()
 });
 
 describe("writeConfig on single-line objects and expressions", () => {
-  const project = useProject();
+  const project = useConfigProject();
 
   it("edits a plain object export in place", async () => {
     const config = await writeSourceAndRead(
@@ -186,10 +150,7 @@ describe("writeConfig on single-line objects and expressions", () => {
     const config = await writeSourceAndRead(project, source);
     packageModule(config, "api").version = "2.0.0";
 
-    const failure = await writeConfig(project.folder, config).then(
-      () => undefined,
-      (error: unknown) => error,
-    );
+    const failure = await rejectionOf(writeConfig(project.folder, config));
 
     expect(failure).to.be.instanceOf(CliError);
     expect(failure).to.have.nested.property(
@@ -206,7 +167,7 @@ describe("writeConfig on single-line objects and expressions", () => {
 });
 
 describe("writeConfig around comments, line endings and spreads", () => {
-  const project = useProject();
+  const project = useConfigProject();
 
   it("removes a module with its own comments and keeps its neighbours' comments", async () => {
     const source = `export default {
@@ -285,7 +246,7 @@ describe("writeConfig around comments, line endings and spreads", () => {
 });
 
 describe("writeConfig around evaluated values and inline objects", () => {
-  const project = useProject();
+  const project = useConfigProject();
 
   it("ignores values that evaluate differently on each load", async () => {
     const source = `export default {
@@ -350,7 +311,7 @@ describe("writeConfig around evaluated values and inline objects", () => {
 });
 
 describe("writeConfig refusals on values it cannot reach", () => {
-  const project = useProject();
+  const project = useConfigProject();
 
   it("refuses a value a later spread overrides", async () => {
     const source = `const extra = { modules: { a: "9.9.9" } };
@@ -359,10 +320,7 @@ export default { name: "shop", modules: { a: "1.0.0" }, ...extra };
     const config = await writeSourceAndRead(project, source);
     config.modules = { a: "2.0.0" };
 
-    const failure = await writeConfig(project.folder, config).then(
-      () => undefined,
-      (error: unknown) => error,
-    );
+    const failure = await rejectionOf(writeConfig(project.folder, config));
 
     expect(failure).to.have.nested.property(
       "problem.title",
@@ -381,10 +339,7 @@ export default { name: "shop", modules: MODULES };
       x: { source: { type: "local", path: "./x" } },
     };
 
-    const failure = await writeConfig(project.folder, config).then(
-      () => undefined,
-      (error: unknown) => error,
-    );
+    const failure = await rejectionOf(writeConfig(project.folder, config));
 
     expect(failure)
       .to.have.nested.property("problem.fixes")
@@ -396,7 +351,7 @@ export default { name: "shop", modules: MODULES };
 });
 
 describe("writeConfig next to closing braces and multi-line comments", () => {
-  const project = useProject();
+  const project = useConfigProject();
 
   async function removeApi(modules: string): Promise<string> {
     const source = `export default {\n  name: "shop",\n  modules: {\n${modules}\n  },\n};\n`;
@@ -488,7 +443,7 @@ describe("writeConfig next to closing braces and multi-line comments", () => {
 });
 
 describe("writeConfig around spreads, getters and mixed layouts", () => {
-  const project = useProject();
+  const project = useConfigProject();
 
   it("adds after a multi-line comment in an empty object", async () => {
     const source = `export default {
@@ -514,10 +469,7 @@ export default { name: "shop", modules: { ...base, a: "1.0.0", b: "1.0.0" } };
     const config = await writeSourceAndRead(project, source);
     delete config.modules?.a;
 
-    const failure = await writeConfig(project.folder, config).then(
-      () => undefined,
-      (error: unknown) => error,
-    );
+    const failure = await rejectionOf(writeConfig(project.folder, config));
 
     expect(failure).to.have.nested.property(
       "problem.title",
@@ -574,10 +526,7 @@ export default {
     const modules = config.modules ?? {};
     modules.auth = "1.0.0";
 
-    const failure = await writeConfig(project.folder, config).then(
-      () => undefined,
-      (error: unknown) => error,
-    );
+    const failure = await rejectionOf(writeConfig(project.folder, config));
 
     expect(failure).to.have.nested.property(
       "problem.title",

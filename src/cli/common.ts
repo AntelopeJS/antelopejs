@@ -200,7 +200,7 @@ export interface UserConfig {
  * @param text - The text of the file.
  * @param where - The file named by a refusal.
  */
-export function decodeUserConfig(text: string, where: string): UserConfig {
+function decodeUserConfig(text: string, where: string): UserConfig {
   let content: unknown;
   try {
     content = JSON.parse(text);

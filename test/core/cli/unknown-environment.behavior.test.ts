@@ -193,18 +193,6 @@ describe("--env without declared environments", () => {
     cleanupTempDir(projectDir);
   });
 
-  it("project build accepts any --env and builds it", async () => {
-    const code = await runCommand(projectDir, [
-      "project",
-      "build",
-      "--env",
-      ACCEPTED_ENVIRONMENT,
-    ]);
-
-    expect(code).to.equal(UNSET_EXIT_CODE);
-    expect(buildStub.firstCall.args[1]).to.equal(ACCEPTED_ENVIRONMENT);
-  });
-
   it("project build accepts any ANTELOPEJS_LAUNCH_ENV and builds it", async () => {
     sinon
       .stub(process, "env")

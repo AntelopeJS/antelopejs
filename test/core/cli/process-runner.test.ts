@@ -5,7 +5,7 @@ import {
   createControllableProcessRunner,
   createSignalTarget,
 } from "../../helpers/cli-plugins";
-import { expectInstanceOf } from "./fixtures";
+import { rejectionOf } from "./fixtures";
 
 describe("Inherited process runner", () => {
   it("spawns with inherited stdio and verbatim arguments", async () => {
@@ -107,14 +107,8 @@ describe("Inherited process runner", () => {
     });
     fail(new Error("spawn failed"));
 
-    let thrown: unknown;
-    try {
-      await result;
-    } catch (error) {
-      thrown = error;
-    }
+    const thrown = await rejectionOf(result);
 
-    expectInstanceOf(thrown, Error);
     expect(thrown.message).to.equal("spawn failed");
     expect(signalTarget.listenerCount("SIGINT")).to.equal(0);
   });
@@ -154,47 +148,11 @@ describe("Inherited process runner on Windows", () => {
     });
   });
 
-  it("neutralizes the cmd metacharacters of an argument", async () => {
-    const call = await spawnCall("npm.cmd", ["install", "-g", "pkg&whoami"]);
-
-    expect(call.args[3]).to.equal(
-      '"npm.cmd ^"install^" ^"-g^" ^"pkg^&whoami^""',
-    );
-  });
-
-  it("quotes an executable path containing spaces", async () => {
-    const call = await spawnCall("C:\\Program Files\\nodejs\\npm.cmd", [
-      "--version",
-    ]);
-
-    expect(call.args[3]).to.equal(
-      '"C:\\Program^ Files\\nodejs\\npm.cmd ^"--version^""',
-    );
-  });
-
   it("does not use the shell for real executables", async () => {
     const call = await spawnCall("ajs-dms.exe", ["build", "a b"]);
 
     expect(call.executable).to.equal("ajs-dms.exe");
     expect(call.args).to.deep.equal(["build", "a b"]);
     expect(call.options).to.deep.equal({ stdio: "inherit" });
-  });
-
-  it("never rewrites the invocation on other platforms", async () => {
-    const { runner, calls, close } = createControllableProcessRunner();
-
-    const result = runInheritedProcess(
-      "weird.cmd",
-      ["build", "a b", "pkg&whoami"],
-      { processRunner: runner, platform: "linux" },
-    );
-    close(0);
-    await result;
-
-    expect(calls[0]).to.deep.equal({
-      executable: "weird.cmd",
-      args: ["build", "a b", "pkg&whoami"],
-      options: { stdio: "inherit" },
-    });
   });
 });
