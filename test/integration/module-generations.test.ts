@@ -1,6 +1,8 @@
+import { RunWithResponsibleModule } from "@antelopejs/interface-core";
 import {
   Events,
   GetModuleInfo,
+  ListModules,
   LoadModule,
   ReloadModule,
   StartModule,
@@ -331,5 +333,80 @@ describe("two runtimes in one process", () => {
       "first",
       "second",
     ]);
+  });
+
+  describe("whose modules share an id", () => {
+    const LOADER = `const { ImplementInterface } = require("@antelopejs/interface-core");
+const { GetModuleInfo, ListModules, LoadModule } = require("@antelopejs/interface-core/modules");
+exports.construct = ({ extra }) => {
+  ImplementInterface(require("${PING_INTERFACE}"), {
+    Ping: async () => {
+      const source = { type: "local", path: __dirname + "/../" + extra };
+      await LoadModule(extra, { source }, true);
+      const { config } = await GetModuleInfo("p");
+      return [config.extra, ...(await ListModules())].join();
+    },
+  });
+};`;
+    const start = async (extra: string) => {
+      const runtime = project(
+        extra,
+        {
+          ...moduleFiles("p", LOADER, {
+            ...USES_PING,
+            antelopeJs: { implements: [PING_INTERFACE] },
+          }),
+          ...moduleFiles(extra, ""),
+        },
+        {
+          modules: { p: { path: "p", config: { extra } } },
+          uses: [PING_INTERFACE],
+        },
+      );
+      await runtime.start();
+      return runtime;
+    };
+    const loaded = (runtime: AntelopeRuntime) => runtime.manager.listModules();
+
+    it("answer the module functions through the runtime of the calling module", async () => {
+      const first = await start("first");
+      const second = await start("second");
+
+      const answers = [
+        await first.use(PING_INTERFACE).Ping(),
+        await second.use(PING_INTERFACE).Ping(),
+      ];
+
+      expect(answers).to.deep.equal([
+        ["first", ...loaded(first)].join(),
+        ["second", ...loaded(second)].join(),
+      ]);
+      expect(loaded(first)).to.include("first").and.not.include("second");
+      expect(loaded(second)).to.include("second").and.not.include("first");
+    });
+
+    it("answer work attributed to a module id through the runtime that holds it", async () => {
+      const first = await start("first");
+      await first.use(PING_INTERFACE).Ping();
+      await start("second");
+
+      const modules = await RunWithResponsibleModule("first", () =>
+        ListModules(),
+      );
+
+      expect(modules).to.deep.equal(loaded(first));
+    });
+
+    it("answer the host through the last one started that still runs", async () => {
+      const first = await start("first");
+      const second = await start("second");
+      const info = async () => (await GetModuleInfo("p")).config;
+      expect(await info()).to.deep.equal({ extra: "second" });
+
+      await second.stop();
+
+      expect(await info()).to.deep.equal({ extra: "first" });
+      expect(await ListModules()).to.deep.equal(loaded(first));
+    });
   });
 });

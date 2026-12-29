@@ -65,7 +65,8 @@ export class ModuleManager {
 
   private pendingCleanup: ManagedModule[] = [];
 
-  private closing?: Promise<void>;
+  /** The close of the manager, set once `stopAll` or `destroyAll` begins. */
+  closing?: Promise<void>;
 
   private readonly constructing = new Set<Promise<void>>();
 
