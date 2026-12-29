@@ -1,3 +1,4 @@
+import type { ModuleSource } from "@antelopejs/interface-core/config";
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
@@ -11,6 +12,11 @@ import os from "node:os";
 import path from "node:path";
 
 import { NodeFileSystem } from "../../src/core/filesystem";
+import {
+  createBuildArtifact,
+  getBuildArtifactPath,
+  writeBuildArtifact,
+} from "../../src/core/modules";
 import {
   isNumber,
   isObject,
@@ -311,6 +317,38 @@ export class RefusingFileSystem extends NodeFileSystem {
 export function inLeaseFolder(cachePath: string): (file: string) => boolean {
   const folder = path.join(cachePath, LEASES_FOLDER);
   return (file) => file === folder || file.startsWith(`${folder}${path.sep}`);
+}
+
+/** Writes a `build.json` for `project` whose only module lives in `folder` of the cache at `cachePath`. */
+export async function writeBuild(
+  project: string,
+  cachePath: string,
+  folder: string,
+  source: ModuleSource = { type: "package" },
+): Promise<string> {
+  const artifact = createBuildArtifact({
+    configHash: "hash",
+    env: "default",
+    config: {
+      name: "built",
+      cacheFolder: cachePath,
+      projectFolder: project,
+      envOverrides: {},
+    },
+    modules: {
+      built: {
+        folder,
+        source: { ...source, id: "built" },
+        name: "built",
+        main: path.join(folder, "index.js"),
+        manifest: { name: "built", version: "1.0.0" },
+        baseUrl: folder,
+        paths: [],
+      },
+    },
+  });
+  await writeBuildArtifact(project, artifact, new NodeFileSystem());
+  return getBuildArtifactPath(project);
 }
 
 /** The real filesystem, except that writing a prune lock's owner fails with `ENOSPC`. */

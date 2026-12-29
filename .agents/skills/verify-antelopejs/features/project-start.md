@@ -4,7 +4,7 @@ covers:
   - src/cli/production-start.ts
   - src/core/runtime/build-runtime.ts
   - src/core/runtime/build-refresh.ts
-  - src/core/repl/launch.ts
+  - src/core/repl/project-launch.ts
 docs:
   - docs/5.cli/2.project.md
 ---

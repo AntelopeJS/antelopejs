@@ -5,7 +5,7 @@ description: TLA+ model of the module-manager lifecycle under `ajs project dev -
 
 # Formal check: module-manager lifecycle
 
-The TLA+ spec models what `ajs project dev --watch` does to module generations: the launch, HMR reloads (`HotReload` and `reloadLoadedModuleFromSource`), the config watcher's `restartProject`, Ctrl+C, and the `ShutdownManager` handlers. `ajs project modules add` and `remove` reach a running dev only through that config watcher. Both write antelope.config.ts with `writeConfig`, and the running process restarts. TLC checks every order of those steps within the bounds below. `ModuleLifecycleState.tla` holds the variables and `Init`, `ModuleLifecycleLaunch.tla` the launch, config restarts and shutdown, and `ModuleLifecycle.tla` hot reload, `Next` and the rules. Each file stays under the repo's 20,000-byte limit.
+The TLA+ spec models what `ajs project dev --watch` does to module generations: the launch, HMR reloads (`HotReload` and `reloadWatchedModule`), the config watcher's `restartProject`, Ctrl+C, and the `ShutdownManager` handlers. `ajs project modules add` and `remove` reach a running dev only through that config watcher. Both write antelope.config.ts with `writeConfig`, and the running process restarts. TLC checks every order of those steps within the bounds below. `ModuleLifecycleState.tla` holds the variables and `Init`, `ModuleLifecycleLaunch.tla` the launch, config restarts and shutdown, and `ModuleLifecycle.tla` hot reload, `Next` and the rules. Each file stays under the repo's 20,000-byte limit.
 
 ## Run it
 
@@ -80,7 +80,7 @@ Replay the counterexample against the code, one action per step, with the covera
 | `SdRelease`, `SdTolerance`, `SdExit` | `claimProcess`, `releaseActiveShutdownManager` (process-claim.ts), the tolerance handler in `keepRunningThroughFailedReloads`, `executeShutdown` |
 | `StaleWorkFails` | `setupProcessHandlers`, `isInvalidatedModuleWork`, `shutdownProcess` (runtime-bootstrap.ts) |
 | `SourceEdit`, `FlushStarts`, `ReloadBegins`, `BatchEnds` | `FileWatcher.notifyModuleChange`, `HotReload.queue`, `scheduleFlush`, `flush`, `reloadPending`, `reloadOne` (src/core/runtime/watch/hot-reload.ts), the reload handler in `setupWatching` |
-| `RlManifestLoaded` .. `RlRecovered` | `reloadLoadedModuleFromSource`, `activateReplacement`, `cleanupReplacement`, `recoverPreviousModule` (src/core/runtime/module-reloading.ts), `placeModule`, `replaceLoadedModule` (module-manager-records.ts), `checkReplacement` (module-manager-bindings.ts), `unrequireModuleFiles` (module-manager-cache.ts) |
+| `RlManifestLoaded` .. `RlRecovered` | `reloadWatchedModule`, `activateReplacement`, `cleanupReplacement`, `recoverPreviousModule` (src/core/runtime/module-reloading.ts), `placeModule`, `replaceLoadedModule` (module-manager-records.ts), `checkReplacement` (module-manager-bindings.ts), `unrequireModuleFiles` (module-manager-cache.ts) |
 
 The sync commit is `4299737` on AntelopeJS/antelopejs `main`. Every `\* file.ts:NN` comment cites the code at that commit, except the `module-manager-lifecycle.ts` ones, which cite that file with the shutdown drain phase.
 

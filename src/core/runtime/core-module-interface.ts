@@ -16,32 +16,20 @@ import {
   removeModuleDeclaration,
   saveModuleDeclaration,
 } from "../config";
-import type { ModuleConfig, ModuleManager } from "../modules";
+import type {
+  InterfaceConnectionRef,
+  ModuleConfig,
+  ModuleManager,
+} from "../modules";
 import { ModuleManifest } from "../modules";
 import { buildModuleOverrides, listModuleOverrides } from "./module-config";
 import { activateLoadedModules } from "./module-interfaces";
-import {
-  reloadLoadedModuleFromSource,
-  replaceInTurn,
-} from "./module-reloading";
-import type {
-  LoaderContextProvider,
-  ModuleOverrideMap,
-  ModuleOverrideRef,
-} from "./runtime-types";
+import { reloadWatchedModule, replaceInTurn } from "./module-reloading";
+import type { LoaderContextProvider, ModuleOverrideMap } from "./runtime-types";
 import { reloadHolds } from "./watch/reload-holds";
 
 const Logger = new Logging.Channel("loader");
 const CORE_MODULE_ID = "antelopejs";
-
-const MODULE_STATUS_MAP = new Map<
-  string,
-  moduleInterfaceBeta.ModuleInfo["status"]
->([
-  ["loaded", "loaded"],
-  ["constructed", "constructed"],
-  ["active", "active"],
-]);
 
 function mapImportOverrides(
   overrides?: Record<string, string[]>,
@@ -52,7 +40,7 @@ function mapImportOverrides(
   }
 
   for (const [interfaceName, modules] of Object.entries(overrides)) {
-    const overrideEntries = modules.map((module): ModuleOverrideRef => ({
+    const overrideEntries = modules.map((module): InterfaceConnectionRef => ({
       module,
     }));
     mapped.set(interfaceName, overrideEntries);
@@ -74,12 +62,6 @@ function exportImportOverrides(overrides?: ModuleOverrideMap) {
   }
 
   return result;
-}
-
-function getModuleStatus(module: {
-  state: string;
-}): moduleInterfaceBeta.ModuleInfo["status"] {
-  return MODULE_STATUS_MAP.get(module.state) ?? "unknown";
 }
 
 type BetaModuleSource = moduleInterfaceBeta.ModuleDefinition["source"];
@@ -190,6 +172,27 @@ function inCallingRuntime<Args extends unknown[], Result>(
   };
 }
 
+async function getModuleInfo(
+  { manager }: CoreRuntime,
+  moduleId: string,
+): Promise<moduleInterfaceBeta.ModuleInfo> {
+  const entry = manager.getModuleEntry(moduleId);
+  if (!entry) {
+    throw new Error(`Module not found: ${moduleId}`);
+  }
+
+  return {
+    source: entry.module.manifest.source,
+    config: entry.config.config,
+    disabledExports: [...(entry.config.disabledExports ?? new Set())],
+    importOverrides: exportImportOverrides(entry.config.importOverrides),
+    connections: listModuleOverrides(entry.config.importOverrides),
+    exportPriority: Object.fromEntries(entry.config.exportPriority ?? []),
+    localPath: entry.module.manifest.folder,
+    status: `${entry.module.state}`,
+  };
+}
+
 /**
  * Adds the runtime of `manager` to those the core module functions answer
  * for. They are attached outside any module context, so that each runs in its
@@ -213,23 +216,7 @@ export function registerCoreModuleInterface(
       ListModules: inCallingRuntime(async ({ manager }) =>
         manager.listModules(),
       ),
-      GetModuleInfo: inCallingRuntime(async ({ manager }, moduleId: string) => {
-        const entry = manager.getModuleEntry(moduleId);
-        if (!entry) {
-          throw new Error(`Module not found: ${moduleId}`);
-        }
-
-        return {
-          source: entry.module.manifest.source,
-          config: entry.config.config,
-          disabledExports: [...(entry.config.disabledExports ?? new Set())],
-          importOverrides: exportImportOverrides(entry.config.importOverrides),
-          connections: listModuleOverrides(entry.config.importOverrides),
-          exportPriority: Object.fromEntries(entry.config.exportPriority ?? []),
-          localPath: entry.module.manifest.folder,
-          status: getModuleStatus(entry.module),
-        };
-      }),
+      GetModuleInfo: inCallingRuntime(getModuleInfo),
       LoadModule: inCallingRuntime(
         async (
           { manager, loadContext, onModulesRead },
@@ -308,11 +295,7 @@ export function registerCoreModuleInterface(
       ),
       ReloadModule: inCallingRuntime(
         async ({ manager, loadContext }, moduleId: string) => {
-          await reloadLoadedModuleFromSource(
-            manager,
-            await loadContext(),
-            moduleId,
-          );
+          await reloadWatchedModule(manager, moduleId, await loadContext());
         },
       ),
     }),

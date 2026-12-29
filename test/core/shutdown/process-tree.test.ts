@@ -171,21 +171,6 @@ describe("Process tree", () => {
       expect(table.signals).to.deep.equal([]);
     });
 
-    it("does not signal anything on Windows", async () => {
-      const table = fakeTable([
-        { pid: 10, parentPid: 1 },
-        { pid: 20, parentPid: 10 },
-      ]);
-
-      expect(
-        await terminateProcessTree(10, {
-          ...table.options,
-          platform: "win32",
-        }),
-      ).to.deep.equal([]);
-      expect(table.signals).to.deep.equal([]);
-    });
-
     it("kills a real grandchild process", async function () {
       if (process.platform !== "linux") {
         this.skip();

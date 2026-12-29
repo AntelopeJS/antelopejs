@@ -243,19 +243,14 @@ export async function readRefreshedBuild(
 }
 
 function expandedModuleConfig(entry: BuildModuleEntry): ExpandedModuleConfig {
-  const expanded: ExpandedModuleConfig = {
+  return {
     source: entry.source,
     config: entry.config,
     importOverrides: entry.importOverrides ?? [],
     disabledExports: entry.disabledExports ?? [],
+    exportPriority: entry.exportPriority,
+    optional: entry.optional,
   };
-  if (entry.exportPriority !== undefined) {
-    expanded.exportPriority = entry.exportPriority;
-  }
-  if (entry.optional !== undefined) {
-    expanded.optional = entry.optional;
-  }
-  return expanded;
 }
 
 function storedConfig(artifact: BuildArtifact): LoadedConfig {

@@ -98,7 +98,6 @@ function settleWithin(
 
 export class ShutdownManager {
   private handlers: RegisteredHandler[] = [];
-  private isShuttingDown = false;
   private shutdownPromise?: Promise<void>;
   private requestedExitCode?: number;
   private sigintHandler?: () => void;
@@ -127,14 +126,13 @@ export class ShutdownManager {
       return this.shutdownPromise;
     }
 
-    this.isShuttingDown = true;
     this.stopController.abort();
     this.shutdownPromise = this.executeShutdown();
     return this.shutdownPromise;
   }
 
   get active(): boolean {
-    return this.isShuttingDown;
+    return this.stopController.signal.aborted;
   }
 
   /**
@@ -146,7 +144,7 @@ export class ShutdownManager {
   }
 
   setupSignalHandlers(): void {
-    if (this.sigintHandler || this.sigtermHandler) {
+    if (this.sigintHandler) {
       return;
     }
 
@@ -158,21 +156,14 @@ export class ShutdownManager {
   }
 
   removeSignalHandlers(): void {
-    this.detachSignalHandler("SIGINT", this.sigintHandler);
-    this.detachSignalHandler("SIGTERM", this.sigtermHandler);
-    this.sigintHandler = undefined;
-    this.sigtermHandler = undefined;
-  }
-
-  private detachSignalHandler(
-    signal: ProcessSignal,
-    handler?: () => void,
-  ): void {
-    if (!handler) {
+    if (!this.sigintHandler || !this.sigtermHandler) {
       return;
     }
 
-    this.signalSource.removeListener(signal, handler);
+    this.signalSource.removeListener("SIGINT", this.sigintHandler);
+    this.signalSource.removeListener("SIGTERM", this.sigtermHandler);
+    this.sigintHandler = undefined;
+    this.sigtermHandler = undefined;
   }
 
   /**
@@ -205,18 +196,10 @@ export class ShutdownManager {
   }
 
   private updateRequestedExitCode(exitCode?: number): void {
-    if (!isNumber(exitCode)) {
-      return;
-    }
-
-    if (this.requestedExitCode === undefined) {
-      this.requestedExitCode = exitCode;
-      return;
-    }
-
     if (
-      this.requestedExitCode === SUCCESS_EXIT_CODE &&
-      exitCode !== SUCCESS_EXIT_CODE
+      isNumber(exitCode) &&
+      (this.requestedExitCode === undefined ||
+        this.requestedExitCode === SUCCESS_EXIT_CODE)
     ) {
       this.requestedExitCode = exitCode;
     }

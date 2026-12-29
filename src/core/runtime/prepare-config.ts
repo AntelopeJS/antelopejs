@@ -1,7 +1,7 @@
 import path from "node:path";
 
 import { NodeFileSystem } from "../filesystem";
-import { INSTANCES_FOLDER } from "../modules";
+import { INSTANCES_FOLDER, startOutdatedModulesCheck } from "../modules";
 import { pruneModuleCache } from "./cache-pruning";
 import { memoizeLoaderContext } from "./launch-sequence";
 import { buildModuleConfigs, createLoaderContext } from "./module-loading";
@@ -39,9 +39,6 @@ export async function prepareFromConfig(
     loadContext,
     verify: async () => {},
     startUpdateCheck: async (stopping) => {
-      const { startOutdatedModulesCheck } = await import("../modules").then(
-        (entry) => entry.versionCheckerModule,
-      );
       startOutdatedModulesCheck(normalizedConfig.modules, stopping);
     },
     createEntries: async () => {
