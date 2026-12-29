@@ -51,6 +51,7 @@ describe("runtime launch-sequence update check", () => {
           fs: new NodeFileSystem(),
           dev: true,
           readHashes: new Map(),
+          moduleSignatures: new Map(),
           loadContext: async () => loaderFixture({}),
           verify: async () => undefined,
           startUpdateCheck: async () => {

@@ -1,40 +1,18 @@
-import { readFileSync, renameSync } from "node:fs";
+import { renameSync } from "node:fs";
 import path from "node:path";
 
 import { answers, equal, exitIs, has, lacks, refused } from "../lib/checks.mts";
 import { freePort } from "../lib/evidence.mts";
-import type { HttpResult } from "../lib/evidence.mts";
-import { field } from "../lib/json.mts";
-import type { Journey, JourneyContext } from "../lib/journey.mts";
+import type { Journey } from "../lib/journey.mts";
 import { copyGreeter, FIXTURE_MODULE, installFixture, listModules, listConsumerFirst } from "../lib/project.mts";
 import { useProject } from "../lib/shared-project.mts";
 import { FIXTURE_MESSAGE } from "../lib/sources.mts";
-
-const WATCH_SETTLE_MS = 3000;
-
-function readStderr(folder: string): string {
-  return readFileSync(path.join(folder, "stderr.txt"), "utf8");
-}
-
-function messageSource(text: string): string {
-  return `export const message = ${JSON.stringify(text)};\n`;
-}
-
-function messageIs(text: string) {
-  return (result: HttpResult) => field(result.json, "message") === text;
-}
-
-async function watchedProject(context: JourneyContext) {
-  const project = await useProject(context);
-  const dev = await context.background("project dev --watch", ["project", "dev", "--watch"], { cwd: project });
-  const ready = await context.waitReady("ready", dev);
-  context.expect(ready.folder, [answers(ready, "message", FIXTURE_MESSAGE)], { critical: true });
-  await context.settle("let the watcher arm", WATCH_SETTLE_MS, "the watcher hashes watched files after startAll and prints no armed line");
-  return { project, dev, message: path.join(project, "src", "message.ts") };
-}
+import { failureJourneys } from "./project-dev-failures.mts";
+import { messageIs, messageSource, readStderr, WATCH_SETTLE_MS, watchedProject } from "./watched-project.mts";
 
 /** `ajs project dev` and its alias `ajs project run`: run a project in development mode. */
 export const journeys: Journey[] = [
+  ...failureJourneys,
   {
     id: "dev-call-stop",
     title: "dev serves the module, and SIGINT stops it with exit code 130 and frees the port",
@@ -172,25 +150,6 @@ export const journeys: Journey[] = [
       context.expect(after.folder, [has("stderr", readStderr(dev.folder), /Loaded 2 modules/)]);
       const stop = await context.stop("stop with SIGINT", dev);
       context.expect(stop.folder, [exitIs(stop, 130)]);
-    },
-  },
-  {
-    id: "dev-failed-reload",
-    title: "a reload whose build fails keeps the previous module serving, and the next good edit recovers",
-    entryPoint: "ajs project dev --watch, write a syntax error, then fix it",
-    async run(context) {
-      const { dev, message } = await watchedProject(context);
-      context.edit("write a syntax error", message, "export const message = ;\n");
-      const logged = await context.httpUntil("fixture while the build is broken", dev, () => /Failed to reload module verify-http-fixture/.test(readStderr(dev.folder)));
-      context.expect(logged.folder, [
-        has("stderr", readStderr(dev.folder), /Failed to reload module verify-http-fixture/),
-        answers(logged, "message", FIXTURE_MESSAGE),
-      ]);
-      context.edit("fix the syntax error", message, messageSource("recovered"));
-      const recovered = await context.httpUntil("fixture after the fix", dev, messageIs("recovered"));
-      context.expect(recovered.folder, [answers(recovered, "message", "recovered")]);
-      const stop = await context.stop("stop with SIGINT", dev);
-      context.expect(stop.folder, [exitIs(stop, 130), has("stderr", stop.stderr, /Stopped the project/)]);
     },
   },
   {

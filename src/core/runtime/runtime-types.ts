@@ -110,6 +110,22 @@ export interface PreparedProject {
    * unless the project launches from its configuration.
    */
   readHashes: ReadonlyMap<string, string | undefined>;
+  /**
+   * Filled, when the project is watched, with the signature of each local
+   * module's watch folders, by module name, as the launch hashes them before
+   * the module loads.
+   */
+  moduleSignatures: Map<string, string>;
+}
+
+/** What the watcher follows of a module: its folder, under its name. */
+export type WatchedModule = Pick<ModuleManifest, "folder" | "name" | "source">;
+
+/** A project prepared from its configuration, which a failed launch can still watch. */
+export interface ConfiguredProject extends PreparedProject {
+  cacheFolder: string;
+  /** The modules the launch loaded, or the local ones the configuration declares when it loaded none. */
+  listWatchedModules: () => Promise<WatchedModule[]>;
 }
 
 export type ProjectPreparer = (

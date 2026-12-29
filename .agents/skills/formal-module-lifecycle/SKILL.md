@@ -65,15 +65,15 @@ Replay the counterexample against the code, one action per step, with the covera
 
 | Model action | Code |
 | --- | --- |
-| `LaunchPrepare` | `prepareFromConfig`, `hashRestartFiles` (src/core/runtime/launch-sequence.ts), `loadProjectConfig` (runtime-bootstrap.ts), `ConfigLoader.load` (src/core/config/config-loader.ts), `loadTsConfigFile` / `importConfigInput` (src/core/config/ts-config-file.ts) |
+| `LaunchPrepare` | `prepareFromConfig` (src/core/runtime/prepare-config.ts), `hashRestartFiles` (src/core/runtime/watch/project-watch.ts), `loadProjectConfig` (runtime-bootstrap.ts), `ConfigLoader.load` (src/core/config/config-loader.ts), `loadTsConfigFile` / `importConfigInput` (src/core/config/ts-config-file.ts) |
 | `LaunchAddModules`, `LaunchConstruct`, `LaunchStart`, `LaunchWatch` gates | `runLaunchSteps` (src/core/runtime/launch-steps.ts), `MODULE_STEPS`, `LAUNCH_STEPS` (launch-sequence.ts), `POST_LAUNCH_STEPS` (src/core/repl/project-launch.ts) |
 | `ConstructApply`, `LaunchConstructed` | `constructAll`, `constructReadyModules` (src/core/modules/module-manager-construction.ts), `Module.construct` (module.ts), `ModuleLifecycle.construct` (module-lifecycle.ts) |
 | `StartApply`, `LaunchStarted` | `startAll`, `startModules` (module-manager-lifecycle.ts), `Module.start`, `ModuleLifecycle.start`, `enqueue` |
 | `LaunchWatch`, `LaunchHashConfig`, `LaunchWatching` | `setupWatching`, `keepRunningThroughFailedReloads` (project-launch.ts), `FileWatcher.scanModule`, `watchFile`, `startWatching`, `checkWatchedFilesIn` (src/core/runtime/watch/file-watcher.ts), `tolerateInvalidatedModuleWork` (runtime-bootstrap.ts) |
 | `LaunchReturns` | `startProject`, `POST_LAUNCH_STEPS` (project-launch.ts), `runLaunchSteps`, `throwIfStopping` (launch-steps.ts) |
 | `ConfigEdit`, `ConfigNoticed` | `writeConfig` (src/cli/common.ts), `FileWatcher.handleFileChange`, `handleWatchedFileChange` |
-| `RestartRequested`, `RestartLaunches` | `restartUnlessOwnWrite`, `restartProject`, `isRestarting` (project-launch.ts), `getActiveShutdownManager` (src/core/runtime/process-claim.ts), `ShutdownManager.active`, `runLaunchSequence` / `armShutdown` (launch-sequence.ts) |
-| `RestartInterrupted` | the `catch` and `finally` of `restartProject`, `LaunchInterruptedError` (launch-steps.ts), `cleanupFailedLaunch` (launch-sequence.ts) |
+| `RestartRequested`, `RestartLaunches` | `restartUnlessOwnWrite`, `restartProject`, `relaunch`, `isRestarting` (project-launch.ts), `getActiveShutdownManager` (src/core/runtime/process-claim.ts), `ShutdownManager.active`, `runLaunchSequence` / `armShutdown` (launch-sequence.ts) |
+| `RestartInterrupted` | the `catch` of `relaunch` and the `finally` of `restartProject`, `LaunchInterruptedError` (launch-steps.ts), `cleanupFailedLaunch` (launch-sequence.ts) |
 | `Sigint`, `BeginShutdown` | `ShutdownManager.handleSignal`, `shutdown` (src/core/runtime/shutdown/shutdown-manager.ts) |
 | `SdStop`, `SdStopDone`, `SdDestroy`, `SdClear` | `shutdownModules`, `registerModuleShutdownHandler` (process-claim.ts), `stopAll`, `destroyAll`, `closeManager`, `drainModules`, `getReverseLifecycleModules`, `clearManagedState` (module-manager-lifecycle.ts), `Module.drain`, `Module.stop`, `Module.destroy`, `ModuleLifecycle.drain`, `stop`, `destroy` |
 | `SdWatcher` | the priority-20 handler in `setupWatching`, `HotReload.clear`, `FileWatcher.stopWatching` |
@@ -92,7 +92,7 @@ The model leaves out:
 
 - the module interfaces `LoadModule`, `ReloadModule`, `SaveModuleDeclaration` and `RemoveModuleDeclaration`, which a module calls from inside the project;
 - the reload holds of `HoldReloads` and `ReleaseReloads` (`ReloadHolds`, src/core/runtime/watch/reload-holds.ts), so `HotReload.isHeld` always answers false;
-- `ajs project start`, the REPL, optional modules, and every failure of a first launch (construct, start, download);
+- `ajs project start`, the REPL, optional modules, and every launch that fails (construct, start, download), with the wait for the next edit that follows when it was a restart (`waitForRepair`, project-launch.ts);
 - the `destroyAll` of `cleanupFailedLaunch`, which waits for the shutdown's drain, then only repeats the shutdown's own `destroyAll`;
 - a destroy that fails during shutdown, `pendingCleanup`, start failures and the 120 s start deadline, and a second Ctrl+C;
 - the drain that a manager runs once, and that each of its `stopAll` and `destroyAll` awaits before its first stop or destroy. It changes no module state, and it is an await like any other between `BeginShutdown` and `SdStop`;

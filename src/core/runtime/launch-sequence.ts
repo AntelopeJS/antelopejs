@@ -21,7 +21,6 @@ import {
   readBuildArtifactOrThrow,
   warnIfBuildIsStale,
 } from "./build-runtime";
-import { pruneModuleCache } from "./cache-pruning";
 import { registerCoreRuntimeInterface } from "./dev-server-registry";
 import {
   type LaunchStep,
@@ -30,7 +29,6 @@ import {
 } from "./launch-steps";
 import {
   activateLoadedModules,
-  buildModuleConfigs,
   constructModules,
   createLoaderContext,
   ensureGraphIsValid,
@@ -46,7 +44,6 @@ import {
 } from "./process-claim";
 import {
   applyVerboseChannels,
-  loadProjectConfig,
   releaseProcessShutdownManager,
   setupProcessHandlers,
   withRaisedMaxListeners,
@@ -62,7 +59,7 @@ import type {
   StartedProject,
 } from "./runtime-types";
 import type { ShutdownHandler, ShutdownManager } from "./shutdown/index";
-import { recordLocalModules, hashRestartFiles } from "./watch/project-watch";
+import { recordLocalModules } from "./watch/project-watch";
 
 export function memoizeLoaderContext(
   create: () => Promise<LoaderContext>,
@@ -94,7 +91,6 @@ interface ProjectLaunch {
   entries: ModuleManifestEntry[];
   /** Optional modules, started once the others run. */
   optionalEntries: ModuleManifestEntry[];
-  moduleSignatures: Map<string, string>;
 }
 
 function resolveRuntimeLoaderConfig(
@@ -119,48 +115,6 @@ function resolveRuntimeLoaderConfig(
     moduleLocks: "replay",
   };
 }
-
-/**
- * Prepare a project from its live `antelope.config.ts`, resolving and
- * downloading module sources at launch time.
- *
- * Backs `ajs project run` / `ajs project dev`.
- */
-export const prepareFromConfig: ProjectPreparer = async (
-  projectFolder,
-  env,
-) => {
-  const readHashes = await hashRestartFiles(
-    projectFolder,
-    new NodeFileSystem(),
-  );
-  const { fs, normalizedConfig } = await loadProjectConfig(projectFolder, env);
-  const loadContext = memoizeLoaderContext(() =>
-    createLoaderContext(normalizedConfig, fs),
-  );
-
-  return {
-    fs,
-    dev: true,
-    logging: normalizedConfig.logging,
-    loadContext,
-    verify: async () => {},
-    startUpdateCheck: async (stopping) => {
-      const { startOutdatedModulesCheck } = await import("../modules").then(
-        (entry) => entry.versionCheckerModule,
-      );
-      startOutdatedModulesCheck(normalizedConfig.modules, stopping);
-    },
-    createEntries: async () => {
-      const context = await loadContext();
-      const entries = await buildModuleConfigs(normalizedConfig, context);
-      await pruneModuleCache(context.cache, projectFolder, fs);
-      return entries;
-    },
-    instanceRoot: path.join(normalizedConfig.cacheFolder, INSTANCES_FOLDER),
-    readHashes,
-  };
-};
 
 /**
  * Claims, in this run's lease, every module folder of `artifact` that lies in
@@ -277,6 +231,7 @@ function prepareFromBuiltArtifact(
     createEntries: async () => mapArtifactModuleEntries(claimed),
     instanceRoot: path.join(loaderConfig.cacheFolder, INSTANCES_FOLDER),
     readHashes: new Map(),
+    moduleSignatures: new Map(),
   };
 }
 
@@ -597,7 +552,6 @@ async function completeLaunchSequence(
     manager,
     entries: [],
     optionalEntries: [],
-    moduleSignatures: new Map(),
   };
   await runLaunchSteps(LAUNCH_STEPS, launch, shutdownManager.stopping);
 
@@ -609,7 +563,7 @@ async function completeLaunchSequence(
     shutdownManager,
     policy: request.policy,
     readHashes: project.readHashes,
-    moduleSignatures: launch.moduleSignatures,
+    moduleSignatures: project.moduleSignatures,
   };
 }
 

@@ -1,5 +1,7 @@
+import type { ModuleSource } from "@antelopejs/interface-core/config";
 import path from "node:path";
 
+import { isString } from "../../../utils";
 import {
   getProjectEnvPath,
   PROJECT_STATE_DIR,
@@ -8,7 +10,12 @@ import {
 import type { NodeFileSystem } from "../../filesystem";
 import type { ModuleManifest } from "../../modules";
 import { getWatchDirs } from "../module-loading";
-import type { LoaderContext, LoaderContextProvider } from "../runtime-types";
+import type {
+  LoaderContext,
+  NormalizedLoadedConfig,
+  PreparedProject,
+  WatchedModule,
+} from "../runtime-types";
 import { FileHasher } from "./file-hasher";
 import { FileWatcher } from "./file-watcher";
 import { ScanFileSystem } from "./scan-file-system";
@@ -40,26 +47,52 @@ export async function hashRestartFiles(
  */
 export function createProjectWatcher(
   projectFolder: string,
-  loaderContext: LoaderContext,
+  cacheFolder: string,
 ): FileWatcher {
   const watcher = new FileWatcher(new ScanFileSystem());
   watcher.excludePath(path.resolve(projectFolder, PROJECT_STATE_DIR));
-  watcher.excludePath(path.resolve(projectFolder, loaderContext.cache.path));
+  watcher.excludePath(path.resolve(projectFolder, cacheFolder));
   return watcher;
 }
 
 /**
+ * The modules a configuration takes from a local folder, whether the folder
+ * exists or not. Each is watched whole, whatever its `watchDir`, since any of
+ * its files may keep it from loading. A `local-folder` source counts as one
+ * module.
+ */
+export async function listDeclaredLocalModules({
+  modules,
+  projectFolder,
+}: NormalizedLoadedConfig): Promise<WatchedModule[]> {
+  const { expandHome } = await import("../../downloaders");
+  return Object.entries(modules).flatMap(([name, { source }]) => {
+    const { path: declared }: ModuleSource & { path?: unknown } = source;
+    if (!isString(declared)) {
+      return [];
+    }
+    return [
+      {
+        name,
+        folder: path.resolve(projectFolder, expandHome(declared)),
+        source: { type: "local" },
+      },
+    ];
+  });
+}
+
+/**
  * Scans, into `watcher`, the watch folders of each local module among
- * `manifests`, under the module's name.
+ * `modules`, under the module's name.
  *
  * @returns the names of the modules it scanned.
  */
 export async function scanLocalModules(
   watcher: FileWatcher,
-  manifests: Iterable<ModuleManifest>,
+  modules: Iterable<WatchedModule>,
 ): Promise<string[]> {
   const scanned: string[] = [];
-  for (const { name, folder, source } of manifests) {
+  for (const { name, folder, source } of modules) {
     if (source.type === "local") {
       await watcher.scanModule(name, folder, getWatchDirs(source));
       scanned.push(name);
@@ -79,7 +112,7 @@ export async function hashLocalModules(
   loaderContext: LoaderContext,
   manifests: Iterable<ModuleManifest>,
 ): Promise<Map<string, string>> {
-  const watcher = createProjectWatcher(projectFolder, loaderContext);
+  const watcher = createProjectWatcher(projectFolder, loaderContext.cache.path);
   const scanned = await scanLocalModules(watcher, manifests);
   return new Map(
     scanned.map((name) => [name, watcher.getModuleSignature(name)]),
@@ -89,19 +122,14 @@ export async function hashLocalModules(
 /**
  * Returns a function that hashes the watch folders of each local module among
  * the manifests it gets, as {@link hashLocalModules} does, and records each
- * signature in the launch's `moduleSignatures`, replacing the one a module
+ * signature in the project's `moduleSignatures`, replacing the one a module
  * already has. It does nothing unless the launch is a watched one.
  */
 export function recordLocalModules({
-  moduleSignatures,
-  project: { dev, loadContext },
+  project: { dev, loadContext, moduleSignatures },
   request: { projectFolder, options },
 }: {
-  moduleSignatures: Map<string, string>;
-  project: {
-    dev: boolean;
-    loadContext: LoaderContextProvider;
-  };
+  project: Pick<PreparedProject, "dev" | "loadContext" | "moduleSignatures">;
   request: { projectFolder: string; options: { watch?: boolean } };
 }): (manifests: Iterable<ModuleManifest>) => Promise<void> {
   return async (manifests) => {

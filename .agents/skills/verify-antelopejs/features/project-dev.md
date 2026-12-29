@@ -33,6 +33,7 @@ docs:
 - `dev-stop-consumer-first`: with `greeter-consumer` listed before `greeter-provider` in `antelope.config.ts`, SIGINT stops the consumer before the provider it is bound to.
 - `dev-hmr`: with `--watch`, two edits of `src/message.ts` each reach the HTTP answer.
 - `dev-failed-reload`: error path: a syntax error logs `Failed to reload module`, the old answer keeps serving, the next good edit recovers.
+- `dev-failed-restart`: error path: with the module's source broken, a new `.env` restarts the project, whose build fails. Dev logs the error and waits without launching again, and the edit that fixes the source starts the project.
 - `dev-modules-add-while-running`: persistence path: `ajs project modules add --mode local` and then `remove` while `dev --watch` runs each restart the project, with two modules and then one loaded, and the fixture keeps answering.
 - `dev-readd-root-module`: persistence path: after `modules remove` of the project's root module (path `.`) while `dev --watch` runs, `modules add . --mode local` must restart with it loaded again. It replays F2 of `formal-module-lifecycle`: the restart must read `antelope.config.ts` as the file holds it, not a cached copy.
 - `dev-watch-module-without-src`: error path: a local module with no `src/` folder, added while `dev --watch` runs, does not crash dev, and the fixture keeps answering.
