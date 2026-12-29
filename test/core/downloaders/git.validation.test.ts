@@ -12,11 +12,9 @@ import {
   getProcessTasks,
   remoteFolderName,
 } from "../../../src/core/output";
+import { writeClonedManifest } from "../../helpers/cloned-manifest";
 import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
 
-function sanitize(remote: string): string {
-  return remoteFolderName(remote);
-}
 describe("GitDownloader", () => {
   it("keeps the full branch name when the default branch contains slashes", async () => {
     const fs = new InMemoryFileSystem();
@@ -24,14 +22,11 @@ describe("GitDownloader", () => {
     await cache.load();
 
     const remote = "https://github.com/org/repo.git";
-    const cacheKey = sanitize(remote);
+    const cacheKey = remoteFolderName(remote);
 
     const exec = async (command: string, _options: { cwd?: string }) => {
       if (command.startsWith("git clone")) {
-        await fs.writeFile(
-          `/cache/${cacheKey}/package.json`,
-          JSON.stringify({ name: "repo", version: "1.0.0" }),
-        );
+        await writeClonedManifest(fs, command);
         return { stdout: "", stderr: "", code: 0 };
       }
       if (command.startsWith("git rev-parse")) {
@@ -147,7 +142,6 @@ describe("GitDownloader", () => {
       await registry.load("/project", cache, source);
       expect.fail("Expected clone failure");
     } catch (err) {
-      expect(err).to.be.instanceOf(ExecError);
       assert.ok(err instanceof ExecError);
       expect(err.command).to.equal(
         `git clone ${source.remote} ${remoteFolderName(source.remote)}`,
@@ -165,7 +159,7 @@ describe("GitDownloader", () => {
     await cache.load();
 
     const remote = "https://github.com/org/repo.git";
-    const cacheKey = sanitize(remote);
+    const cacheKey = remoteFolderName(remote);
     await cache.getFolder(cacheKey, true, false);
     await fs.writeFile(
       `/cache/${cacheKey}/package.json`,
@@ -214,13 +208,7 @@ describe("GitDownloader", () => {
 
     const exec = async (command: string, _options: { cwd?: string }) => {
       if (command.startsWith("git clone")) {
-        const parts = command.split(" ");
-        const folderName = parts[parts.length - 1];
-        const repoPath = `/cache/${folderName}`;
-        await fs.writeFile(
-          `${repoPath}/package.json`,
-          JSON.stringify({ name: "repo", version: "1.0.0" }),
-        );
+        await writeClonedManifest(fs, command);
         return { stdout: "", stderr: "", code: 0 };
       }
       if (command.startsWith("git rev-parse")) {
@@ -238,12 +226,10 @@ describe("GitDownloader", () => {
       ignoreCache: true,
     };
 
-    try {
-      await registry.load("/project", cache, source);
-      expect.fail("Expected failure");
-    } catch (err) {
-      expect(String(err)).to.include("Failed to get commit hash for HEAD");
-    }
+    await assert.rejects(
+      registry.load("/project", cache, source),
+      /Failed to get commit hash for HEAD/,
+    );
   });
 });
 
@@ -257,13 +243,7 @@ describe("GitDownloader", () => {
 
     const exec = async (command: string, _options: { cwd?: string }) => {
       if (command.startsWith("git clone")) {
-        const parts = command.split(" ");
-        const folderName = parts[parts.length - 1];
-        const repoPath = `/cache/${folderName}`;
-        await fs.writeFile(
-          `${repoPath}/package.json`,
-          JSON.stringify({ name: "repo", version: "1.0.0" }),
-        );
+        await writeClonedManifest(fs, command);
         return { stdout: "", stderr: "", code: 0 };
       }
       if (command.startsWith("git rev-parse")) {
@@ -299,13 +279,7 @@ describe("GitDownloader", () => {
 
     const exec = async (command: string, _options: { cwd?: string }) => {
       if (command.startsWith("git clone")) {
-        const parts = command.split(" ");
-        const folderName = parts[parts.length - 1];
-        const repoPath = `/cache/${folderName}`;
-        await fs.writeFile(
-          `${repoPath}/package.json`,
-          JSON.stringify({ name: "repo", version: "1.0.0" }),
-        );
+        await writeClonedManifest(fs, command);
         return { stdout: "", stderr: "", code: 0 };
       }
       if (command.startsWith("git rev-parse")) {

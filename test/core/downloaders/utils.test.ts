@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import os from "node:os";
 import sinon from "sinon";
 
-import type { CommandResult } from "../../../src/core/downloaders";
 import { expandHome, runInstallCommands } from "../../../src/core/downloaders";
 import {
   CliError,
+  type CommandResult,
   ExecError,
   ExecuteCMD,
   getProcessTasks,
@@ -18,7 +18,6 @@ async function captureRejection(promise: Promise<unknown>): Promise<CliError> {
   try {
     await promise;
   } catch (err) {
-    expect(err).to.be.instanceOf(CliError);
     assert.ok(err instanceof CliError);
     return err;
   }
@@ -89,7 +88,6 @@ describe("Install command execution", () => {
     expect(failure.problem.reason).to.equal(
       "'pnpm install' exited with code 1.",
     );
-    expect(failure.cause).to.be.instanceOf(ExecError);
     assert.ok(failure.cause instanceof ExecError);
     expect(failure.cause.stderr).to.equal("nope");
     expect(exec.callCount).to.equal(1);
@@ -123,7 +121,6 @@ describe("Install command execution", () => {
 
     assert.ok(failure.cause instanceof ExecError);
     expect(failure.cause.stderr).to.equal("spawn failed");
-    assert.ok(failure.cause instanceof ExecError);
     expect(failure.cause.exitCode).to.equal(1);
   });
 

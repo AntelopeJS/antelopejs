@@ -146,10 +146,7 @@ describe("project modules update behavior: --fix on the range of a local module"
   });
 
   it("with --fix passes when the install relinks a copy the check already loaded to the target", async () => {
-    await writeFile(
-      path.join(env.project, "package.json"),
-      JSON.stringify({ name: "app", dependencies: { [DATA_API]: "^0.1.8" } }),
-    );
+    await declareRange(env.project, "^0.1.8");
     const link = path.join(env.project, "node_modules", DATA_API);
     const linkTo = async (version: string) => {
       const store = path.join(
@@ -182,10 +179,7 @@ describe("project modules update behavior: --fix on the range of a local module"
   });
 
   it("with --fix fails, naming the copy it got, when the update lands above the target", async () => {
-    await writeFile(
-      path.join(env.project, "package.json"),
-      JSON.stringify({ name: "app", dependencies: { [DATA_API]: "^0.1.8" } }),
-    );
+    await declareRange(env.project, "^0.1.8");
     const interfaceCheck = stubInterfaceCheck(
       check([rangeBump(env.project, true)]),
     );
@@ -202,10 +196,7 @@ describe("project modules update behavior: --fix on the range of a local module"
   });
 
   it("with --fix fails, without blaming the registry alone, when the update leaves the local module without the target copy", async () => {
-    await writeFile(
-      path.join(env.project, "package.json"),
-      JSON.stringify({ name: "app", dependencies: { [DATA_API]: "^0.1.8" } }),
-    );
+    await declareRange(env.project, "^0.1.8");
     const interfaceCheck = stubInterfaceCheck(
       check([rangeBump(env.project, true)]),
     );

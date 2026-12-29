@@ -8,9 +8,9 @@ import {
 } from "../../../src/core/config";
 import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
 
-describe("ConfigLoader typed fields after templates and overrides", () => {
-  let loader: ConfigLoader;
-  let loadTsConfigFileStub: sinon.SinonStub;
+function useStubbedLoader() {
+  let loader!: ConfigLoader;
+  let loadTsConfigFileStub!: sinon.SinonStub;
 
   beforeEach(async () => {
     const fs = new InMemoryFileSystem();
@@ -24,20 +24,33 @@ describe("ConfigLoader typed fields after templates and overrides", () => {
     delete process.env.AJS_TEST_OVERRIDE;
   });
 
+  return {
+    get loader() {
+      return loader;
+    },
+    get loadTsConfigFileStub() {
+      return loadTsConfigFileStub;
+    },
+  };
+}
+
+describe("ConfigLoader typed fields after templates and overrides", () => {
+  const ctx = useStubbedLoader();
+
   it("refuses a project name that a pure template turned into a number", async () => {
-    loadTsConfigFileStub.resolves({
+    ctx.loadTsConfigFileStub.resolves({
       name: "${port}",
       modules: { api: { version: "1.0.0", config: { port: 8080 } } },
     });
 
-    await assert.rejects(loader.load("/project"), {
+    await assert.rejects(ctx.loader.load("/project"), {
       message:
         "Configuration field 'name' does not hold a string after templates and environment overrides.",
     });
   });
 
   it("refuses a module source version that a pure template turned into a number", async () => {
-    loadTsConfigFileStub.resolves({
+    ctx.loadTsConfigFileStub.resolves({
       name: "app",
       modules: {
         api: {
@@ -47,55 +60,55 @@ describe("ConfigLoader typed fields after templates and overrides", () => {
       },
     });
 
-    await assert.rejects(loader.load("/project"), {
+    await assert.rejects(ctx.loader.load("/project"), {
       message:
         "Configuration field 'modules.api.source.version' does not hold a string after templates and environment overrides.",
     });
   });
 
   it("keeps a pure template that resolves to a number inside a module config", async () => {
-    loadTsConfigFileStub.resolves({
+    ctx.loadTsConfigFileStub.resolves({
       name: "app",
       modules: {
         api: { version: "1.0.0", config: { port: 8080, copy: "${port}" } },
       },
     });
 
-    const config = await loader.load("/project");
+    const config = await ctx.loader.load("/project");
 
     expect(config.modules.api.config).to.deep.equal({ port: 8080, copy: 8080 });
   });
 
   it("keeps a template that resolves to text in a typed field", async () => {
-    loadTsConfigFileStub.resolves({
+    ctx.loadTsConfigFileStub.resolves({
       name: "${label}",
       modules: { api: { version: "1.0.0", config: { label: "shop" } } },
     });
 
-    const config = await loader.load("/project");
+    const config = await ctx.loader.load("/project");
 
     expect(config.name).to.equal("shop");
   });
 
   it("refuses a module entry with neither a source nor a version", async () => {
-    loadTsConfigFileStub.resolves({
+    ctx.loadTsConfigFileStub.resolves({
       name: "app",
       modules: { api: { config: { port: 1 } } },
     });
 
-    await assert.rejects(loader.load("/project"), {
+    await assert.rejects(ctx.loader.load("/project"), {
       message:
         "Configuration field 'modules.api.source' does not hold a module source of type local, git, package or local-folder after templates and environment overrides.",
     });
   });
 
   it("refuses a typed field the configuration file itself gives another type", async () => {
-    loadTsConfigFileStub.resolves({
+    ctx.loadTsConfigFileStub.resolves({
       name: "app",
       logging: { enabled: "yes" },
     });
 
-    await assert.rejects(loader.load("/project"), {
+    await assert.rejects(ctx.loader.load("/project"), {
       message:
         "Configuration field 'logging.enabled' does not hold a boolean after templates and environment overrides.",
     });
@@ -103,24 +116,11 @@ describe("ConfigLoader typed fields after templates and overrides", () => {
 });
 
 describe("ConfigLoader environment overrides of typed fields", () => {
-  let loader: ConfigLoader;
-  let loadTsConfigFileStub: sinon.SinonStub;
-
-  beforeEach(async () => {
-    const fs = new InMemoryFileSystem();
-    await fs.writeFile("/project/antelope.config.ts", "");
-    loader = new ConfigLoader(fs);
-    loadTsConfigFileStub = sinon.stub(tsConfigFile, "loadTsConfigFile");
-  });
-
-  afterEach(() => {
-    sinon.restore();
-    delete process.env.AJS_TEST_OVERRIDE;
-  });
+  const ctx = useStubbedLoader();
 
   function overriding(path: string, text: string) {
     process.env.AJS_TEST_OVERRIDE = text;
-    loadTsConfigFileStub.resolves({
+    ctx.loadTsConfigFileStub.resolves({
       name: "app",
       logging: { enabled: true },
       modules: {
@@ -128,7 +128,7 @@ describe("ConfigLoader environment overrides of typed fields", () => {
       },
       envOverrides: { AJS_TEST_OVERRIDE: path },
     });
-    return loader.load("/project");
+    return ctx.loader.load("/project");
   }
 
   it("skips an override into a disabled module until it is enabled", async () => {
@@ -139,30 +139,30 @@ describe("ConfigLoader environment overrides of typed fields", () => {
       envOverrides: { AJS_TEST_OVERRIDE: "modules.api.config.url" },
     });
 
-    loadTsConfigFileStub.resolves(declaring(true));
-    assert.deepEqual((await loader.load("/project")).modules, {});
+    ctx.loadTsConfigFileStub.resolves(declaring(true));
+    assert.deepEqual((await ctx.loader.load("/project")).modules, {});
 
-    loadTsConfigFileStub.resolves(declaring(false));
-    assert.deepEqual((await loader.load("/project")).modules.api.config, {
+    ctx.loadTsConfigFileStub.resolves(declaring(false));
+    assert.deepEqual((await ctx.loader.load("/project")).modules.api.config, {
       url: "postgres://db",
     });
   });
 
   it("refuses an override that would enable a disabled module", async () => {
     process.env.AJS_TEST_OVERRIDE = "false";
-    loadTsConfigFileStub.resolves({
+    ctx.loadTsConfigFileStub.resolves({
       name: "app",
       modules: { api: { version: "1.0.0", disabled: true } },
       envOverrides: { AJS_TEST_OVERRIDE: "modules.api.disabled" },
     });
 
-    await assert.rejects(loader.load("/project"), {
+    await assert.rejects(ctx.loader.load("/project"), {
       message:
         "Environment variable 'AJS_TEST_OVERRIDE' overrides 'modules.api.disabled', but the environment cannot enable a disabled module. Remove 'disabled: true' from the configuration file.",
     });
 
     delete process.env.AJS_TEST_OVERRIDE;
-    assert.deepEqual((await loader.load("/project")).modules, {});
+    assert.deepEqual((await ctx.loader.load("/project")).modules, {});
   });
 
   it("refuses an override into a module the configuration does not declare", async () => {
@@ -223,8 +223,7 @@ describe("ConfigLoader environment overrides of typed fields", () => {
 });
 
 describe("ConfigLoader test section", () => {
-  let loader: ConfigLoader;
-  let loadTsConfigFileStub: sinon.SinonStub;
+  const ctx = useStubbedLoader();
   const setup = (): void => {};
 
   class TestHooks {
@@ -232,38 +231,27 @@ describe("ConfigLoader test section", () => {
     setup(): void {}
   }
 
-  beforeEach(async () => {
-    const fs = new InMemoryFileSystem();
-    await fs.writeFile("/project/antelope.config.ts", "");
-    loader = new ConfigLoader(fs);
-    loadTsConfigFileStub = sinon.stub(tsConfigFile, "loadTsConfigFile");
-  });
-
-  afterEach(() => {
-    sinon.restore();
-  });
-
   it("loads a test section that is a class instance with a setup method", async () => {
-    loadTsConfigFileStub.resolves({
+    ctx.loadTsConfigFileStub.resolves({
       name: "app",
       modules: {},
       test: new TestHooks(),
     });
 
-    const config = await loader.load("/project");
+    const config = await ctx.loader.load("/project");
 
     expect(config.test?.folder).to.equal("test");
   });
 
   it("loads a test section whose setup comes from its prototype", async () => {
     const test: unknown = Object.create({ setup });
-    loadTsConfigFileStub.resolves({ name: "app", modules: {}, test });
+    ctx.loadTsConfigFileStub.resolves({ name: "app", modules: {}, test });
 
-    await assert.doesNotReject(loader.load("/project"));
+    await assert.doesNotReject(ctx.loader.load("/project"));
   });
 
   it("refuses a test section whose setup is a getter", async () => {
-    loadTsConfigFileStub.resolves({
+    ctx.loadTsConfigFileStub.resolves({
       name: "app",
       modules: {},
       test: {
@@ -273,7 +261,7 @@ describe("ConfigLoader test section", () => {
       },
     });
 
-    await assert.rejects(loader.load("/project"), {
+    await assert.rejects(ctx.loader.load("/project"), {
       message:
         "Configuration field 'test.setup' does not hold the setup function the configuration file gave after templates and environment overrides.",
     });

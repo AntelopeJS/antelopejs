@@ -52,8 +52,6 @@ describe("project modules behavior: remove-missing", () => {
     sinon.stub(common, "readConfig").resolves(config);
     stubLoadedConfig({ modules: { foo: {}, bar: {} } });
     const errorStub = sinon.stub(cliUi, "error");
-    sinon.stub(cliUi, "info");
-    sinon.stub(cliUi, "warning");
     const writeStub = sinon.stub(common, "writeConfig").resolves();
 
     await projectModulesRemoveCommand(["foo", "missing"], {

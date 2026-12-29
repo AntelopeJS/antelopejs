@@ -10,10 +10,10 @@ import {
   type ModuleCache,
   ModuleManifest,
 } from "../modules";
-import type { TaskHandle } from "../output";
+import type { CommandResult, TaskHandle } from "../output";
 import { ExecError, ExecuteCMD, remoteFolderName, runTask } from "../output";
 import type { DownloaderRegistry } from "./registry";
-import type { CommandResult, CommandRunner } from "./types";
+import type { CommandRunner } from "./types";
 import {
   hasInstalledDependencies,
   normalizeCommands,

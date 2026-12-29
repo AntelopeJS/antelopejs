@@ -46,28 +46,27 @@ export async function createLoaderContext(
   config: LoaderConfig,
   fs: NodeFileSystem = new NodeFileSystem(),
 ): Promise<LoaderContext> {
-  const [{ DownloaderRegistry }, git, local, localFolder, packageDownloader] =
-    await Promise.all([
-      import("../downloaders").then((entry) => entry.registryModule),
-      import("../downloaders").then((entry) => entry.gitModule),
-      import("../downloaders").then((entry) => entry.localModule),
-      import("../downloaders").then((entry) => entry.localFolderModule),
-      import("../downloaders").then((entry) => entry.packageModule),
-    ]);
+  const {
+    DownloaderRegistry,
+    registerGitDownloader,
+    registerLocalDownloader,
+    registerLocalFolderDownloader,
+    registerPackageDownloader,
+  } = await import("../downloaders");
   const cache = new ModuleCache(config.cacheFolder, fs);
   await cache.load();
 
   const locks = new ModuleLockStore(config.projectFolder, fs);
   const registry = new DownloaderRegistry();
   const { installCommands } = config;
-  local.registerLocalDownloader(registry, { fs, installCommands });
-  localFolder.registerLocalFolderDownloader(registry, { fs, installCommands });
-  packageDownloader.registerPackageDownloader(registry, {
+  registerLocalDownloader(registry, { fs, installCommands });
+  registerLocalFolderDownloader(registry, { fs, installCommands });
+  registerPackageDownloader(registry, {
     fs,
     project: config.projectFolder,
     lock: { store: locks, mode: config.moduleLocks ?? "record" },
   });
-  git.registerGitDownloader(registry, { fs });
+  registerGitDownloader(registry, { fs });
 
   return {
     fs,

@@ -6,7 +6,11 @@ import type {
 import path from "node:path";
 import { valid } from "semver";
 
-import { ConfigLoader, TS_CONFIG_FILE } from "../../../../core/config";
+import {
+  ConfigLoader,
+  type LoadedConfig,
+  TS_CONFIG_FILE,
+} from "../../../../core/config";
 import {
   DownloaderRegistry,
   registerGitDownloader,
@@ -33,7 +37,6 @@ import { assertConfigWritable } from "../../../common";
 import { listKnownEnvironments } from "../../shared/project-command";
 
 const PACKAGE_SOURCE_TYPE = "package";
-const DEFAULT_CACHE_FOLDER = ".antelope/cache";
 const KEPT_LOCKS_MESSAGE = `Kept every module lock: ${TS_CONFIG_FILE} is not a plain object and declares no environments, so an environment it does not name may use them`;
 
 /** A package module whose lock `modules update` resolves again. */
@@ -42,7 +45,7 @@ export interface LockedModule {
   source: ModuleSourcePackage;
 }
 
-function isPackageSource(
+export function isPackageSource(
   source: ModuleSource | undefined,
 ): source is ModuleSourcePackage {
   return source?.type === PACKAGE_SOURCE_TYPE;
@@ -71,11 +74,11 @@ export function createModuleRegistry(
   return registry;
 }
 
-type CacheConfig = Pick<AntelopeConfig, "name" | "cacheFolder">;
+type CacheConfig = Pick<LoadedConfig, "name" | "cacheFolder">;
 
 /** The module cache folder of the environment that `config` was loaded for. */
 export function moduleCachePath(project: string, config: CacheConfig): string {
-  return path.resolve(project, config.cacheFolder ?? DEFAULT_CACHE_FOLDER);
+  return path.resolve(project, config.cacheFolder);
 }
 
 /** The module cache of the environment that `config` was loaded for, loaded. */

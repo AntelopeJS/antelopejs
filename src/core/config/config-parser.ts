@@ -20,11 +20,6 @@ import {
 } from "../../utils";
 import { isConfigVarKey } from "./config-vars";
 
-/** A project configuration with its module shorthands expanded. */
-export interface ProjectConfig extends Omit<AntelopeConfig, "modules"> {
-  modules: Record<string, ExpandedModuleConfig>;
-}
-
 export interface ExpandedModuleConfig {
   source: ModuleSource;
   config: unknown;

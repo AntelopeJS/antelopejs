@@ -21,7 +21,6 @@ import {
   ModuleLockStore,
 } from "../../../../../src/core/modules";
 import {
-  cliUiModule as cliUi,
   commandModule as command,
   getProcessUi,
 } from "../../../../../src/core/output";
@@ -74,19 +73,23 @@ describe("project modules behavior: update locks", () => {
   });
   const temp = useTempProject();
 
-  it("update resolves the lock of each npm module at the version it moves to", async () => {
-    sinon
-      .stub(common, "readConfig")
-      .resolves({ name: "proj", modules: { pkg: packageModule("1.0.0") } });
-    sinon.stub(common, "writeConfig").resolves();
-    stubLoadedConfig({ modules: { pkg: packageModule("1.0.0") } });
+  function stubSinglePackageUpdate(latest: string) {
+    const modules = { pkg: packageModule("1.0.0") };
+    sinon.stub(common, "readConfig").resolves({ name: "proj", modules });
+    stubLoadedConfig({ modules });
     sinon
       .stub(command, "ExecuteFile")
-      .resolves({ code: 0, stdout: "2.0.0", stderr: "" });
-    sinon.stub(getProcessUi(), "message");
-    sinon.stub(getProcessUi(), "summary");
-    const refresh = sinon.stub(moduleLocks, "refreshModuleLocks").resolves([]);
+      .resolves({ code: 0, stdout: latest, stderr: "" });
+    const summary = sinon.stub(getProcessUi(), "summary");
     const prune = sinon.stub(moduleLocks, "pruneModuleLocks").resolves([]);
+    return { summary, prune };
+  }
+
+  it("update resolves the lock of each npm module at the version it moves to", async () => {
+    const { prune } = stubSinglePackageUpdate("2.0.0");
+    sinon.stub(common, "writeConfig").resolves();
+    sinon.stub(getProcessUi(), "message");
+    const refresh = sinon.stub(moduleLocks, "refreshModuleLocks").resolves([]);
 
     await cmdUpdate().parseAsync(["node", "test", "--project", temp.folder]);
 
@@ -126,19 +129,11 @@ describe("project modules behavior: update locks", () => {
   });
 
   it("update says the locks moved when no module version did", async () => {
-    sinon
-      .stub(common, "readConfig")
-      .resolves({ name: "proj", modules: { pkg: packageModule("1.0.0") } });
-    stubLoadedConfig({ modules: { pkg: packageModule("1.0.0") } });
-    sinon
-      .stub(command, "ExecuteFile")
-      .resolves({ code: 0, stdout: "1.0.0", stderr: "" });
-    const summary = sinon.stub(getProcessUi(), "summary");
+    const { summary } = stubSinglePackageUpdate("1.0.0");
     sinon.stub(moduleLocks, "refreshModuleLocks").resolves([
       { key: { package: "pkg", version: "1.0.0" }, change: "changed" },
       { key: { package: "other", version: "1.0.0" }, change: "unchanged" },
     ]);
-    sinon.stub(moduleLocks, "pruneModuleLocks").resolves([]);
 
     await cmdUpdate().parseAsync(["node", "test", "--project", temp.folder]);
 
@@ -148,20 +143,12 @@ describe("project modules behavior: update locks", () => {
   });
 
   it("update says a module was kept, not resolved again, when another run uses its folder", async () => {
-    sinon
-      .stub(common, "readConfig")
-      .resolves({ name: "proj", modules: { pkg: packageModule("1.0.0") } });
-    stubLoadedConfig({ modules: { pkg: packageModule("1.0.0") } });
-    sinon
-      .stub(command, "ExecuteFile")
-      .resolves({ code: 0, stdout: "1.0.0", stderr: "" });
-    const summary = sinon.stub(getProcessUi(), "summary");
+    const { summary } = stubSinglePackageUpdate("1.0.0");
     sinon
       .stub(moduleLocks, "refreshModuleLocks")
       .resolves([
         { key: { package: "pkg", version: "1.0.0" }, change: "kept" },
       ]);
-    sinon.stub(moduleLocks, "pruneModuleLocks").resolves([]);
 
     await cmdUpdate().parseAsync(["node", "test", "--project", temp.folder]);
 
@@ -171,17 +158,9 @@ describe("project modules behavior: update locks", () => {
   });
 
   it("update --dry-run touches no lock", async () => {
-    sinon
-      .stub(common, "readConfig")
-      .resolves({ name: "proj", modules: { pkg: packageModule("1.0.0") } });
-    stubLoadedConfig({ modules: { pkg: packageModule("1.0.0") } });
-    sinon
-      .stub(command, "ExecuteFile")
-      .resolves({ code: 0, stdout: "2.0.0", stderr: "" });
+    const { prune } = stubSinglePackageUpdate("2.0.0");
     sinon.stub(getProcessUi(), "message");
-    sinon.stub(getProcessUi(), "summary");
     const refresh = sinon.stub(moduleLocks, "refreshModuleLocks").resolves([]);
-    const prune = sinon.stub(moduleLocks, "pruneModuleLocks").resolves([]);
 
     await cmdUpdate().parseAsync([
       "node",
@@ -281,7 +260,6 @@ describe("project modules behavior: prune locks", () => {
       .resolves({ name: "proj", modules: { pkg: packageModule("1.0.0") } });
     sinon.stub(common, "writeConfig").resolves();
     stubLoadedConfig({ modules: {} });
-    sinon.stub(cliUi, "info");
     sinon.stub(getProcessUi(), "message");
     sinon.stub(getProcessUi(), "summary");
 
@@ -297,53 +275,10 @@ describe("project modules behavior: prune locks", () => {
 describe("project build behavior: --frozen-modules", () => {
   const temp = useTempProject();
 
-  for (const [label, args, env] of [
-    ["--frozen-modules", ["--frozen-modules"], undefined],
-    ["ANTELOPEJS_FROZEN_MODULES", [], "1"],
-    ["ANTELOPEJS_FROZEN_MODULES=true", [], "true"],
-  ] as const) {
-    it(`build passes frozenModules to the build when ${label} is set`, async () => {
-      if (env) {
-        process.env.ANTELOPEJS_FROZEN_MODULES = env;
-      }
-      sinon.stub(common, "readConfig").resolves({ name: "proj" });
-      const build = sinon.stub(buildModule, "build").resolves();
-      sinon
-        .stub(buildArtifactModule, "readBuildArtifact")
-        .resolves(buildArtifact());
-      collectStderr();
-      sinon.stub(getProcessUi(), "summary");
-
-      await cmdBuild().parseAsync([
-        "node",
-        "test",
-        "--project",
-        temp.folder,
-        ...args,
-      ]);
-
-      expect(build.firstCall.args[2]).to.deep.include({ frozenModules: true });
-    });
-  }
-
-  for (const value of ["false", "0", ""]) {
-    it(`build leaves frozenModules off when ANTELOPEJS_FROZEN_MODULES is '${value}'`, async () => {
-      process.env.ANTELOPEJS_FROZEN_MODULES = value;
-      sinon.stub(common, "readConfig").resolves({ name: "proj" });
-      const build = sinon.stub(buildModule, "build").resolves();
-      sinon
-        .stub(buildArtifactModule, "readBuildArtifact")
-        .resolves(buildArtifact());
-      collectStderr();
-      sinon.stub(getProcessUi(), "summary");
-
-      await cmdBuild().parseAsync(["node", "test", "--project", temp.folder]);
-
-      expect(build.firstCall.args[2]?.frozenModules).to.not.equal(true);
-    });
-  }
-
-  it("build leaves frozenModules off by default", async () => {
+  async function runBuild(args: readonly string[] = [], env?: string) {
+    if (env !== undefined) {
+      process.env.ANTELOPEJS_FROZEN_MODULES = env;
+    }
     sinon.stub(common, "readConfig").resolves({ name: "proj" });
     const build = sinon.stub(buildModule, "build").resolves();
     sinon
@@ -352,8 +287,35 @@ describe("project build behavior: --frozen-modules", () => {
     collectStderr();
     sinon.stub(getProcessUi(), "summary");
 
-    await cmdBuild().parseAsync(["node", "test", "--project", temp.folder]);
+    await cmdBuild().parseAsync([
+      "node",
+      "test",
+      "--project",
+      temp.folder,
+      ...args,
+    ]);
+    return build.firstCall.args[2];
+  }
 
-    expect(build.firstCall.args[2]?.frozenModules).to.equal(undefined);
+  for (const [label, args, env] of [
+    ["--frozen-modules", ["--frozen-modules"], undefined],
+    ["ANTELOPEJS_FROZEN_MODULES", [], "1"],
+    ["ANTELOPEJS_FROZEN_MODULES=true", [], "true"],
+  ] as const) {
+    it(`build passes frozenModules to the build when ${label} is set`, async () => {
+      expect(await runBuild(args, env)).to.deep.include({
+        frozenModules: true,
+      });
+    });
+  }
+
+  for (const value of ["false", "0", ""]) {
+    it(`build leaves frozenModules off when ANTELOPEJS_FROZEN_MODULES is '${value}'`, async () => {
+      expect((await runBuild([], value))?.frozenModules).to.not.equal(true);
+    });
+  }
+
+  it("build leaves frozenModules off by default", async () => {
+    expect((await runBuild())?.frozenModules).to.equal(undefined);
   });
 });

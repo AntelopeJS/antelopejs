@@ -126,13 +126,10 @@ function reachedPaths(
   return [];
 }
 
-function parseJsonFile(
-  filePath: string,
-  content: string,
-): ParsedJson | undefined {
+function parseJsonFile(filePath: string, content: string): ParsedJson {
   try {
     const parsed: unknown = JSON.parse(content.replace(BYTE_ORDER_MARK, ""));
-    return isParsedJson(parsed) ? parsed : undefined;
+    return isParsedJson(parsed) ? parsed : {};
   } catch (cause) {
     throw new Error(
       `${filePath} is not valid JSON: ${cause instanceof Error ? cause.message : String(cause)}`,
@@ -230,7 +227,7 @@ export class ConfigLoader {
 
     const processed = this.parser.processTemplates({
       name: fields.name,
-      cacheFolder: fields.cacheFolder ?? DEFAULT_CACHE_DIR,
+      cacheFolder: fields.cacheFolder,
       modules: fields.modules,
       logging: fields.logging,
       envOverrides: envOverrides,
@@ -283,18 +280,6 @@ export class ConfigLoader {
   ): Promise<Record<string, ParsedJson>> {
     const content = await this.fs.readFileString(filePath);
     const parsed = parseJsonFile(filePath, content);
-    if (parsed === undefined) {
-      return {};
-    }
-    if (isObject(parsed)) {
-      return parsed;
-    }
-    if (isString(parsed)) {
-      return Object.fromEntries(parsed.split("").entries());
-    }
-    if (Array.isArray(parsed)) {
-      return Object.fromEntries(parsed.entries());
-    }
-    return {};
+    return Object.fromEntries(Object.entries(parsed ?? {}));
   }
 }

@@ -1,8 +1,4 @@
-export interface CommandResult {
-  stdout: string;
-  stderr: string;
-  code: number;
-}
+import type { CommandResult } from "../output";
 
 export type CommandRunner = (
   command: string,

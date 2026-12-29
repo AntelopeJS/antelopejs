@@ -88,16 +88,12 @@ function editConfigFile(
   return run;
 }
 
-async function loadTypeScript(): Promise<typeof import("typescript")> {
-  return import("typescript");
-}
-
 export async function saveModuleDeclaration(
   projectFolder: string,
   key: string,
   changes: ModuleDeclarationChanges,
 ): Promise<void> {
-  const ts = await loadTypeScript();
+  const ts = await import("typescript");
   await editConfigFile(projectFolder, (source, fileName) =>
     setModuleEntry(ts, fileName, source, key, { ...changes }),
   );
@@ -107,7 +103,7 @@ export async function removeModuleDeclaration(
   projectFolder: string,
   key: string,
 ): Promise<void> {
-  const ts = await loadTypeScript();
+  const ts = await import("typescript");
   await editConfigFile(projectFolder, (source, fileName) =>
     removeModuleEntry(ts, fileName, source, key),
   );

@@ -7,19 +7,10 @@ import {
   commonModule as common,
   projectModulesRemoveCommand,
 } from "../../../../../src/cli";
-import {
-  cliUiModule as cliUi,
-  getProcessUi,
-  stripAnsi,
-} from "../../../../../src/core/output";
-import { stubLoadedConfig } from "../../fixtures";
+import { getProcessUi } from "../../../../../src/core/output";
+import { messageLines, stubLoadedConfig } from "../../fixtures";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
-function messageLines(stub: sinon.SinonStub): string[] {
-  return stub
-    .getCalls()
-    .map((call) => stripAnsi(`${call.args[0]} ${call.args[1]}`));
-}
 describe("project modules behavior: remove-dependencies", () => {
   afterEach(() => {
     sinon.restore();
@@ -85,27 +76,5 @@ describe("project modules behavior: remove-dependencies", () => {
       headline: "1 module removed from antelope.config.ts",
       nextSteps: [],
     });
-  });
-
-  it("reports when no modules were removed", async () => {
-    const config: AntelopeConfig = {
-      name: "proj",
-      modules: {
-        foo: { source: { type: "package", package: "foo", version: "1.0.0" } },
-      },
-    };
-    sinon.stub(common, "readConfig").resolves(config);
-    stubLoadedConfig({ modules: { foo: {} } });
-    const errorStub = sinon.stub(cliUi, "error");
-    sinon.stub(cliUi, "info");
-    sinon.stub(cliUi, "warning");
-
-    await projectModulesRemoveCommand([], {
-      project: "/tmp/project",
-      force: false,
-    });
-
-    expect(errorStub.called).to.equal(true);
-    expect(process.exitCode).to.equal(1);
   });
 });

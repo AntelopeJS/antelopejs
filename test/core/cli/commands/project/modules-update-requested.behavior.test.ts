@@ -31,7 +31,6 @@ describe("project modules behavior: update-requested", () => {
     const errorStub = sinon.stub(cliUi, "error");
     const summaryStub = sinon.stub(getProcessUi(), "summary");
     sinon.stub(cliUi, "info");
-    sinon.stub(cliUi, "warning");
 
     const cmd = cmdUpdate();
     await cmd.parseAsync([
@@ -63,7 +62,6 @@ describe("project modules behavior: update-requested", () => {
     const errorStub = sinon.stub(cliUi, "error");
     sinon.stub(getProcessUi(), "summary");
     sinon.stub(cliUi, "info");
-    sinon.stub(cliUi, "warning");
 
     await cmdUpdate().parseAsync([
       "node",
