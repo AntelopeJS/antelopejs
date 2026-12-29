@@ -1,7 +1,6 @@
 import { expect } from "chai";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import sinon from "sinon";
 
@@ -12,12 +11,9 @@ import {
   getCoreVersion,
 } from "../../../../../../src/cli";
 import { CliError } from "../../../../../../src/core/output";
-import { rejectionOf } from "../../../fixtures";
 import { UNSET_EXIT_CODE } from "../../../../../helpers/exit-code";
-
-function emptyProject(): string {
-  return mkdtempSync(path.join(tmpdir(), "ajs-fix-guard-"));
-}
+import { makeTempDir } from "../../../../../helpers/temp";
+import { rejectionOf } from "../../../fixtures";
 
 function writeCore(core: string, version: string | undefined): void {
   mkdirSync(core, { recursive: true });
@@ -29,7 +25,7 @@ function writeCore(core: string, version: string | undefined): void {
 }
 
 function projectWithCore(version: string | undefined): string {
-  const project = emptyProject();
+  const project = makeTempDir("ajs-fix-guard-");
   writeCore(path.join(project, "node_modules", "@antelopejs", "core"), version);
   return project;
 }
@@ -44,7 +40,7 @@ function projectWithoutCoreVersion(): string {
 }
 
 function projectWithPnpmCore(version: string): string {
-  const project = emptyProject();
+  const project = makeTempDir("ajs-fix-guard-");
   const store = path.join(
     project,
     "node_modules",
@@ -74,13 +70,13 @@ describe("project modules: running core guard", () => {
   for (const [name, run] of [
     [
       "install",
-      (project: string) =>
-        cmdInstall().parseAsync(["node", "t", "--project", project, "--fix"]),
+      (project: string, extra: string[] = []) =>
+        cmdInstall().parseAsync(["node", "t", "--project", project, ...extra]),
     ],
     [
       "update",
-      (project: string) =>
-        cmdUpdate().parseAsync(["node", "t", "--project", project, "--fix"]),
+      (project: string, extra: string[] = []) =>
+        cmdUpdate().parseAsync(["node", "t", "--project", project, ...extra]),
     ],
   ] as const) {
     it(`${name} refuses before writing when the running core differs from the project's`, async () => {
@@ -88,7 +84,7 @@ describe("project modules: running core guard", () => {
       const read = sinon.stub(common, "readConfig").rejects(new Error("read"));
       const write = sinon.stub(common, "writeConfig").resolves();
 
-      const error = await rejectionOf(run(project));
+      const error = await rejectionOf(run(project, ["--fix"]));
 
       assert(error instanceof CliError);
       expect(error.problem.fixes?.join("\n")).to.include("pnpm exec ajs");
@@ -100,7 +96,7 @@ describe("project modules: running core guard", () => {
       const project = projectWithCore(getCoreVersion());
       const read = sinon.stub(common, "readConfig").rejects(new Error("read"));
 
-      const error = await rejectionOf(run(project));
+      const error = await rejectionOf(run(project, ["--fix"]));
 
       expect(error.message).to.not.include("running ajs");
       expect(read.called).to.equal(true);
@@ -110,7 +106,7 @@ describe("project modules: running core guard", () => {
       const project = projectWithPnpmCore("0.0.1");
       const read = sinon.stub(common, "readConfig").rejects(new Error("read"));
 
-      const error = await rejectionOf(run(project));
+      const error = await rejectionOf(run(project, ["--fix"]));
 
       assert(error instanceof CliError);
       expect(error.problem.fixes?.join("\n")).to.include("pnpm exec ajs");
@@ -121,25 +117,12 @@ describe("project modules: running core guard", () => {
       const project = projectWithoutCoreVersion();
       const read = sinon.stub(common, "readConfig").rejects(new Error("read"));
 
-      const error = await rejectionOf(run(project));
+      const error = await rejectionOf(run(project, ["--fix"]));
 
       expect(error.message).to.not.include("running ajs");
       expect(read.called).to.equal(true);
     });
-  }
 
-  for (const [name, run] of [
-    [
-      "install",
-      (project: string) =>
-        cmdInstall().parseAsync(["node", "t", "--project", project]),
-    ],
-    [
-      "update",
-      (project: string) =>
-        cmdUpdate().parseAsync(["node", "t", "--project", project]),
-    ],
-  ] as const) {
     it(`${name} without --fix goes on when the running core differs from the project's`, async () => {
       const project = projectWithCore("0.0.1");
       const read = sinon.stub(common, "readConfig").rejects(new Error("read"));

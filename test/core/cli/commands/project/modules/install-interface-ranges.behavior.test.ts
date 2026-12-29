@@ -7,26 +7,20 @@ import sinon from "sinon";
 import {
   commandsProjectModulesInstallCommand as cmdInstall,
   commandsProjectModulesLocksModule as moduleLocks,
-  commonModule as common,
   gitOperationsModule as gitOps,
 } from "../../../../../../src/cli";
 import {
-  ModuleCache,
-  ModuleManifest,
-} from "../../../../../../src/core/modules";
-import {
-  cliUiModule as cliUi,
   describeFailure,
   type InterfaceRangeConflict,
   InterfaceResolutionError,
 } from "../../../../../../src/core/output";
 import { fakePrompts } from "../../../../../helpers/fake-prompts";
-import { rejectionOf, stubLoadedConfig } from "../../../fixtures";
+import { rejectionOf } from "../../../fixtures";
 import {
   installFixture,
   MOD_A,
   RELOCK_AUTH_JWT,
-  stubTaskOutput,
+  stubEnvironments,
 } from "./install-fixtures";
 
 const AUTH_CONFLICT: InterfaceRangeConflict = {
@@ -43,32 +37,6 @@ const AUTH_CONFLICT: InterfaceRangeConflict = {
     root: "/tmp/project/modules/backend/node_modules/@antelopejs/interface-auth",
   },
 };
-
-function stubEnvironments(
-  fixture: ReturnType<typeof installFixture>,
-): ReturnType<typeof stubTaskOutput> {
-  sinon.stub(common, "readConfig").resolves({
-    name: "proj",
-    environments: { staging: {}, prod: {} },
-    modules: {},
-  });
-  sinon
-    .stub(common, "readUserConfig")
-    .resolves({ git: common.DEFAULT_GIT_REPO });
-  sinon.stub(common, "displayNonDefaultGitWarning").returns();
-  sinon.stub(gitOps, "loadManifestFromGit").resolves({
-    interfaces: { [fixture.ifaceName]: "test-iface" },
-    starredInterfaces: [],
-    templates: [],
-  });
-  stubLoadedConfig();
-  sinon.stub(ModuleCache.prototype, "load").resolves();
-  sinon.stub(ModuleManifest, "create").rejects(new Error("skip core"));
-  const output = stubTaskOutput();
-  sinon.stub(cliUi, "info");
-  sinon.stub(cliUi, "warning");
-  return output;
-}
 
 describe("project modules install behavior: checks interface ranges after adding modules", () => {
   const fixture = installFixture();
@@ -176,7 +144,9 @@ describe("project modules install behavior: checks interface ranges after adding
   });
 
   it("finishes with its summary when no range conflicts", async () => {
-    const output = stubEnvironments(fixture);
+    const { catalogLoad, output } = stubEnvironments(fixture);
+    catalogLoad.rejects(new Error("the git host does not answer"));
+    const interfacesLoad = sinon.stub(gitOps, "loadInterfacesFromGit");
 
     await cmdInstall().parseAsync([
       "node",
@@ -187,6 +157,8 @@ describe("project modules install behavior: checks interface ranges after adding
       "prod",
     ]);
 
+    expect(catalogLoad.called).to.equal(false);
+    expect(interfacesLoad.called).to.equal(false);
     expect(
       fixture.rangeCheck.getCalls().map((call) => call.args),
     ).to.deep.equal([

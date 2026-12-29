@@ -39,13 +39,6 @@ fs.writeFileSync(path.join(folder, "package.json"), JSON.stringify({ name: ${JSO
 fs.writeFileSync(path.join(folder, "index.js"), "module.exports = {};");
 `;
 
-async function writeConfig(projectFolder: string, config: AntelopeConfig) {
-  await writeFile(
-    path.join(projectFolder, "antelope.config.ts"),
-    `export default ${JSON.stringify(config)};\n`,
-  );
-}
-
 function writeModule(
   projectFolder: string,
   name: string,
@@ -86,7 +79,7 @@ async function writeProjectWithEnvironmentCommands(projectFolder: string) {
   writeModule(projectFolder, "consumer", ">=0.0.7 <0.1.0", false);
   const provider = (version: string) =>
     localModule("./provider", copyCommand(version));
-  await writeConfig(projectFolder, {
+  await common.writeConfig(projectFolder, {
     name: "proj",
     modules: {
       provider: provider("0.0.9"),
@@ -163,7 +156,7 @@ async function writeLinkedModuleWithEntrylessDependencies(
     },
   });
   symlinkSync(consumerRealFolder, path.join(projectFolder, "consumer"), "dir");
-  await writeConfig(projectFolder, {
+  await common.writeConfig(projectFolder, {
     name: "proj",
     modules: { consumer: { source: { type: "local", path: "./consumer" } } },
   });
@@ -198,7 +191,7 @@ describe("project modules install behavior: runs a local module's install comman
       version: "1.0.0",
       main: "index.js",
     });
-    await writeConfig(projectFolder, {
+    await common.writeConfig(projectFolder, {
       name: "proj",
       modules: {
         app: localModule("./app", RUN_ONCE_COMMAND),
@@ -228,7 +221,7 @@ describe("project modules install behavior: runs a local module's install comman
       ),
       { recursive: true },
     );
-    await writeConfig(projectFolder, {
+    await common.writeConfig(projectFolder, {
       name: "proj",
       modules: { consumer: { source: { type: "local", path: "./consumer" } } },
     });
@@ -260,7 +253,7 @@ describe("project modules install behavior: runs a local module's install comman
       version: "1.0.0",
       main: "index.js",
     });
-    await writeConfig(projectFolder, {
+    await common.writeConfig(projectFolder, {
       name: "proj",
       modules: { app: localModule("./app", COUNT_RUN_COMMAND) },
       environments: { production: {} },
