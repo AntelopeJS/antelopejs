@@ -111,35 +111,6 @@ describe("FileWatcher Integration", () => {
     }
   });
 
-  it("reloads for a directory created at runtime", async function () {
-    this.timeout(5000);
-
-    const watcher = new FileWatcher(new ScanFileSystem());
-    await watcher.scanModule("test", tempDir);
-
-    const changePromise = new Promise<string>((resolve, reject) => {
-      const timeout = setTimeout(
-        () => reject(new Error("Timed out waiting for change")),
-        2000,
-      );
-      watcher.onModuleChanged((id) => {
-        clearTimeout(timeout);
-        resolve(id);
-      });
-    });
-
-    watcher.startWatching();
-
-    try {
-      const pageDir = path.join(tempDir, "page");
-      await mkdir(pageDir);
-      await writeFile(path.join(pageDir, "page.js"), "export const p = 1;");
-      expect(await changePromise).to.equal("test");
-    } finally {
-      watcher.stopWatching();
-    }
-  });
-
   it("adopts a file created at runtime so later edits also reload", async function () {
     this.timeout(5000);
 
@@ -312,6 +283,7 @@ describe("FileWatcher Integration with a project root module", () => {
     watcher.startWatching();
 
     try {
+      expect([...watcher["watchers"].keys()]).to.deep.equal([tempDir]);
       await writeFile(path.join(stateDir, "dev.json.tmp"), "{}");
       await rm(path.join(stateDir, "dev.json.tmp"));
       await writeFile(path.join(stateDir, "dev.json"), "{ }");

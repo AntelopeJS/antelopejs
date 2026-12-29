@@ -299,23 +299,6 @@ describe("ModuleManager interface bumps of an implemented interface", () => {
     expect(bumps).to.deep.equal([]);
   });
 
-  it("leaves a local module whose spec is no version range, such as an npm alias", async () => {
-    const { bumps } = await plan(
-      [
-        {
-          name: "app",
-          range: "npm:@test-scope/interface-auth-fork@^0.1.8",
-          copy: "0.1.8",
-          optional: true,
-        },
-        { name: "cms", range: ">=0.1.9 <1.0.0", copy: "0.1.9", optional: true },
-      ],
-      ["cms"],
-    );
-
-    expect(bumps).to.deep.equal([]);
-  });
-
   it("leaves an npm module that is not the provider on its own copy", async () => {
     const { bumps } = await plan(
       [
@@ -458,6 +441,7 @@ describe("ModuleManager interface bumps by declared spec", () => {
     "workspace:^0.1.8",
     "workspace:*",
     "file:../interface",
+    "npm:@test-scope/interface-auth-fork@^0.1.8",
     "latest",
     ">=next",
   ]) {

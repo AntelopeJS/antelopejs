@@ -2,7 +2,7 @@ import { existsSync, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { createLoadedFileMatcher, evictCachedFiles } from "../../utils";
+import { evictFolder } from "../../utils";
 import {
   createInstanceCopy,
   InstanceFolders,
@@ -44,10 +44,6 @@ function warnFollowedLinks(
   Logger.Warn(
     `Module ${moduleId} runs from a copy of ${folder}, where ${links} outside the folder: ${listed}${more}. The copy holds their targets but not the packages installed beside them, so their own dependencies may fail to resolve.`,
   );
-}
-
-function evictFolder(folder: string): void {
-  evictCachedFiles(createLoadedFileMatcher(folder));
 }
 
 /** The runtime whose module runs in place from each folder of the process. */

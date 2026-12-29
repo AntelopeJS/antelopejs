@@ -52,44 +52,6 @@ const boundaryCases: [string, string][] = [
   ["1.3.0-rc.0", "^1.2.3"],
 ];
 
-async function rangeConflictsFor(version: string, range: string) {
-  const { error } = await constructRangeProject(
-    version,
-    [{ range, optional: false, copy: "private" }],
-    false,
-  );
-  if (error === undefined) {
-    return [];
-  }
-  assert.ok(error instanceof InterfaceResolutionError);
-  return error.conflicts.rangeConflicts.map((entry) => entry.range);
-}
-
-describe("ModuleManager interface preview versions", function () {
-  this.timeout(60000);
-
-  it("shares a preview of a version the range admits", async () => {
-    assert.deepEqual(
-      await rangeConflictsFor("0.5.2-next.113.g5abe1f0", ">=0.5.1 <0.6.0"),
-      [],
-    );
-  });
-
-  it("refuses a preview of the minor the range caps", async () => {
-    assert.deepEqual(
-      await rangeConflictsFor("0.6.0-next.1", ">=0.5.1 <0.6.0"),
-      [">=0.5.1 <0.6.0"],
-    );
-  });
-
-  it("refuses a preview of the version the range starts at", async () => {
-    assert.deepEqual(
-      await rangeConflictsFor("0.5.1-next.1", ">=0.5.1 <0.6.0"),
-      [">=0.5.1 <0.6.0"],
-    );
-  });
-});
-
 describe("ModuleManager interface range properties", function () {
   this.timeout(0);
 

@@ -1,7 +1,5 @@
 import type { BindingModule } from "./binding-graph-types";
 
-const DEFAULT_PRIORITY = 0;
-
 const ALPHABETICAL = new Intl.Collator("en");
 
 /** Orders module IDs alphabetically, the same way whatever the locale of the system. */
@@ -34,18 +32,12 @@ export class ProviderTable {
   }
 
   priorityOf(provider: string, interfaceName: string): number {
-    return (
-      this.modules.get(provider)?.exportPriority.get(interfaceName) ??
-      DEFAULT_PRIORITY
-    );
+    return this.modules.get(provider)?.exportPriority.get(interfaceName) ?? 0;
   }
 
   /** Providers with the highest priority for an interface, sorted by module ID. */
   defaultCandidates(interfaceName: string): readonly string[] {
     const providers = this.providersOf(interfaceName);
-    if (providers.length === 0) {
-      return providers;
-    }
     const top = Math.max(
       ...providers.map((provider) => this.priorityOf(provider, interfaceName)),
     );
@@ -62,14 +54,9 @@ export class ProviderTable {
   sharedDefaults(): [string, string][] {
     return [...this.providers]
       .filter(([, providers]) => providers.length > 1)
-      .map(([interfaceName, providers]) => [
+      .map(([interfaceName]) => [
         interfaceName,
-        providers.reduce((best, provider) =>
-          this.priorityOf(provider, interfaceName) >
-          this.priorityOf(best, interfaceName)
-            ? provider
-            : best,
-        ),
+        this.defaultCandidates(interfaceName)[0],
       ]);
   }
 }

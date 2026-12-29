@@ -128,7 +128,6 @@ describe("substituteConfigVars, values it must not rebuild", () => {
     assert.ok(isObject(result.cors));
     assert.ok(Array.isArray(result.cors.allowedOrigins));
     expect(result.cors.allowedOrigins[0]).to.equal(allowedOrigin);
-    expect(result.cors.allowedOrigins[0]).to.be.instanceOf(RegExp);
     assert.ok(result.cors.allowedOrigins[0] instanceof RegExp);
     expect(
       result.cors.allowedOrigins[0].test("https://app.example.dev"),

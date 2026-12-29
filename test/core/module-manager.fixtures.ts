@@ -1,11 +1,39 @@
 import type { ModuleSourceLocal } from "@antelopejs/interface-core/config";
+import { internal } from "@antelopejs/interface-core/internal";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import Module from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sinon from "sinon";
 import { ModuleManager, ModuleManifest } from "../../src/core/modules";
 import { buildBindingGraph } from "../../src/core/resolution";
 import { defined } from "../helpers/defined";
+
+export function resetInternalRegistry(): void {
+  internal.moduleByFolder.splice(0, internal.moduleByFolder.length);
+  for (const key of Object.keys(internal.interfaceConnections)) {
+    delete internal.interfaceConnections[key];
+  }
+}
+
+export function withCacheEntries(entries: string[], run: () => void): void {
+  const previous: NodeJS.Require["cache"] = {};
+  for (const entry of entries) {
+    previous[entry] = require.cache[entry];
+    require.cache[entry] = new Module(entry);
+  }
+  try {
+    run();
+  } finally {
+    for (const entry of entries) {
+      if (previous[entry]) {
+        require.cache[entry] = previous[entry];
+      } else {
+        delete require.cache[entry];
+      }
+    }
+  }
+}
 
 export function trackInstanceFiles(
   manager: ModuleManager,
@@ -17,14 +45,11 @@ export function trackInstanceFiles(
   resolver.interfacePackages.set(packageName, packageRoot);
   resolver.setBindings(
     buildBindingGraph({
-      interfaces: new Map([
-        [packageName, { name: packageName, dependencies: [] }],
-      ]),
+      interfaces: new Map([[packageName, { dependencies: [] }]]),
       modules: new Map([
         [
           "importer",
           {
-            id: "importer",
             implements: [],
             uses: [packageName],
             connections: new Map(),
@@ -162,25 +187,9 @@ export async function createResolutionFixture(
 export async function createResolutionManager(
   fixture: ResolutionFixture,
 ): Promise<ModuleManager> {
-  const providerSource: ModuleSourceLocal = {
-    type: "local",
-    path: fixture.providerPath,
-  };
-  const providerManifest = await ModuleManifest.create(
-    fixture.providerPath,
-    providerSource,
-    "provider",
-  );
+  const providerManifest = await createLocalManifest(fixture.providerPath);
   providerManifest.implements = [fixture.packageName];
-  const consumerSource: ModuleSourceLocal = {
-    type: "local",
-    path: fixture.consumerPath,
-  };
-  const consumerManifest = await ModuleManifest.create(
-    fixture.consumerPath,
-    consumerSource,
-    "consumer",
-  );
+  const consumerManifest = await createLocalManifest(fixture.consumerPath);
   const manager = new ModuleManager();
   const modules = manager.addModules([
     { manifest: providerManifest },

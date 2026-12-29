@@ -1,5 +1,3 @@
-const INTERFACE_BINDING_ERROR_NAME = "InterfaceBindingError";
-const INTERFACE_BINDING_HEADLINE = "Inconsistent interface bindings:";
 const PATH_SEPARATOR = " -> ";
 
 /** A binding that reached a module along one path of the module graph. */
@@ -9,27 +7,6 @@ export interface CarriedBinding {
   source?: string;
   /** Modules the binding went through, from where it was set to the receiving module. */
   path: readonly string[];
-}
-
-/** One of the two paths that meet at a diamond, cut at the module where they meet. */
-interface DiamondSide {
-  carried: CarriedBinding;
-  path: readonly string[];
-}
-
-function describeSide({ carried, path }: DiamondSide): string {
-  const how = carried.source ? "pins" : "uses the default";
-  return `${path.join(PATH_SEPARATOR)} ${how} '${carried.value}'`;
-}
-
-/** A module reached through two paths carrying different bindings for one interface. */
-function describeDiamond(
-  merge: string,
-  interfaceName: string,
-  first: DiamondSide,
-  second: DiamondSide,
-): string {
-  return `${merge} is reached with two bindings for ${interfaceName}: ${describeSide(first)}, ${describeSide(second)}. Pin ${interfaceName} on ${merge} to choose.`;
 }
 
 /**
@@ -46,19 +23,16 @@ export function describeDiamondAt(
   const secondPath = [...second.path, moduleId];
   const merge =
     firstPath.find(
-      (node, index) =>
-        index > 0 &&
+      (node) =>
         secondPath.includes(node) &&
         node !== firstPath[0] &&
         node !== secondPath[0],
     ) ?? moduleId;
-  const upToMerge = (path: string[]) => path.slice(0, path.indexOf(merge) + 1);
-  return describeDiamond(
-    merge,
-    interfaceName,
-    { carried: first, path: upToMerge(firstPath) },
-    { carried: second, path: upToMerge(secondPath) },
-  );
+  const describeSide = (carried: CarriedBinding, path: string[]) => {
+    const how = carried.source ? "pins" : "uses the default";
+    return `${path.slice(0, path.indexOf(merge) + 1).join(PATH_SEPARATOR)} ${how} '${carried.value}'`;
+  };
+  return `${merge} is reached with two bindings for ${interfaceName}: ${describeSide(first, firstPath)}, ${describeSide(second, secondPath)}. Pin ${interfaceName} on ${merge} to choose.`;
 }
 
 /** A module loaded at runtime would change the binding of a running one. */
@@ -110,18 +84,16 @@ export interface AmbiguousDefault {
   moduleId: string;
   interfaceName: string;
   chosen: string;
-  providers: readonly string[];
-  priorities: ReadonlyMap<string, number>;
+  providers: readonly { id: string; priority: number }[];
   /** Top-level modules above the module, where one pin covers it. */
   pinTargets: readonly string[];
 }
 
 export function describeAmbiguousDefault(ambiguity: AmbiguousDefault): string {
-  const { moduleId, interfaceName, chosen, priorities } = ambiguity;
-  const listed = ambiguity.providers.map((provider) => {
-    const priority = priorities.get(provider) ?? 0;
-    return priority === 0 ? provider : `${provider} [${priority}]`;
-  });
+  const { moduleId, interfaceName, chosen } = ambiguity;
+  const listed = ambiguity.providers.map(({ id, priority }) =>
+    priority === 0 ? id : `${id} [${priority}]`,
+  );
   return `${moduleId} resolves ${interfaceName} to '${chosen}' by default (providers: ${listed.join(", ")}). Pin ${interfaceName} on ${ambiguity.pinTargets.join(" or ")}.`;
 }
 
@@ -152,10 +124,10 @@ export class InterfaceBindingError extends Error {
   constructor(readonly problems: readonly string[]) {
     super(
       [
-        INTERFACE_BINDING_HEADLINE,
+        "Inconsistent interface bindings:",
         ...problems.map((problem) => `  - ${problem}`),
       ].join("\n"),
     );
-    this.name = INTERFACE_BINDING_ERROR_NAME;
+    this.name = "InterfaceBindingError";
   }
 }

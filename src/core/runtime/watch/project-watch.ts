@@ -11,7 +11,6 @@ import type { NodeFileSystem } from "../../filesystem";
 import type { ModuleManifest } from "../../modules";
 import { getWatchDirs } from "../module-loading";
 import type {
-  LoaderContext,
   NormalizedLoadedConfig,
   PreparedProject,
   WatchedModule,
@@ -102,28 +101,11 @@ export async function scanLocalModules(
 }
 
 /**
- * Hashes the watch folders of each local module among `manifests` before it
- * loads, so the watcher sees an edit made while the project starts.
- *
- * @returns the signature of each local module, by module name.
- */
-export async function hashLocalModules(
-  projectFolder: string,
-  loaderContext: LoaderContext,
-  manifests: Iterable<ModuleManifest>,
-): Promise<Map<string, string>> {
-  const watcher = createProjectWatcher(projectFolder, loaderContext.cache.path);
-  const scanned = await scanLocalModules(watcher, manifests);
-  return new Map(
-    scanned.map((name) => [name, watcher.getModuleSignature(name)]),
-  );
-}
-
-/**
  * Returns a function that hashes the watch folders of each local module among
- * the manifests it gets, as {@link hashLocalModules} does, and records each
- * signature in the project's `moduleSignatures`, replacing the one a module
- * already has. It does nothing unless the launch is a watched one.
+ * the manifests it gets before it loads, so the watcher sees an edit made while
+ * the project starts, and records each signature in the project's
+ * `moduleSignatures`, replacing the one a module already has. It does nothing
+ * unless the launch is a watched one.
  */
 export function recordLocalModules({
   project: { dev, loadContext, moduleSignatures },
@@ -136,13 +118,13 @@ export function recordLocalModules({
     if (!dev || !options.watch) {
       return;
     }
-    const hashed = await hashLocalModules(
+    const loaderContext = await loadContext();
+    const watcher = createProjectWatcher(
       projectFolder,
-      await loadContext(),
-      manifests,
+      loaderContext.cache.path,
     );
-    for (const [name, signature] of hashed) {
-      moduleSignatures.set(name, signature);
+    for (const name of await scanLocalModules(watcher, manifests)) {
+      moduleSignatures.set(name, watcher.getModuleSignature(name));
     }
   };
 }

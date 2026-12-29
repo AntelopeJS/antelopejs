@@ -2,7 +2,6 @@ export * from "./binding-diagnostics";
 export * from "./binding-graph";
 export * from "./binding-graph-order";
 export * from "./binding-graph-types";
-export * from "./binding-graph-warnings";
 export * from "./binding-providers";
 export * from "./instance-copies";
 export * from "./interface-dependencies";

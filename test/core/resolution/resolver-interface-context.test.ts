@@ -2,13 +2,13 @@ import * as interfaceCore from "@antelopejs/interface-core";
 import * as interfaceModules from "@antelopejs/interface-core/modules";
 import { expect } from "chai";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { PathMapper, Resolver } from "../../../src/core/modules";
 import type { BindingGraph, BindingModule } from "../../../src/core/resolution";
 import { buildBindingGraph } from "../../../src/core/resolution";
-import { cleanupTempDir, makeTempDir } from "../../helpers/temp";
+import { bindingModule } from "../../helpers/binding-module";
+import { cleanupTempDir, makeTempDir, writeFile } from "../../helpers/temp";
 
 interface TestGlobals {
   [STATE_KEY]?: InstanceState;
@@ -70,27 +70,6 @@ state.probes.push(() => { release(); return probe; });
 state.exports.push(exports);
 `;
 
-function writeFile(file: string, content: string): void {
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, content);
-}
-
-function bindingModule(
-  id: string,
-  spec: Partial<Omit<BindingModule, "id">>,
-): [string, BindingModule] {
-  return [
-    id,
-    {
-      id,
-      implements: spec.implements ?? [],
-      uses: spec.uses ?? [],
-      connections: spec.connections ?? new Map(),
-      exportPriority: new Map(),
-    },
-  ];
-}
-
 function consumerOf(id: string, provider: string): [string, BindingModule] {
   return bindingModule(id, {
     uses: [INTERFACE],
@@ -100,7 +79,7 @@ function consumerOf(id: string, provider: string): [string, BindingModule] {
 
 function graphFor(providers: string[]): BindingGraph {
   return buildBindingGraph({
-    interfaces: new Map([[INTERFACE, { name: INTERFACE, dependencies: [] }]]),
+    interfaces: new Map([[INTERFACE, { dependencies: [] }]]),
     modules: new Map(
       providers.flatMap((provider) => [
         bindingModule(provider, { implements: [INTERFACE] }),

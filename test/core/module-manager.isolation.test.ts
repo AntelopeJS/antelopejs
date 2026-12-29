@@ -10,15 +10,56 @@ import { Module as CoreModule, ModuleManager } from "../../src/core/modules";
 import { defined } from "../helpers/defined";
 import { manifestFixture, moduleFixture } from "../helpers/module-fixtures";
 import nodeModule from "node:module";
-import { trackInstanceFiles } from "./module-manager.fixtures";
+import {
+  resetInternalRegistry,
+  trackInstanceFiles,
+  withCacheEntries,
+} from "./module-manager.fixtures";
+
+let calls: string[];
+const onStarted = () => calls.push("started");
+const onStopping = () => calls.push("stopping");
+
+function recordLifecycleSignals(): void {
+  beforeEach(() => {
+    calls = [];
+    Events.ModulesStarted.register(onStarted);
+    Events.ModulesStopping.register(onStopping);
+  });
+
+  afterEach(() => {
+    Events.ModulesStarted.unregister(onStarted);
+    Events.ModulesStopping.unregister(onStopping);
+    sinon.restore();
+  });
+}
+
+async function addConstructedModule(
+  manager: ModuleManager,
+  id: string,
+  start: (() => void) | (() => Promise<void>),
+  destroy?: () => void | Promise<void>,
+): Promise<CoreModule> {
+  const module = new CoreModule(
+    manifestFixture({
+      name: id,
+      version: "1.0.0",
+      main: `/${id}/index.js`,
+      folder: `/${id}`,
+    }),
+    sinon.stub().resolves({
+      start,
+      destroy,
+      stop: () => calls.push(`stop:${id}`),
+    }),
+  );
+  await module.construct({});
+  manager["loaded"].set(id, { module, config: {} });
+  return module;
+}
 
 describe("ModuleManager", () => {
-  beforeEach(() => {
-    internal.moduleByFolder.splice(0, internal.moduleByFolder.length);
-    for (const key of Object.keys(internal.interfaceConnections)) {
-      delete internal.interfaceConnections[key];
-    }
-  });
+  beforeEach(resetInternalRegistry);
 
   it("re-evaluates a module nested inside an interface package root", () => {
     const manager = new ModuleManager();
@@ -28,32 +69,25 @@ describe("ModuleManager", () => {
     const entryFile = path.join(moduleFolder, "dist", "index.js");
 
     const cacheEntries = [entryFile, pageEntry];
-    const previous: NodeJS.Require["cache"] = {};
-    for (const entry of cacheEntries) {
-      previous[entry] = require.cache[entry];
-      require.cache[entry] = new nodeModule(entry);
-    }
+    withCacheEntries(cacheEntries, () => {
+      manager["loaded"].set("playground", {
+        module: moduleFixture({
+          manifest: manifestFixture({ folder: moduleFolder, main: entryFile }),
+        }),
+        config: {},
+      });
+      trackInstanceFiles(
+        manager,
+        "@scope/runtime",
+        interfaceRoot,
+        cacheEntries,
+      );
 
-    manager["loaded"].set("playground", {
-      module: moduleFixture({
-        manifest: manifestFixture({ folder: moduleFolder, main: entryFile }),
-      }),
-      config: {},
+      manager.unrequireModuleFiles("playground");
+
+      expect(require.cache[entryFile]).to.equal(undefined);
+      expect(require.cache[pageEntry]).to.equal(undefined);
     });
-    trackInstanceFiles(manager, "@scope/runtime", interfaceRoot, cacheEntries);
-
-    manager.unrequireModuleFiles("playground");
-
-    expect(require.cache[entryFile]).to.equal(undefined);
-    expect(require.cache[pageEntry]).to.equal(undefined);
-
-    for (const entry of cacheEntries) {
-      if (previous[entry]) {
-        require.cache[entry] = previous[entry];
-      } else {
-        delete require.cache[entry];
-      }
-    }
   });
 
   it("keeps the shared graph of a module that ships its own interface", () => {
@@ -63,37 +97,25 @@ describe("ModuleManager", () => {
     const leafEntry = path.join(moduleFolder, "dist", "leaf.js");
 
     const cacheEntries = [entryFile, leafEntry];
-    const previous: NodeJS.Require["cache"] = {};
-    for (const entry of cacheEntries) {
-      previous[entry] = require.cache[entry];
-      require.cache[entry] = new nodeModule(entry);
-    }
+    withCacheEntries(cacheEntries, () => {
+      manager["loaded"].set("self", {
+        module: moduleFixture({
+          manifest: manifestFixture({ folder: moduleFolder, main: entryFile }),
+        }),
+        config: {},
+      });
+      trackInstanceFiles(manager, "@scope/self", moduleFolder, cacheEntries);
 
-    manager["loaded"].set("self", {
-      module: moduleFixture({
-        manifest: manifestFixture({ folder: moduleFolder, main: entryFile }),
-      }),
-      config: {},
+      manager.unrequireModuleFiles("self");
+
+      expect(require.cache[entryFile], "module entry is re-evaluated").to.equal(
+        undefined,
+      );
+      expect(
+        require.cache[leafEntry],
+        "shared contract keeps its identity",
+      ).to.not.equal(undefined);
     });
-    trackInstanceFiles(manager, "@scope/self", moduleFolder, cacheEntries);
-
-    manager.unrequireModuleFiles("self");
-
-    expect(require.cache[entryFile], "module entry is re-evaluated").to.equal(
-      undefined,
-    );
-    expect(
-      require.cache[leafEntry],
-      "shared contract keeps its identity",
-    ).to.not.equal(undefined);
-
-    for (const entry of cacheEntries) {
-      if (previous[entry]) {
-        require.cache[entry] = previous[entry];
-      } else {
-        delete require.cache[entry];
-      }
-    }
   });
 
   it("releases the resolver lease when partial construction fails", async () => {
@@ -121,12 +143,7 @@ describe("ModuleManager", () => {
 });
 
 describe("ModuleManager", () => {
-  beforeEach(() => {
-    internal.moduleByFolder.splice(0, internal.moduleByFolder.length);
-    for (const key of Object.keys(internal.interfaceConnections)) {
-      delete internal.interfaceConnections[key];
-    }
-  });
+  beforeEach(resetInternalRegistry);
 
   it("keeps manager-owned global state isolated during rebuild and destroy", async () => {
     const first = new ModuleManager();
@@ -184,40 +201,7 @@ describe("ModuleManager", () => {
 });
 
 describe("ModuleManager lifecycle signals", () => {
-  let calls: string[];
-
-  const onStarted = () => calls.push("started");
-
-  const onStopping = () => calls.push("stopping");
-
-  beforeEach(() => {
-    calls = [];
-    Events.ModulesStarted.register(onStarted);
-    Events.ModulesStopping.register(onStopping);
-  });
-
-  afterEach(() => {
-    Events.ModulesStarted.unregister(onStarted);
-    Events.ModulesStopping.unregister(onStopping);
-    sinon.restore();
-  });
-
-  async function addConstructedModule(
-    manager: ModuleManager,
-    id: string,
-    start: (() => void) | (() => Promise<void>),
-  ): Promise<CoreModule> {
-    const module = new CoreModule(
-      manifestFixture({ name: id, version: "1.0.0", main: `/${id}/index.js` }),
-      sinon.stub().resolves({
-        start,
-        stop: () => calls.push(`stop:${id}`),
-      }),
-    );
-    await module.construct({});
-    manager["loaded"].set(id, { module, config: {} });
-    return module;
-  }
+  recordLifecycleSignals();
 
   it("announces started once every module started, and stopping once before the first stop", async () => {
     const manager = new ModuleManager();
@@ -319,47 +303,7 @@ describe("ModuleManager lifecycle signals", () => {
 });
 
 describe("ModuleManager lifecycle signals", () => {
-  let calls: string[];
-
-  const onStarted = () => calls.push("started");
-
-  const onStopping = () => calls.push("stopping");
-
-  beforeEach(() => {
-    calls = [];
-    Events.ModulesStarted.register(onStarted);
-    Events.ModulesStopping.register(onStopping);
-  });
-
-  afterEach(() => {
-    Events.ModulesStarted.unregister(onStarted);
-    Events.ModulesStopping.unregister(onStopping);
-    sinon.restore();
-  });
-
-  async function addConstructedModule(
-    manager: ModuleManager,
-    id: string,
-    start: (() => void) | (() => Promise<void>),
-    destroy?: () => void | Promise<void>,
-  ): Promise<CoreModule> {
-    const module = new CoreModule(
-      manifestFixture({
-        name: id,
-        version: "1.0.0",
-        main: `/${id}/index.js`,
-        folder: `/${id}`,
-      }),
-      sinon.stub().resolves({
-        start,
-        destroy,
-        stop: () => calls.push(`stop:${id}`),
-      }),
-    );
-    await module.construct({});
-    manager["loaded"].set(id, { module, config: {} });
-    return module;
-  }
+  recordLifecycleSignals();
 
   it("announces stopping when a failed start tears the project down", async () => {
     const manager = new ModuleManager();
@@ -391,7 +335,6 @@ describe("ModuleManager lifecycle signals", () => {
     await clock.tickAsync(120_000);
     const error = await starting;
 
-    expect(error).to.be.instanceOf(AggregateError);
     assert.ok(error instanceof AggregateError);
     expect(error.errors).to.have.lengthOf(1);
     expect(error.errors[0]).to.have.property(
@@ -448,40 +391,7 @@ describe("ModuleManager lifecycle signals", () => {
 });
 
 describe("ModuleManager announcements", () => {
-  let calls: string[];
-
-  const onStarted = () => calls.push("started");
-
-  const onStopping = () => calls.push("stopping");
-
-  beforeEach(() => {
-    calls = [];
-    Events.ModulesStarted.register(onStarted);
-    Events.ModulesStopping.register(onStopping);
-  });
-
-  afterEach(() => {
-    Events.ModulesStarted.unregister(onStarted);
-    Events.ModulesStopping.unregister(onStopping);
-    sinon.restore();
-  });
-
-  async function addConstructedModule(
-    manager: ModuleManager,
-    id: string,
-    start: (() => void) | (() => Promise<void>),
-  ): Promise<CoreModule> {
-    const module = new CoreModule(
-      manifestFixture({ name: id, version: "1.0.0", main: `/${id}/index.js` }),
-      sinon.stub().resolves({
-        start,
-        stop: () => calls.push(`stop:${id}`),
-      }),
-    );
-    await module.construct({});
-    manager["loaded"].set(id, { module, config: {} });
-    return module;
-  }
+  recordLifecycleSignals();
 
   it("a stop after a start began announces stopping before any stop, and nothing starts after it", async function () {
     this.timeout(0);

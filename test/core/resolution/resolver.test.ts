@@ -6,11 +6,11 @@ import path from "node:path";
 import sinon from "sinon";
 
 import { PathMapper, Resolver } from "../../../src/core/modules";
-import type { BindingModule } from "../../../src/core/resolution";
 import { buildBindingGraph } from "../../../src/core/resolution";
 import { clearPathResolutionCache } from "../../../src/utils";
+import { bindingModule } from "../../helpers/binding-module";
 import { defined } from "../../helpers/defined";
-import { cleanupTempDir, makeTempDir } from "../../helpers/temp";
+import { cleanupTempDir, makeTempDir, writeFile } from "../../helpers/temp";
 
 const CORE_PKG = "@antelopejs/interface-core";
 const CORE_CANONICAL_ENTRY = require.resolve(CORE_PKG);
@@ -214,28 +214,6 @@ interface InstanceFixture {
   moduleFile(id: string): string;
 }
 
-function writeFile(file: string, content: string): void {
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, content);
-}
-
-function bindingModule(
-  id: string,
-  spec: Partial<Omit<BindingModule, "id">>,
-): [string, BindingModule] {
-  return [
-    id,
-    {
-      id,
-      implements: spec.implements ?? [],
-      uses: spec.uses ?? [],
-      connections: spec.connections ?? new Map(),
-      listedConnections: spec.listedConnections,
-      exportPriority: new Map(),
-    },
-  ];
-}
-
 function createInstanceFixture(): InstanceFixture {
   const root = makeTempDir("ajs-resolver-instances-");
   const packageRoot = path.join(root, "node_modules", ...DATABASE.split("/"));
@@ -264,7 +242,7 @@ function createInstanceFixture(): InstanceFixture {
   }
   resolver.setBindings(
     buildBindingGraph({
-      interfaces: new Map([[DATABASE, { name: DATABASE, dependencies: [] }]]),
+      interfaces: new Map([[DATABASE, { dependencies: [] }]]),
       modules: new Map([
         bindingModule("provider-a", { implements: [DATABASE] }),
         bindingModule("provider-b", { implements: [DATABASE] }),

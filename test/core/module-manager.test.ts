@@ -14,53 +14,54 @@ import {
 import { InMemoryFileSystem } from "../helpers/in-memory-filesystem";
 import { manifestFixture } from "../helpers/module-fixtures";
 import nodeModule from "node:module";
+import { resetInternalRegistry } from "./module-manager.fixtures";
+
+const PROVIDER_SOURCE: ModuleSourceLocal = { type: "local", path: "/provider" };
+const CONSUMER_SOURCE: ModuleSourceLocal = { type: "local", path: "/consumer" };
+
+async function createManifests(
+  consumerFields: {
+    dependencies?: Record<string, string>;
+    optionalDependencies?: Record<string, string>;
+  },
+  implemented = ["core@beta"],
+) {
+  const fs = new InMemoryFileSystem();
+  await fs.writeFile(
+    "/provider/package.json",
+    JSON.stringify({ name: "provider", version: "1.0.0" }),
+  );
+  await fs.writeFile(
+    "/consumer/package.json",
+    JSON.stringify({
+      name: "consumer",
+      version: "1.0.0",
+      ...consumerFields,
+    }),
+  );
+  const providerManifest = await ModuleManifest.create(
+    "/provider",
+    PROVIDER_SOURCE,
+    "provider",
+    fs,
+  );
+  providerManifest.implements = implemented;
+  const consumerManifest = await ModuleManifest.create(
+    "/consumer",
+    CONSUMER_SOURCE,
+    "consumer",
+    fs,
+  );
+  return { providerManifest, consumerManifest };
+}
 
 describe("ModuleManager", () => {
-  beforeEach(() => {
-    internal.moduleByFolder.splice(0, internal.moduleByFolder.length);
-    for (const key of Object.keys(internal.interfaceConnections)) {
-      delete internal.interfaceConnections[key];
-    }
-  });
+  beforeEach(resetInternalRegistry);
 
   it("should build resolved interfaces and interface connections", async () => {
-    const fs = new InMemoryFileSystem();
-
-    await fs.writeFile(
-      "/provider/package.json",
-      JSON.stringify({ name: "provider", version: "1.0.0" }),
-    );
-    await fs.writeFile(
-      "/consumer/package.json",
-      JSON.stringify({
-        name: "consumer",
-        version: "1.0.0",
-        dependencies: { "core@beta": "^1.0.0" },
-      }),
-    );
-
-    const providerSource: ModuleSourceLocal = {
-      type: "local",
-      path: "/provider",
-    };
-    const providerManifest = await ModuleManifest.create(
-      "/provider",
-      providerSource,
-      "provider",
-      fs,
-    );
-    providerManifest.implements = ["core@beta"];
-
-    const consumerSource: ModuleSourceLocal = {
-      type: "local",
-      path: "/consumer",
-    };
-    const consumerManifest = await ModuleManifest.create(
-      "/consumer",
-      consumerSource,
-      "consumer",
-      fs,
-    );
+    const { providerManifest, consumerManifest } = await createManifests({
+      dependencies: { "core@beta": "^1.0.0" },
+    });
 
     const resolver = new Resolver(new PathMapper(() => false));
     const manager = new ModuleManager({ resolver });
@@ -83,43 +84,9 @@ describe("ModuleManager", () => {
   });
 
   it("connects a provided optional dependency like a required one", async () => {
-    const fs = new InMemoryFileSystem();
-
-    await fs.writeFile(
-      "/provider/package.json",
-      JSON.stringify({ name: "provider", version: "1.0.0" }),
-    );
-    await fs.writeFile(
-      "/consumer/package.json",
-      JSON.stringify({
-        name: "consumer",
-        version: "1.0.0",
-        optionalDependencies: { "core@beta": "^1.0.0" },
-      }),
-    );
-
-    const providerSource: ModuleSourceLocal = {
-      type: "local",
-      path: "/provider",
-    };
-    const providerManifest = await ModuleManifest.create(
-      "/provider",
-      providerSource,
-      "provider",
-      fs,
-    );
-    providerManifest.implements = ["core@beta"];
-
-    const consumerSource: ModuleSourceLocal = {
-      type: "local",
-      path: "/consumer",
-    };
-    const consumerManifest = await ModuleManifest.create(
-      "/consumer",
-      consumerSource,
-      "consumer",
-      fs,
-    );
+    const { providerManifest, consumerManifest } = await createManifests({
+      optionalDependencies: { "core@beta": "^1.0.0" },
+    });
 
     const resolver = new Resolver(new PathMapper(() => false));
     const manager = new ModuleManager({ resolver });
@@ -139,35 +106,12 @@ describe("ModuleManager", () => {
 });
 
 describe("ModuleManager", () => {
-  beforeEach(() => {
-    internal.moduleByFolder.splice(0, internal.moduleByFolder.length);
-    for (const key of Object.keys(internal.interfaceConnections)) {
-      delete internal.interfaceConnections[key];
-    }
-  });
+  beforeEach(resetInternalRegistry);
 
   it("does not connect an optional dependency that has no provider", async () => {
-    const fs = new InMemoryFileSystem();
-
-    await fs.writeFile(
-      "/consumer/package.json",
-      JSON.stringify({
-        name: "consumer",
-        version: "1.0.0",
-        optionalDependencies: { "core@beta": "^1.0.0" },
-      }),
-    );
-
-    const consumerSource: ModuleSourceLocal = {
-      type: "local",
-      path: "/consumer",
-    };
-    const consumerManifest = await ModuleManifest.create(
-      "/consumer",
-      consumerSource,
-      "consumer",
-      fs,
-    );
+    const { consumerManifest } = await createManifests({
+      optionalDependencies: { "core@beta": "^1.0.0" },
+    });
 
     const resolver = new Resolver(new PathMapper(() => false));
     const manager = new ModuleManager({ resolver });
@@ -183,43 +127,9 @@ describe("ModuleManager", () => {
   });
 
   it("returns modules by id and honors import overrides", async () => {
-    const fs = new InMemoryFileSystem();
-
-    await fs.writeFile(
-      "/provider/package.json",
-      JSON.stringify({ name: "provider", version: "1.0.0" }),
-    );
-    await fs.writeFile(
-      "/consumer/package.json",
-      JSON.stringify({
-        name: "consumer",
-        version: "1.0.0",
-        dependencies: { "core@beta": "^1.0.0" },
-      }),
-    );
-
-    const providerSource: ModuleSourceLocal = {
-      type: "local",
-      path: "/provider",
-    };
-    const providerManifest = await ModuleManifest.create(
-      "/provider",
-      providerSource,
-      "provider",
-      fs,
-    );
-    providerManifest.implements = ["core@beta"];
-
-    const consumerSource: ModuleSourceLocal = {
-      type: "local",
-      path: "/consumer",
-    };
-    const consumerManifest = await ModuleManifest.create(
-      "/consumer",
-      consumerSource,
-      "consumer",
-      fs,
-    );
+    const { providerManifest, consumerManifest } = await createManifests({
+      dependencies: { "core@beta": "^1.0.0" },
+    });
 
     const resolver = new Resolver(new PathMapper(() => false));
     const manager = new ModuleManager({ resolver });
@@ -242,50 +152,12 @@ describe("ModuleManager", () => {
 });
 
 describe("ModuleManager", () => {
-  beforeEach(() => {
-    internal.moduleByFolder.splice(0, internal.moduleByFolder.length);
-    for (const key of Object.keys(internal.interfaceConnections)) {
-      delete internal.interfaceConnections[key];
-    }
-  });
+  beforeEach(resetInternalRegistry);
 
   it("registers interface sources from manifest.implements", async () => {
-    const fs = new InMemoryFileSystem();
-
-    await fs.writeFile(
-      "/provider/package.json",
-      JSON.stringify({ name: "provider", version: "1.0.0" }),
-    );
-    await fs.writeFile(
-      "/consumer/package.json",
-      JSON.stringify({
-        name: "consumer",
-        version: "1.0.0",
-        dependencies: { "@antelopejs/interface-database": "^0.0.2" },
-      }),
-    );
-
-    const providerSource: ModuleSourceLocal = {
-      type: "local",
-      path: "/provider",
-    };
-    const providerManifest = await ModuleManifest.create(
-      "/provider",
-      providerSource,
-      "provider",
-      fs,
-    );
-    providerManifest.implements = ["@antelopejs/interface-database"];
-
-    const consumerSource: ModuleSourceLocal = {
-      type: "local",
-      path: "/consumer",
-    };
-    const consumerManifest = await ModuleManifest.create(
-      "/consumer",
-      consumerSource,
-      "consumer",
-      fs,
+    const { providerManifest, consumerManifest } = await createManifests(
+      { dependencies: { "@antelopejs/interface-database": "^0.0.2" } },
+      ["@antelopejs/interface-database"],
     );
 
     const manager = new ModuleManager();

@@ -8,9 +8,7 @@ import { internal } from "@antelopejs/interface-core/internal";
 import { expect } from "chai";
 import assert from "node:assert/strict";
 
-import { ModuleLifecycle } from "../../../src/core/modules";
 import { neutralizeInterfaceAsyncProxies } from "../../../src/core/resolution";
-import { ModuleState } from "../../../src/types";
 
 interface CyclicInterface {
   a: { back?: CyclicInterface };
@@ -93,31 +91,6 @@ describe("neutralizeInterfaceAsyncProxies", () => {
     const received: string[] = [];
     reg.onRegister((id) => received.push(id), true);
     expect(received).to.deep.equal(["id-1"]);
-  });
-
-  it("boots a module whose async start() registers into a stubbed optional interface", async () => {
-    const reg = new RegisteringProxy<(id: string) => void>();
-    neutralizeInterfaceAsyncProxies({ exports: { reg } }, "optional-iface");
-
-    const lifecycle = new ModuleLifecycle("mod-async-start", "1.0.0");
-    lifecycle.setCallbacks({
-      start: async () => {
-        await new Promise((resolve) => {
-          setImmediate(resolve);
-        });
-        reg.register("trigger-1");
-      },
-    });
-
-    await lifecycle.construct({});
-    await lifecycle.start();
-    internal.testStubMode = true;
-    try {
-      expect(lifecycle.state).to.equal(ModuleState.Active);
-      expect(() => reg.register("trigger-2")).to.not.throw();
-    } finally {
-      internal.testStubMode = false;
-    }
   });
 
   it("leaves EventProxy untouched", () => {

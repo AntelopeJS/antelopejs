@@ -75,7 +75,6 @@ describe("test-module", () => {
         thrown = error;
       }
 
-      expect(thrown).to.be.instanceOf(AggregateError);
       assert.ok(thrown instanceof AggregateError);
       expect(thrown.errors[0]).to.equal(startupFailure);
       assert.ok(thrown instanceof AggregateError);

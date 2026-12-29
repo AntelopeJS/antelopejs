@@ -247,7 +247,6 @@ async function refreshError(
 
         const error = await refreshError(config);
 
-        expect(error).to.be.instanceOf(BuildModuleSetChangedError);
         assert.ok(error instanceof BuildModuleSetChangedError);
         expect(error.changedModules).to.deep.equal(["api"]);
       });

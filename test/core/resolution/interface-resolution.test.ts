@@ -13,6 +13,25 @@ import { cleanupTempDir, makeTempDir } from "../../helpers/temp";
 const CORE_INTERFACE_PKG = "@antelopejs/interface-core";
 const CONSUMER_FOLDER = path.resolve(__dirname, "..", "..", "..");
 
+function writeInterfacePackage(
+  root: string,
+  name: string,
+  antelopeJs: { standalone?: boolean; implements?: string[] },
+): void {
+  const dir = path.join(root, "node_modules", ...name.split("/"));
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    path.join(dir, "package.json"),
+    JSON.stringify({
+      name,
+      version: "1.0.0",
+      exports: { ".": "./index.js" },
+      antelopeJs,
+    }),
+  );
+  writeFileSync(path.join(dir, "index.js"), "module.exports = {};");
+}
+
 describe("findUnresolvedInterfaces", () => {
   it("places missing required deps into unresolved", () => {
     const providers: InterfaceProvider[] = [];
@@ -136,25 +155,6 @@ describe("findUnresolvedInterfaces (standalone interfaces)", () => {
   const PLAIN_PKG = "@antelopejs/interface-plain-fixture";
   let consumerFolder: string;
 
-  function writeInterfacePackage(
-    root: string,
-    name: string,
-    antelopeJs: { standalone?: boolean; implements?: string[] },
-  ): void {
-    const dir = path.join(root, "node_modules", ...name.split("/"));
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(
-      path.join(dir, "package.json"),
-      JSON.stringify({
-        name,
-        version: "1.0.0",
-        exports: { ".": "./index.js" },
-        antelopeJs,
-      }),
-    );
-    writeFileSync(path.join(dir, "index.js"), "module.exports = {};");
-  }
-
   beforeEach(() => {
     consumerFolder = makeTempDir("ajs-iface-standalone-");
     writeInterfacePackage(consumerFolder, STANDALONE_PKG, { standalone: true });
@@ -249,29 +249,12 @@ describe("findUnresolvedInterfaces (runtime modules are not interfaces)", () => 
   const PLAIN_MODULE_PKG = "@antelopejs/plain-module-fixture";
   let consumerFolder: string;
 
-  function writePackage(
-    root: string,
-    name: string,
-    antelopeJs: { standalone?: boolean; implements?: string[] },
-  ): void {
-    const dir = path.join(root, "node_modules", ...name.split("/"));
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(
-      path.join(dir, "package.json"),
-      JSON.stringify({
-        name,
-        version: "1.0.0",
-        exports: { ".": "./index.js" },
-        antelopeJs,
-      }),
-    );
-    writeFileSync(path.join(dir, "index.js"), "module.exports = {};");
-  }
-
   beforeEach(() => {
     consumerFolder = makeTempDir("ajs-iface-runtime-");
-    writePackage(consumerFolder, RUNTIME_PKG, { implements: [IFACE_PKG] });
-    writePackage(consumerFolder, SELF_HOSTING_PKG, {
+    writeInterfacePackage(consumerFolder, RUNTIME_PKG, {
+      implements: [IFACE_PKG],
+    });
+    writeInterfacePackage(consumerFolder, SELF_HOSTING_PKG, {
       implements: [SELF_HOSTING_PKG],
     });
   });
@@ -296,7 +279,7 @@ describe("findUnresolvedInterfaces (runtime modules are not interfaces)", () => 
   });
 
   it("ignores a dependency on a package loaded as a module of the project", () => {
-    writePackage(consumerFolder, PLAIN_MODULE_PKG, {});
+    writeInterfacePackage(consumerFolder, PLAIN_MODULE_PKG, {});
     const providers: InterfaceProvider[] = [
       { name: PLAIN_MODULE_PKG, implements: [] },
     ];

@@ -1,7 +1,7 @@
 import { expect } from "chai";
 import sinon from "sinon";
 import { ModuleLifecycle } from "../../src/core/modules";
-import { ModuleState } from "../../src/types";
+import { type ModuleCallbacks, ModuleState } from "../../src/types";
 import {
   type DiagnosticsRecorder,
   recordModuleDiagnostics,
@@ -13,6 +13,13 @@ const DIAGNOSTICS_MODULE_ID = "diagnostics-lifecycle";
 const MODULE_VERSION = "1.0.0";
 
 const RELOADED_VERSION = "2.0.0";
+
+function createLifecycle(callbacks: ModuleCallbacks = {}): ModuleLifecycle {
+  const lifecycle = new ModuleLifecycle(DIAGNOSTICS_MODULE_ID, MODULE_VERSION);
+  lifecycle.setCallbacks(callbacks);
+  return lifecycle;
+}
+
 describe("ModuleLifecycle diagnostics", () => {
   let recorder: DiagnosticsRecorder;
 
@@ -25,11 +32,7 @@ describe("ModuleLifecycle diagnostics", () => {
   });
 
   it("publishes one span per transition, in lifecycle order", async () => {
-    const lifecycle = new ModuleLifecycle(
-      DIAGNOSTICS_MODULE_ID,
-      MODULE_VERSION,
-    );
-    lifecycle.setCallbacks({});
+    const lifecycle = createLifecycle();
 
     await lifecycle.construct({});
     await lifecycle.start();
@@ -57,11 +60,7 @@ describe("ModuleLifecycle diagnostics", () => {
   });
 
   it("never publishes the module configuration", async () => {
-    const lifecycle = new ModuleLifecycle(
-      DIAGNOSTICS_MODULE_ID,
-      MODULE_VERSION,
-    );
-    lifecycle.setCallbacks({});
+    const lifecycle = createLifecycle();
 
     await lifecycle.construct({ secret: "value" });
 
@@ -73,11 +72,7 @@ describe("ModuleLifecycle diagnostics", () => {
   });
 
   it("publishes the version set most recently", async () => {
-    const lifecycle = new ModuleLifecycle(
-      DIAGNOSTICS_MODULE_ID,
-      MODULE_VERSION,
-    );
-    lifecycle.setCallbacks({});
+    const lifecycle = createLifecycle();
 
     await lifecycle.construct({});
     lifecycle.setVersion(RELOADED_VERSION);
@@ -98,11 +93,7 @@ describe("ModuleLifecycle diagnostics", () => {
   });
 
   it("publishes nothing for transitions the guard rejects", async () => {
-    const lifecycle = new ModuleLifecycle(
-      DIAGNOSTICS_MODULE_ID,
-      MODULE_VERSION,
-    );
-    lifecycle.setCallbacks({});
+    const lifecycle = createLifecycle();
 
     await lifecycle.start();
     await lifecycle.stop();
@@ -124,11 +115,7 @@ describe("ModuleLifecycle diagnostics", () => {
   });
 
   it("publishes nothing for a second construct", async () => {
-    const lifecycle = new ModuleLifecycle(
-      DIAGNOSTICS_MODULE_ID,
-      MODULE_VERSION,
-    );
-    lifecycle.setCallbacks({});
+    const lifecycle = createLifecycle();
 
     await lifecycle.construct({});
     const spansAfterFirst = recorder.trace().length;
@@ -138,11 +125,7 @@ describe("ModuleLifecycle diagnostics", () => {
   });
 
   it("publishes an error event when a callback rejects", async () => {
-    const lifecycle = new ModuleLifecycle(
-      DIAGNOSTICS_MODULE_ID,
-      MODULE_VERSION,
-    );
-    lifecycle.setCallbacks({
+    const lifecycle = createLifecycle({
       start: sinon.stub().rejects(new Error("start failed")),
     });
 
@@ -157,11 +140,7 @@ describe("ModuleLifecycle diagnostics", () => {
   });
 
   it("nests the stop span inside the destroy span", async () => {
-    const lifecycle = new ModuleLifecycle(
-      DIAGNOSTICS_MODULE_ID,
-      MODULE_VERSION,
-    );
-    lifecycle.setCallbacks({});
+    const lifecycle = createLifecycle();
 
     await lifecycle.construct({});
     await lifecycle.start();
@@ -181,11 +160,7 @@ describe("ModuleLifecycle diagnostics", () => {
   });
 
   it("reports the nested stop failure on the destroy span", async () => {
-    const lifecycle = new ModuleLifecycle(
-      DIAGNOSTICS_MODULE_ID,
-      MODULE_VERSION,
-    );
-    lifecycle.setCallbacks({
+    const lifecycle = createLifecycle({
       stop: sinon.stub().rejects(new Error("stop failed")),
       destroy: sinon.stub().resolves(),
     });
@@ -204,11 +179,7 @@ describe("ModuleLifecycle diagnostics", () => {
   });
 
   it("publishes no error on a span that succeeded", async () => {
-    const lifecycle = new ModuleLifecycle(
-      DIAGNOSTICS_MODULE_ID,
-      MODULE_VERSION,
-    );
-    lifecycle.setCallbacks({});
+    const lifecycle = createLifecycle();
 
     await lifecycle.construct({});
     await lifecycle.destroy();

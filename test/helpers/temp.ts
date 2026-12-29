@@ -19,9 +19,13 @@ export function cleanupTempDir(dir: string) {
   rmSync(dir, { recursive: true, force: true });
 }
 
-export function writeJson(filePath: string, data: JsonValue) {
+export function writeFile(filePath: string, content: string): void {
   mkdirSync(path.dirname(filePath), { recursive: true });
-  writeFileSync(filePath, JSON.stringify(data, null, 2));
+  writeFileSync(filePath, content);
+}
+
+export function writeJson(filePath: string, data: JsonValue) {
+  writeFile(filePath, JSON.stringify(data, null, 2));
 }
 
 export function readText(filePath: string): string {

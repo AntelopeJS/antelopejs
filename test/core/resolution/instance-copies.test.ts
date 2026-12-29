@@ -6,7 +6,6 @@ import {
   rmSync,
   statSync,
   symlinkSync,
-  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -18,16 +17,11 @@ import {
   removeInstanceCopy,
 } from "../../../src/core/resolution";
 import { isNumber, isObject } from "../../../src/utils";
-import { listDirectory, readText } from "../../helpers/temp";
+import { listDirectory, readText, writeFile } from "../../helpers/temp";
 
 interface StatefulModule {
   state: { id: number };
   dependency: { id: number };
-}
-
-function writeFile(file: string, content: string): void {
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, content);
 }
 
 function writeStatefulPackage(folder: string): void {

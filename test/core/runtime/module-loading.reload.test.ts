@@ -343,7 +343,6 @@ describe("runtime module-loading", () => {
       thrown = error;
     }
 
-    expect(thrown).to.be.instanceOf(AggregateError);
     assert.ok(thrown instanceof AggregateError);
     expect(thrown.errors[0]).to.equal(compatibilityError);
     expect(manager.constructModules.calledOnce).to.equal(true);
