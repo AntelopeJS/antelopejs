@@ -27,6 +27,7 @@ import {
   RefusingFileSystem,
   seedCache,
   startIdleProcess,
+  systemError,
   thisProcess,
   writeLease,
   writeLeaseText,
@@ -65,11 +66,7 @@ class TakenOverOwnerFileSystem extends NodeFileSystem {
   override rename(source: string, target: string) {
     if (path.basename(target) === "owner.json") {
       this.takeOver();
-      return Promise.reject(
-        Object.assign(new Error("EPERM: operation not permitted"), {
-          code: "EPERM",
-        }),
-      );
+      return Promise.reject(systemError("EPERM"));
     }
     return super.rename(source, target);
   }
@@ -82,11 +79,7 @@ class TakenOverOwnerFileSystem extends NodeFileSystem {
 class BusyOwnerFileSystem extends TakenOverOwnerFileSystem {
   override readFileString(file: string, encoding?: BufferEncoding) {
     if (path.basename(file) === "owner.json") {
-      return Promise.reject(
-        Object.assign(new Error("EBUSY: resource busy or locked"), {
-          code: "EBUSY",
-        }),
-      );
+      return Promise.reject(systemError("EBUSY"));
     }
     return super.readFileString(file, encoding);
   }
@@ -101,7 +94,7 @@ class RenamedThenFailingFileSystem extends NodeFileSystem {
   override async rename(source: string, target: string) {
     await super.rename(source, target);
     if (path.basename(target) === "owner.json") {
-      throw Object.assign(new Error("EIO: i/o error"), { code: "EIO" });
+      throw systemError("EIO");
     }
   }
 }

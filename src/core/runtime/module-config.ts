@@ -35,7 +35,7 @@ export function listModuleOverrides(
 }
 
 export function toModuleConfig(
-  moduleConfig: ExpandedModuleConfig,
+  moduleConfig: Partial<ExpandedModuleConfig>,
 ): ModuleConfig {
   return {
     config: moduleConfig.config,

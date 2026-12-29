@@ -261,7 +261,17 @@ export function leaseNameOf(owner: Partial<LeaseOwner> & { pid: number }) {
   return `${safeHost}-${digits}-${pid}-${randomUUID()}.json`;
 }
 
-function systemError(code: string): Error {
+export function settlesWithin(
+  promise: Promise<unknown>,
+  ms: number,
+): Promise<boolean> {
+  const timeout = new Promise<false>((resolve) =>
+    setTimeout(() => resolve(false), ms).unref(),
+  );
+  return Promise.race([promise.then(() => true), timeout]);
+}
+
+export function systemError(code: string): Error {
   return Object.assign(new Error(`${code}: refused by the test`), { code });
 }
 
@@ -307,11 +317,7 @@ export function inLeaseFolder(cachePath: string): (file: string) => boolean {
 export class FailingOwnerFileSystem extends NodeFileSystem {
   override writeFile(file: string, data: Buffer | string) {
     if (path.basename(file).includes("owner.json")) {
-      return Promise.reject(
-        Object.assign(new Error("ENOSPC: no space left on device"), {
-          code: "ENOSPC",
-        }),
-      );
+      return Promise.reject(systemError("ENOSPC"));
     }
     return super.writeFile(file, data);
   }

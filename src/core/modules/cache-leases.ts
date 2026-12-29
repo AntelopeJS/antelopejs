@@ -327,8 +327,8 @@ async function readLease(
  * namespace is deleted, and a lease that disappears while it is read is
  * skipped. No foreign lease is deleted.
  *
- * @throws when a lease file cannot be parsed, since the entries it names
- * are then unknown.
+ * @throws when a live or foreign lease file cannot be parsed, since the entries
+ * it names are then unknown.
  */
 export async function readLiveLeases(
   cachePath: string,

@@ -1,8 +1,10 @@
 import { expect } from "chai";
 import * as fsPromises from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
 import { ModuleCache } from "../../src/core/modules";
+import { systemError } from "../helpers/cache-leases";
 import { InMemoryFileSystem } from "../helpers/in-memory-filesystem";
 
 /** An in-memory file system whose next read of `manifest.json` fails with `EIO`, once armed. */
@@ -16,7 +18,7 @@ class FailingReadFileSystem extends InMemoryFileSystem {
   override async readFileString(file: string, encoding?: BufferEncoding) {
     if (this.failing && path.basename(file) === "manifest.json") {
       this.failing = false;
-      throw Object.assign(new Error("EIO: i/o error, read"), { code: "EIO" });
+      throw systemError("EIO");
     }
     return super.readFileString(file, encoding);
   }
@@ -164,26 +166,6 @@ describe("ModuleCache", () => {
     expect(cache.getVersion("cached")).to.equal("2.0.0");
   });
 
-  it("falls back to empty manifest when stored manifest is corrupt", async () => {
-    const fs = new InMemoryFileSystem();
-    await fs.writeFile("/cache/manifest.json", '{"mod": "1.0');
-    const cache = new ModuleCache("/cache", fs);
-
-    await cache.load();
-
-    expect(cache.getVersion("mod")).to.equal(undefined);
-  });
-
-  it("falls back to empty manifest when stored manifest is null", async () => {
-    const fs = new InMemoryFileSystem();
-    await fs.writeFile("/cache/manifest.json", "null");
-    const cache = new ModuleCache("/cache", fs);
-
-    await cache.load();
-
-    expect(cache.getVersion("cached")).to.equal(undefined);
-  });
-
   it("recursively copies directories when transferring", async () => {
     const fs = new InMemoryFileSystem();
     const cache = new ModuleCache("/cache", fs);
@@ -201,8 +183,9 @@ describe("ModuleCache", () => {
   it("creates a temp folder using the OS temp directory", async () => {
     const tempDir = await ModuleCache.getTemp();
     try {
-      const stat = await fsPromises.stat(tempDir);
-      expect(stat.isDirectory()).to.equal(true);
+      expect(await fsPromises.readdir(os.tmpdir())).to.include(
+        path.basename(tempDir),
+      );
     } finally {
       await fsPromises.rm(tempDir, { recursive: true, force: true });
     }

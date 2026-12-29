@@ -120,7 +120,7 @@ function installingDependency(
   if (named + 1 >= segments.length) {
     return undefined;
   }
-  const nameLength = segments[named + 1]?.startsWith("@") ? 2 : 1;
+  const nameLength = segments[named + 1].startsWith("@") ? 2 : 1;
   return {
     project: segments.slice(0, first).join(path.sep) || path.sep,
     dependency: segments
@@ -133,7 +133,7 @@ function installingDependency(
  * Whether `range` admits `version`. A spec that is no valid range admits
  * everything, as it has no bounds to check.
  */
-function acceptsVersion(range: string, version: string): boolean {
+export function acceptsVersion(range: string, version: string): boolean {
   const parsed = validRange(range);
   return !parsed || satisfiesRange(version, parsed);
 }

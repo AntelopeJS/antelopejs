@@ -323,12 +323,10 @@ export function addDefaultAssociations(
       Object.hasOwn(optionalDependencies, iface)
     ) {
       const providerIds = providers.map(({ id }) => id).sort();
-      if (providerIds.length > 0) {
-        connections.set(
-          iface,
-          providerIds.map((provider) => ({ module: provider })),
-        );
-      }
+      connections.set(
+        iface,
+        providerIds.map((provider) => ({ module: provider })),
+      );
     }
   }
 }

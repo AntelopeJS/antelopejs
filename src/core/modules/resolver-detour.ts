@@ -67,7 +67,10 @@ class ResolverDetourCoordinator {
    */
   private ensureInstalled(): void {
     if (this.installedResolver) {
-      this.ensureHookOwnership();
+      this.throwHookReplacement(
+        Module._resolveFilename === this.installedResolver,
+        this.loaderHook?.isIntact() ?? false,
+      );
       return;
     }
     const original = Module._resolveFilename;
@@ -87,15 +90,6 @@ class ResolverDetourCoordinator {
     this.importHook = installImportHook((request, importer) =>
       this.findResolver(request, importer),
     );
-  }
-
-  private ensureHookOwnership(): void {
-    if (Module._resolveFilename !== this.installedResolver) {
-      throw new Error("Node module resolver hook was replaced externally");
-    }
-    if (!this.loaderHook?.isIntact()) {
-      throw new Error("Node module loader hook was replaced externally");
-    }
   }
 
   private load(

@@ -108,23 +108,17 @@ function resolveAliasEntries(
   folder: string,
   manifest: ModulePackageJson,
 ): ModuleAliasEntry[] | undefined {
-  const rootAliases = manifest._moduleAliases
-    ? Object.entries(manifest._moduleAliases).map(([alias, replace]) => ({
-        alias,
-        replace: path.join(folder, replace),
-      }))
-    : [];
-
-  const antelopeAliases = manifest.antelopeJs?.moduleAliases
-    ? Object.entries(manifest.antelopeJs.moduleAliases).map(
-        ([alias, replace]) => ({
+  const aliases = [
+    manifest._moduleAliases,
+    manifest.antelopeJs?.moduleAliases,
+  ].flatMap((source) =>
+    source
+      ? Object.entries(source).map(([alias, replace]) => ({
           alias,
           replace: path.join(folder, replace),
-        }),
-      )
-    : [];
-
-  const aliases = [...rootAliases, ...antelopeAliases];
+        }))
+      : [],
+  );
   return aliases.length > 0 ? aliases : undefined;
 }
 
@@ -161,8 +155,6 @@ function createManifestState(
   };
 }
 
-const PUBLISHED_CONSTRUCTOR_LENGTH = 6;
-
 export class ModuleManifest {
   private fs: IFileSystem;
   public version: string | undefined;
@@ -179,12 +171,6 @@ export class ModuleManifest {
   public implements: string[] = [];
 
   public srcAliases?: ModuleAliasEntry[];
-
-  static {
-    Object.defineProperty(this, "length", {
-      value: PUBLISHED_CONSTRUCTOR_LENGTH,
-    });
-  }
 
   private constructor(
     folder: string,

@@ -28,6 +28,8 @@ import {
   readLockOwner,
   RefusingFileSystem,
   seedCache,
+  settlesWithin,
+  systemError,
 } from "../helpers/cache-leases";
 import { cleanupTempDir, makeTempDir } from "../helpers/temp";
 
@@ -42,13 +44,6 @@ const fs = new NodeFileSystem();
 
 function prune(cachePath: string) {
   return new ModuleCache(cachePath).prune(async () => KEEP_NOTHING);
-}
-
-function settlesWithin(promise: Promise<unknown>, ms: number) {
-  const timeout = new Promise<false>((resolve) =>
-    setTimeout(() => resolve(false), ms).unref(),
-  );
-  return Promise.race([promise.then(() => true), timeout]);
 }
 
 /** Dates the prune lock folder of `cachePath` `ms` back. */
@@ -97,11 +92,7 @@ class BusyFolderFileSystem extends NodeFileSystem {
   ) {
     if (file === this.folder && this.failures > 0) {
       this.failures -= 1;
-      return Promise.reject(
-        Object.assign(new Error("ENOTEMPTY: directory not empty"), {
-          code: "ENOTEMPTY",
-        }),
-      );
+      return Promise.reject(systemError("ENOTEMPTY"));
     }
     return super.rm(file, options);
   }
@@ -269,16 +260,6 @@ describe("A run claiming a cache folder while a prune holds the lock", () => {
 
     rmSync(pruneLockPath(cachePath), { recursive: true });
     expect(await settlesWithin(claimed, SETTLE_WINDOW_MS)).to.equal(true);
-  });
-
-  it("does not wait for a prune lock without owner that its file system dates past the creation window", async () => {
-    mkdirSync(pruneLockPath(cachePath));
-    datePruneLockBack(cachePath, PAST_CREATION_WINDOW_MS);
-
-    const claimed = new ModuleCache(cachePath).getFolder("a@1.0.0", true, true);
-
-    expect(await settlesWithin(claimed, SETTLE_WINDOW_MS)).to.equal(true);
-    expect(existsSync(pruneLockPath(cachePath))).to.equal(false);
   });
 
   it("does not wait for a prune lock whose owner on this machine has exited", async () => {

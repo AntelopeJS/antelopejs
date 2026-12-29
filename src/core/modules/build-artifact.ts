@@ -23,7 +23,7 @@ import {
   type FieldCheck,
   flag,
   isObject,
-  isObjectOrNull,
+  isObjectOrArray,
   isString,
   leaf,
   listOf,
@@ -96,20 +96,6 @@ export interface BuildArtifact {
   modules: Record<string, BuildModuleEntry>;
 }
 
-export interface BuildArtifactInput {
-  configHash: string;
-  env: string;
-  config: BuildArtifactConfig;
-  modules: Record<string, BuildModuleEntry>;
-  buildTime?: string;
-}
-
-function isRawProjectConfig(
-  value: ConfigValue,
-): value is Record<string, unknown> {
-  return isObjectOrNull(value) && value !== null;
-}
-
 /**
  * A `JSON.stringify` replacer that writes a RegExp, which JSON turns into
  * `{}`, as `{ "$regexp": [source, flags] }`.
@@ -138,7 +124,7 @@ function toStableHashValue(value: ConfigValue): ConfigValue {
     const items: unknown[] = value;
     return items.map((item) => toStableHashValue(item));
   }
-  if (!isRawProjectConfig(value) || isRegExp(value)) {
+  if (!isObjectOrArray(value) || isRegExp(value)) {
     return value;
   }
   const keys = Object.keys(value).sort();
@@ -220,14 +206,13 @@ export function hashResolvedConfig(
     .digest("hex");
 }
 
-export function createBuildArtifact(params: BuildArtifactInput): BuildArtifact {
+export function createBuildArtifact(
+  params: Omit<BuildArtifact, "version" | "buildTime">,
+): BuildArtifact {
   return {
     version: BUILD_ARTIFACT_VERSION,
-    buildTime: params.buildTime ?? new Date().toISOString(),
-    configHash: params.configHash,
-    env: params.env,
-    config: params.config,
-    modules: params.modules,
+    buildTime: new Date().toISOString(),
+    ...params,
   };
 }
 

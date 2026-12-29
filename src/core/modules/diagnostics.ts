@@ -32,16 +32,10 @@ export function moduleDiagnosticsContext(
   return { moduleId, moduleVersion };
 }
 
-const MODULE_LOAD_CHANNEL = "antelopejs.module.load";
-const MODULE_CONSTRUCT_CHANNEL = "antelopejs.module.construct";
-const MODULE_START_CHANNEL = "antelopejs.module.start";
-const MODULE_STOP_CHANNEL = "antelopejs.module.stop";
-const MODULE_DESTROY_CHANNEL = "antelopejs.module.destroy";
-
 export const ModuleDiagnostics: ModuleDiagnosticsChannels = {
-  load: tracingChannel<ModuleDiagnosticsContext>(MODULE_LOAD_CHANNEL),
-  construct: tracingChannel<ModuleDiagnosticsContext>(MODULE_CONSTRUCT_CHANNEL),
-  start: tracingChannel<ModuleDiagnosticsContext>(MODULE_START_CHANNEL),
-  stop: tracingChannel<ModuleDiagnosticsContext>(MODULE_STOP_CHANNEL),
-  destroy: tracingChannel<ModuleDiagnosticsContext>(MODULE_DESTROY_CHANNEL),
+  load: tracingChannel("antelopejs.module.load"),
+  construct: tracingChannel("antelopejs.module.construct"),
+  start: tracingChannel("antelopejs.module.start"),
+  stop: tracingChannel("antelopejs.module.stop"),
+  destroy: tracingChannel("antelopejs.module.destroy"),
 };

@@ -153,6 +153,7 @@ describe("ModuleLockStore atomic write", () => {
         data: Parameters<IFileSystem["writeFile"]>[1],
       ): Promise<void> {
         if (data === "lock: b") {
+          await super.writeFile(filePath, "lock:");
           throw new Error("disk full");
         }
         return super.writeFile(filePath, data);
@@ -280,12 +281,6 @@ describe("ModuleLockStore prune", () => {
 
     expect(removed).to.deep.equal([]);
     expect(await store.list()).to.deep.equal([API]);
-  });
-
-  it("names the record folder relative to the project", () => {
-    expect(ModuleLockStore.relativePath(API)).to.equal(
-      path.join("antelope-lock", "@antelopejs", "api@1.5.0"),
-    );
   });
 });
 

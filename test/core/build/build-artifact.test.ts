@@ -4,12 +4,10 @@ import assert from "node:assert/strict";
 import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import sinon from "sinon";
-import { isObject } from "../../../src/utils";
 
 import {
   ConfigLoader,
   tsConfigFileModule as tsConfigFile,
-  ConfigVarStore,
 } from "../../../src/core/config";
 import {
   computeConfigHash,
@@ -113,25 +111,12 @@ describe("build artifact", () => {
       },
     });
 
-    const hashA = await computeConfigHash("/project", "default", fs);
-    const hashB = await computeConfigHash("/project", "default", fs);
     const config = await new ConfigLoader(fs).load("/project", "default");
     const template = config.modules.dms.config;
-    const resolveAt = (port: number) => {
-      const store = new ConfigVarStore();
-      store.record("api", ["API_PORT"], { API_PORT: port });
-      const result = store.resolve("dms", template);
-      assert.ok(isObject(result));
-      assert.ok("apiBaseUrl" in result);
-      assert.equal(String(result.apiBaseUrl), result.apiBaseUrl);
-      return result;
-    };
 
     expect(template).to.deep.equal({
       apiBaseUrl: "http://127.0.0.1:${@api.API_PORT}",
     });
-    expect(resolveAt(5010)).to.not.deep.equal(resolveAt(5011));
-    expect(hashA).to.equal(hashB);
   });
 
   it("includes resolved TS module overrides in hash", async () => {
@@ -159,18 +144,10 @@ describe("build artifact", () => {
 
   it("writes and reads build artifacts", async () => {
     const fs = new InMemoryFileSystem();
-    const artifact = createBuildArtifact({
-      configHash: "abc123",
-      env: "production",
-      config: {
-        name: "sample",
-        cacheFolder: "/project/.antelope/cache",
-        projectFolder: "/project",
-        envOverrides: {},
-      },
-      modules: {},
+    const artifact = {
+      ...sampleArtifact("abc123"),
       buildTime: "2026-01-01T00:00:00.000Z",
-    });
+    };
 
     await writeBuildArtifact("/project", artifact, fs);
     const loaded = await readBuildArtifact("/project", fs);

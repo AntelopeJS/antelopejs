@@ -1,4 +1,3 @@
-import type { ModuleSourcePackage } from "@antelopejs/interface-core/config";
 import { expect } from "chai";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -13,6 +12,7 @@ import { ExecError } from "../../../src/core/output";
 import { captureCliError } from "../../helpers/cli-error";
 import { InMemoryFileSystem } from "../../helpers/in-memory-filesystem";
 import { fakeNpm } from "../../helpers/fake-npm";
+import { createPackageRegistry, pkgSource } from "../../helpers/npm-downloader";
 import { cleanupTempDir, makeTempDir } from "../../helpers/temp";
 import { writeTarball } from "../../helpers/tarball";
 describe("PackageDownloader", () => {
@@ -35,22 +35,8 @@ describe("PackageDownloader", () => {
       return { stdout: "", stderr: "", code: 0 };
     };
 
-    const registry = new DownloaderRegistry();
-    registerPackageDownloader(registry, {
-      fs,
-      exec,
-      getTemp: async () => "/tmp/pkg",
-      extract: async () => {},
-      getInstallCommand: async () => "npm install",
-    });
-
-    const source: ModuleSourcePackage = {
-      type: "package",
-      package: "pkg",
-      version: "latest",
-      id: "pkg",
-    };
-    const result = await registry.load("/project", cache, source);
+    const registry = createPackageRegistry(fs, exec);
+    const result = await registry.load("/project", cache, pkgSource("latest"));
 
     expect(result[0].manifest.version).to.equal("2.0.0");
     expect(execCalls).to.include('npm view "pkg@latest" version --json');
@@ -83,22 +69,8 @@ describe("PackageDownloader", () => {
       );
     };
 
-    const registry = new DownloaderRegistry();
-    registerPackageDownloader(registry, {
-      fs,
-      exec,
-      getTemp: async () => "/tmp/pkg",
-      extract,
-      getInstallCommand: async () => "npm install",
-    });
-
-    const source: ModuleSourcePackage = {
-      type: "package",
-      package: "pkg",
-      version: "latest",
-      id: "pkg",
-    };
-    const result = await registry.load("/project", cache, source);
+    const registry = createPackageRegistry(fs, exec, extract);
+    const result = await registry.load("/project", cache, pkgSource("latest"));
 
     expect(result[0].manifest.version).to.equal("2.0.0");
     expect(execCalls).to.include('npm pack "pkg@2.0.0"');
@@ -129,22 +101,8 @@ describe("PackageDownloader", () => {
       );
     };
 
-    const registry = new DownloaderRegistry();
-    registerPackageDownloader(registry, {
-      fs,
-      exec,
-      getTemp: async () => "/tmp/pkg",
-      extract,
-      getInstallCommand: async () => "npm install",
-    });
-
-    const source: ModuleSourcePackage = {
-      type: "package",
-      package: "pkg",
-      version: "1.0.0",
-      id: "pkg",
-    };
-    const result = await registry.load("/project", cache, source);
+    const registry = createPackageRegistry(fs, exec, extract);
+    const result = await registry.load("/project", cache, pkgSource("1.0.0"));
 
     expect(result[0].manifest.version).to.equal("1.0.0");
     expect(execCalls).to.include('npm pack "pkg@1.0.0"');
@@ -155,7 +113,6 @@ describe("PackageDownloader", () => {
     const cache = new ModuleCache("/cache", fs);
     await cache.load();
 
-    const registry = new DownloaderRegistry();
     const execCalls: Array<{ command: string; cwd?: string }> = [];
     const exec = async (command: string, options: { cwd?: string }) => {
       execCalls.push({ command, cwd: options?.cwd });
@@ -172,21 +129,8 @@ describe("PackageDownloader", () => {
       );
     };
 
-    registerPackageDownloader(registry, {
-      fs,
-      exec,
-      getTemp: async () => "/tmp/pkg",
-      extract,
-      getInstallCommand: async () => "npm install",
-    });
-
-    const source: ModuleSourcePackage = {
-      type: "package",
-      package: "pkg",
-      version: "1.2.3",
-      id: "pkg",
-    };
-    const result = await registry.load("/project", cache, source);
+    const registry = createPackageRegistry(fs, exec, extract);
+    const result = await registry.load("/project", cache, pkgSource("1.2.3"));
 
     expect(result).to.have.length(1);
     expect(result[0].manifest.version).to.equal("1.2.3");
@@ -212,7 +156,6 @@ describe("PackageDownloader", () => {
     const cache = new ModuleCache("/cache", fs);
     await cache.load();
 
-    const registry = new DownloaderRegistry();
     const exec = async (command: string, _options: { cwd?: string }) => {
       if (command.startsWith("npm pack")) {
         return { stdout: "", stderr: "fail", code: 1 };
@@ -220,27 +163,12 @@ describe("PackageDownloader", () => {
       return { stdout: "", stderr: "", code: 0 };
     };
 
-    registerPackageDownloader(registry, {
-      fs,
-      exec,
-      getTemp: async () => "/tmp/pkg",
-      extract: async () => {},
-      getInstallCommand: async () => "npm install",
-    });
+    const registry = createPackageRegistry(fs, exec);
 
-    const source: ModuleSourcePackage = {
-      type: "package",
-      package: "pkg",
-      version: "1.0.0",
-      id: "pkg",
-    };
-
-    try {
-      await registry.load("/project", cache, source);
-      expect.fail("Expected pack failure");
-    } catch (err) {
-      expect(String(err)).to.include("npm pack");
-    }
+    await assert.rejects(
+      registry.load("/project", cache, pkgSource("1.0.0")),
+      /npm pack/,
+    );
   });
 
   it("names the module whose install fails, and drops its cache entry", async () => {
@@ -249,7 +177,6 @@ describe("PackageDownloader", () => {
     await cache.load();
     cache.setVersion("pkg@1.0.0", "1.0.0");
 
-    const registry = new DownloaderRegistry();
     const exec = async (command: string, _options: { cwd?: string }) => {
       if (command.startsWith("npm pack")) {
         return { stdout: "pkg-1.0.0.tgz", stderr: "", code: 0 };
@@ -272,23 +199,10 @@ describe("PackageDownloader", () => {
       );
     };
 
-    registerPackageDownloader(registry, {
-      fs,
-      exec,
-      getTemp: async () => "/tmp/pkg",
-      extract,
-      getInstallCommand: async () => "npm install",
-    });
-
-    const source: ModuleSourcePackage = {
-      type: "package",
-      package: "pkg",
-      version: "1.0.0",
-      id: "pkg",
-    };
+    const registry = createPackageRegistry(fs, exec, extract);
 
     const failure = await captureCliError(() =>
-      registry.load("/project", cache, source),
+      registry.load("/project", cache, pkgSource("1.0.0")),
     );
 
     expect(failure.problem.title).to.equal("Install failed for pkg@1.0.0");
@@ -329,13 +243,7 @@ describe("PackageDownloader", () => {
         getInstallCommand: async () => "npm install",
       });
 
-      const source: ModuleSourcePackage = {
-        type: "package",
-        package: "pkg",
-        version: "1.0.0",
-        id: "pkg",
-      };
-      const result = await registry.load("/project", cache, source);
+      const result = await registry.load("/project", cache, pkgSource("1.0.0"));
 
       expect(result).to.have.length(1);
       expect(result[0].manifest.version).to.equal("1.0.0");
@@ -350,7 +258,6 @@ describe("PackageDownloader", () => {
     const cache = new ModuleCache("/cache", fs);
     await cache.load();
 
-    const registry = new DownloaderRegistry();
     const exec = async (command: string) => {
       if (command.startsWith("npm pack")) {
         return { stdout: "pkg-1.0.0.tgz", stderr: "", code: 0 };
@@ -365,20 +272,12 @@ describe("PackageDownloader", () => {
       );
     };
 
-    registerPackageDownloader(registry, {
-      fs,
-      exec,
-      getTemp: async () => "/tmp/pkg",
-      extract,
-      getInstallCommand: async () => "npm install",
-    });
-
-    const source: ModuleSourcePackage = {
+    const registry = createPackageRegistry(fs, exec, extract);
+    const result = await registry.load("/project", cache, {
       type: "package",
       package: "pkg",
       version: "1.0.0",
-    };
-    const result = await registry.load("/project", cache, source);
+    });
 
     expect(result[0].name).to.equal("pkg");
   });

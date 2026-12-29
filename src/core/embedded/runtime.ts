@@ -20,7 +20,6 @@ import type {
   EmbeddedRuntimeOptions,
   ProvideHandle,
 } from "./types";
-import { isObject } from "../../utils";
 
 const Logger = new Logging.Channel("loader.embedded");
 
@@ -185,11 +184,6 @@ export class AntelopeRuntime {
       );
     }
     const declaration = this.use(packageName);
-    if (!isObject(declaration)) {
-      throw new TypeError(
-        "Interface declaration and implementation must be objects.",
-      );
-    }
     const release = this.hostModule().runInContext(() =>
       captureOwnedProxies(() => {
         ImplementInterface(declaration, implementation);

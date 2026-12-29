@@ -27,10 +27,6 @@ async function setup(registryData: Registry) {
       if (command.startsWith("npm view")) {
         return { stdout: registryData.view, stderr: "", code: 0 };
       }
-      const pack = /^npm pack "pkg@(.+)"$/.exec(command);
-      if (pack && (pack[1] === "5" || pack[1] === "not-a-version")) {
-        return { stdout: "", stderr: "404 pkg@5", code: 1 };
-      }
       return { stdout: "pkg.tgz", stderr: "", code: 0 };
     },
     getTemp: async () => "/tmp/pkg",

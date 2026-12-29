@@ -155,13 +155,6 @@ export class ModuleCache {
     await this.manifest.load();
   }
 
-  /**
-   * Writes the manifest after the saves before it, under the manifest lock
-   * of the cache. It re-reads `manifest.json` and applies only the versions
-   * this run set or cleared, so that the entries another run committed
-   * meanwhile stay, and renames a temporary file over it, so that another
-   * run never reads it halfway.
-   */
   save(): Promise<void> {
     return this.manifest.save();
   }
@@ -439,7 +432,7 @@ export class ModuleCache {
    * system it may not see that run's newest lease. A manifest key outside the
    * cache or under a dot folder is never removed.
    *
-   * @throws when a lease cannot be parsed, with nothing removed.
+   * @throws when a live or foreign lease cannot be parsed, with nothing removed.
    */
   async prune(readKeep: () => Promise<CacheKeep>): Promise<void> {
     await this.manifest.settled();
