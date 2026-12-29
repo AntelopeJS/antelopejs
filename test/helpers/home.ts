@@ -1,3 +1,5 @@
+import { saveEnvironment } from "./environment";
+
 const HOME_VARIABLES = ["HOME", "USERPROFILE"] as const;
 
 /**
@@ -5,17 +7,9 @@ const HOME_VARIABLES = ["HOME", "USERPROFILE"] as const;
  * `USERPROFILE` on Windows, and returns the function that restores both.
  */
 export function redirectHome(home: string): () => void {
-  const saved = HOME_VARIABLES.map((key) => [key, process.env[key]] as const);
+  const restore = saveEnvironment(HOME_VARIABLES);
   for (const key of HOME_VARIABLES) {
     process.env[key] = home;
   }
-  return () => {
-    for (const [key, value] of saved) {
-      if (value === undefined) {
-        delete process.env[key];
-      } else {
-        process.env[key] = value;
-      }
-    }
-  };
+  return restore;
 }

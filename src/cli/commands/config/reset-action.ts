@@ -77,10 +77,7 @@ export async function resetConfig(options: ResetOptions): Promise<void> {
   const defaultConfig = getDefaultUserConfig();
 
   const hasChanges =
-    currentConfig === undefined ||
-    Object.keys(defaultConfig)
-      .filter(isConfigKey)
-      .some((key) => currentConfig[key] !== defaultConfig[key]);
+    currentConfig === undefined || currentConfig.git !== defaultConfig.git;
 
   if (!hasChanges) {
     ui.message("info", "Configuration is already at default values");

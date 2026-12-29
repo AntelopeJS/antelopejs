@@ -28,15 +28,15 @@ export interface ProjectContext {
 const DEFAULT_PROJECT_NAME = "unnamed";
 const PROJECT_INIT_COMMAND = "ajs project init <project-name>";
 
-export function resolveInheritedVerbose(
+export function withInheritedVerbose<T extends { verbose?: string[] }>(
   command: Command,
-  verbose?: string[],
-): string[] | undefined {
-  if (verbose) {
-    return verbose;
-  }
+  options: T,
+): T {
   const root = command.parent?.parent;
-  return root ? verboseChannelsOf(root) : undefined;
+  return {
+    ...options,
+    verbose: root ? verboseChannelsOf(root) : undefined,
+  };
 }
 
 export function listKnownEnvironments(config: AntelopeConfig): string[] {

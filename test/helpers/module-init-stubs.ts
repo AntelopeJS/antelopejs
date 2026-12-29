@@ -60,14 +60,16 @@ export interface ModuleInitStubs {
 
 export function stubModuleInit(
   catalog: Record<string, gitOps.InterfaceInfo> = {},
+  templates: gitOps.Template[] = TEMPLATES,
+  projectTemplates: gitOps.Template[] = PROJECT_TEMPLATES,
 ): ModuleInitStubs {
   sinon
     .stub(common, "readUserConfig")
     .resolves({ git: common.DEFAULT_GIT_REPO });
   sinon.stub(common, "displayNonDefaultGitWarning").returns();
   const manifest = sinon.stub(gitOps, "loadManifestFromGit").resolves({
-    templates: TEMPLATES,
-    projectTemplates: PROJECT_TEMPLATES,
+    templates,
+    projectTemplates,
     interfaces: {},
     starredInterfaces: Object.keys(catalog),
   });

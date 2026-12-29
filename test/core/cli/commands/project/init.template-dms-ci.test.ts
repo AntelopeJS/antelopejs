@@ -1,21 +1,14 @@
 import { expect } from "chai";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import sinon from "sinon";
 
 import { commandsProjectInitCommand as cmdInit } from "../../../../../src/cli";
-import { cliUiModule as cliUi } from "../../../../../src/core/output";
+import { readText } from "../../../../helpers/temp";
 import {
   buildRegistry,
-  isolateHome,
   TEMPLATE_NAME,
+  useInitSandbox,
 } from "../../../../helpers/template-registry";
-import {
-  cleanupTempDir,
-  makeTempDir,
-  readText,
-} from "../../../../helpers/temp";
-import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 const REPOSITORY_ROOT = path.resolve(__dirname, "../../../../..");
 const FIXTURE = path.join(REPOSITORY_ROOT, "test", "fixtures", "template-dms");
@@ -42,39 +35,29 @@ function templateDmsFiles() {
 describe("project init from template-dms", function () {
   this.timeout(120_000);
 
-  let root: string;
-  let projectDir: string;
-  let restoreEnvironment: () => void;
+  const sandbox = useInitSandbox("antelopejs-init-template-dms-");
   let savedPath: string | undefined;
 
   beforeEach(() => {
-    root = makeTempDir("antelopejs-init-template-dms-");
-    projectDir = path.join(root, "project");
-    restoreEnvironment = isolateHome(root);
     savedPath = process.env.PATH;
     process.env.PATH = [LOCAL_BIN, savedPath].join(path.delimiter);
-    sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-    sinon.stub(cliUi.Spinner.prototype, "succeed").resolves();
-    sinon.stub(cliUi.Spinner.prototype, "fail").resolves();
-    sinon.stub(cliUi.Spinner.prototype, "update").resolves();
-    sinon.stub(console, "log");
   });
 
   afterEach(() => {
-    sinon.restore();
     process.env.PATH = savedPath;
-    restoreEnvironment();
-    process.exitCode = UNSET_EXIT_CODE;
-    cleanupTempDir(root);
   });
 
   it("starts the project with a ci.yml that has no Renovate sync or module-locks job, and no renovate.json", async () => {
     await cmdInit().parseAsync([
       "node",
       "test",
-      projectDir,
+      sandbox.projectDir,
       "--git",
-      buildRegistry(root, { packageManager: "npm" }, templateDmsFiles()),
+      buildRegistry(
+        sandbox.root,
+        { packageManager: "npm" },
+        templateDmsFiles(),
+      ),
       "--template",
       TEMPLATE_NAME,
       "--git-init",
@@ -82,10 +65,12 @@ describe("project init from template-dms", function () {
     ]);
 
     const ci = readText(
-      path.join(projectDir, ".github", "workflows", "ci.yml"),
+      path.join(sandbox.projectDir, ".github", "workflows", "ci.yml"),
     );
     expect(ci).to.match(/^ {2}ci:$/m);
     expect(ci).to.not.match(/^ {2}(?:renovate-sync|module-locks):/m);
-    expect(existsSync(path.join(projectDir, "renovate.json"))).to.equal(false);
+    expect(existsSync(path.join(sandbox.projectDir, "renovate.json"))).to.equal(
+      false,
+    );
   });
 });

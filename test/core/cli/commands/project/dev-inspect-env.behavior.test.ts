@@ -42,8 +42,7 @@ describe("project dev --inspect child environment", () => {
     cleanupTempDir(runnerFolder);
   });
 
-  it("leaves out what the parent loaded from .env, so the child loads and reports it itself", async () => {
-    process.env[FROM_SHELL] = "shell";
+  async function forkInspect(...extraFlags: string[]) {
     sinon.stub(ModuleCache, "getTemp").resolves(runnerFolder);
     const fork = sinon
       .stub(childProcess, "fork")
@@ -55,31 +54,28 @@ describe("project dev --inspect child environment", () => {
       "--project",
       project,
       "--inspect",
+      ...extraFlags,
     ]);
 
-    const childEnv = fork.firstCall.args[2]?.env;
+    return fork.firstCall.args;
+  }
+
+  it("leaves out what the parent loaded from .env, so the child loads and reports it itself", async () => {
+    process.env[FROM_SHELL] = "shell";
+
+    const [, , options] = await forkInspect();
+
+    const childEnv = options?.env;
     expect(process.env[FROM_ENV_FILE]).to.equal("file");
     expect(childEnv).not.to.have.property(FROM_ENV_FILE);
     expect(childEnv).to.have.property(FROM_SHELL, "shell");
   });
 
   it("hands --interactive and --quiet to the project it forks", async () => {
-    sinon.stub(ModuleCache, "getTemp").resolves(runnerFolder);
     sinon.stub(process, "argv").value(["node", "ajs", "--quiet"]);
-    const fork = sinon
-      .stub(childProcess, "fork")
-      .returns(sinon.createStubInstance(childProcess.ChildProcess));
 
-    await cmdRun().parseAsync([
-      "node",
-      "test",
-      "--project",
-      project,
-      "--inspect",
-      "--interactive",
-    ]);
+    const [runnerPath, , options] = await forkInspect("--interactive");
 
-    const [runnerPath, , options] = fork.firstCall.args;
     const launch = sinon.stub(launchModule, "launch").resolves();
     sinon.stub(process, "argv").value(["node", String(runnerPath)]);
     sinon.stub(process, "env").value(options?.env);
@@ -89,20 +85,9 @@ describe("project dev --inspect child environment", () => {
   });
 
   it("forks the project runner on the terminal of the caller, with no console window of its own", async () => {
-    sinon.stub(ModuleCache, "getTemp").resolves(runnerFolder);
-    const fork = sinon
-      .stub(childProcess, "fork")
-      .returns(sinon.createStubInstance(childProcess.ChildProcess));
+    const [, , options] = await forkInspect();
 
-    await cmdRun().parseAsync([
-      "node",
-      "test",
-      "--project",
-      project,
-      "--inspect",
-    ]);
-
-    expect(fork.firstCall.args[2]).to.include({
+    expect(options).to.include({
       stdio: "inherit",
       windowsHide: true,
     });

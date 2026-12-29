@@ -6,29 +6,16 @@ import type { BuildLaunchOptions } from "../../../types";
 import { startFailureExitCode, startFromBuild } from "../../production-start";
 import {
   type ProjectCommandOptions,
-  resolveInheritedVerbose,
+  withInheritedVerbose,
 } from "../shared/project-command";
 
-interface StartCommandOptions
-  extends ProjectCommandOptions, BuildLaunchOptions {
-  project: string;
-}
-
-function normalizeOptions(
-  command: Command,
-  options: StartCommandOptions,
-): StartCommandOptions {
-  return {
-    ...options,
-    verbose: resolveInheritedVerbose(command, options.verbose),
-  };
-}
+type StartCommandOptions = ProjectCommandOptions & BuildLaunchOptions;
 
 export async function runStart(
   this: Command,
   options: StartCommandOptions,
 ): Promise<void> {
-  const commandOptions = normalizeOptions(this, options);
+  const commandOptions = withInheritedVerbose(this, options);
   try {
     await startFromBuild({
       project: commandOptions.project,

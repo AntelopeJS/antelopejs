@@ -7,7 +7,7 @@ import {
   commandsProjectInitCommand as cmdProjectInit,
   moduleInitCommand,
 } from "../../../../../src/cli";
-import { CliError } from "../../../../../src/core/output";
+import { captureCliError } from "../../../../helpers/cli-error";
 import { fakePrompts } from "../../../../helpers/fake-prompts";
 import { stubModuleInit } from "../../../../helpers/module-init-stubs";
 import {
@@ -15,7 +15,7 @@ import {
   listDirectory,
   makeTempDir,
 } from "../../../../helpers/temp";
-import { expectInstanceOf } from "../../fixtures";
+import { rejectionOf } from "../../fixtures";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 const REPOSITORY_FILES = [".git", "mine.txt"];
@@ -32,16 +32,6 @@ function makeRepository(): string {
   mkdirSync(path.join(dir, ".git"));
   writeFileSync(path.join(dir, "mine.txt"), "mine");
   return dir;
-}
-
-async function rejectionOf(promise: Promise<unknown>): Promise<CliError> {
-  try {
-    await promise;
-  } catch (err) {
-    expectInstanceOf(err, CliError);
-    return err;
-  }
-  throw new Error("Expected init to refuse the directory");
 }
 
 describe("init in a directory that holds a git repository", () => {
@@ -65,7 +55,7 @@ describe("init in a directory that holds a git repository", () => {
     fakePrompts({ answers: ["basic", "npm", false] });
     process.chdir(repository);
 
-    const failure = await rejectionOf(moduleInitCommand(".", {}));
+    const failure = await captureCliError(() => moduleInitCommand(".", {}));
 
     expect(failure.problem.title).to.equal("Directory . is not empty");
     expect(stubs.copy.called).to.equal(false);
@@ -78,7 +68,7 @@ describe("init in a directory that holds a git repository", () => {
     fakePrompts({ answers: ["basic", "npm", false] });
     process.chdir(repository);
 
-    const failure = await rejectionOf(moduleInitCommand("", {}));
+    const failure = await captureCliError(() => moduleInitCommand("", {}));
 
     expect(failure.problem.title).to.equal("Directory . is not empty");
     expect(stubs.copy.called).to.equal(false);
@@ -91,7 +81,9 @@ describe("init in a directory that holds a git repository", () => {
       fakePrompts({ answers: ["basic", "npm", false] });
       process.chdir(repository);
 
-      const failure = await rejectionOf(moduleInitCommand(spelling, {}));
+      const failure = await captureCliError(() =>
+        moduleInitCommand(spelling, {}),
+      );
 
       expect(failure.problem.title).to.equal(
         `Directory ${spelling} is not empty`,
@@ -135,14 +127,8 @@ describe("init in a directory that holds a git repository", () => {
     const link = path.join(repository, "link");
     symlinkSync(path.join(repository, "missing"), link);
 
-    let caught: unknown;
-    try {
-      await moduleInitCommand(link, {});
-    } catch (error) {
-      caught = error;
-    }
+    await rejectionOf(moduleInitCommand(link, {}));
 
-    expectInstanceOf(caught, Error);
     expect(listDirectory(repository)).to.include("link");
   });
 
@@ -150,7 +136,7 @@ describe("init in a directory that holds a git repository", () => {
     const stubs = stubModuleInit();
     fakePrompts({ isInteractive: false });
 
-    const failure = await rejectionOf(
+    const failure = await captureCliError(() =>
       cmdProjectInit().parseAsync([
         "node",
         "init",

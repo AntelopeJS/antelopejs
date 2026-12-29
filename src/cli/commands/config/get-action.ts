@@ -1,23 +1,9 @@
-import {
-  CliError,
-  getProcessUi,
-  writeData,
-  type Ui,
-} from "../../../core/output";
+import { getProcessUi, writeData, type Ui } from "../../../core/output";
 import { readUserConfig } from "../../common";
 import { invalidConfigKeyError, isConfigKey } from "./keys";
 
 interface GetOptions {
   json?: boolean;
-}
-
-const SET_COMMAND = "ajs config set";
-
-function missingKeyError(key: string): CliError {
-  return new CliError({
-    title: `Configuration key '${key}' not found`,
-    fixes: [`Set it with ${SET_COMMAND} ${key} <value>`],
-  });
 }
 
 function renderValue(key: string, value: string, ui: Ui): void {
@@ -37,10 +23,7 @@ async function getConfigValue(
     throw invalidConfigKeyError(key);
   }
   const config = await readUserConfig();
-  if (!Object.hasOwn(config, key)) {
-    throw missingKeyError(key);
-  }
-  const value = config[key];
+  const value = config.git;
   writeData(ui, {
     data: value,
     isJson: options.json,

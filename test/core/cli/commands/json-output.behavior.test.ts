@@ -9,6 +9,7 @@ import {
   captureOutputAsync,
   type CapturedOutput,
 } from "../../../helpers/capture-output";
+import { saveEnvironment } from "../../../helpers/environment";
 import { cleanupTempDir, makeTempDir, writeJson } from "../../../helpers/temp";
 import { UNSET_EXIT_CODE } from "../../../helpers/exit-code";
 
@@ -37,22 +38,6 @@ const DATA_COMMANDS: DataCommandCase[] = [
   { name: "plugins list", args: () => ["plugins", "list"] },
 ];
 
-function snapshotVariables(): Record<string, string | undefined> {
-  return Object.fromEntries(
-    PROCESS_VARIABLES.map((name) => [name, process.env[name]]),
-  );
-}
-
-function restoreVariables(snapshot: Record<string, string | undefined>): void {
-  Object.entries(snapshot).forEach(([name, value]) => {
-    if (value === undefined) {
-      delete process.env[name];
-      return;
-    }
-    process.env[name] = value;
-  });
-}
-
 function makeUpdateDue(home: string): void {
   writeJson(path.join(home, ".antelopejs", "update-check.json"), {
     checkedAt: Date.now(),
@@ -67,12 +52,12 @@ function makeUpdateDue(home: string): void {
 describe("data commands with --json", () => {
   const originalArgv = process.argv.slice();
   const originalStderrTerminal = process.stderr.isTTY;
-  let variables: Record<string, string | undefined>;
+  let restoreEnvironment: (() => void) | undefined;
   let home: string;
   let projectDir: string;
 
   beforeEach(async () => {
-    variables = snapshotVariables();
+    restoreEnvironment = saveEnvironment(PROCESS_VARIABLES);
     home = makeTempDir();
     projectDir = makeTempDir();
     await writeConfig(projectDir, {
@@ -88,7 +73,7 @@ describe("data commands with --json", () => {
 
   afterEach(() => {
     sinon.restore();
-    restoreVariables(variables);
+    restoreEnvironment?.();
     process.stderr.isTTY = originalStderrTerminal;
     process.argv = originalArgv.slice();
     process.exitCode = UNSET_EXIT_CODE;

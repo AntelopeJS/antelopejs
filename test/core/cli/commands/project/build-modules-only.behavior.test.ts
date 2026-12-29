@@ -12,6 +12,7 @@ import { collectStderr } from "../../../../helpers/capture-output";
 import { captureCliError } from "../../../../helpers/cli-error";
 import { cleanupTempDir, makeTempDir } from "../../../../helpers/temp";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
+import { rejectionOf } from "../../fixtures";
 
 const CONFIG_WITH_EVERY_SOURCE = `export default {
   name: "proj",
@@ -64,18 +65,6 @@ function runModulesOnly(): Promise<Command> {
 
 const PACKAGE_ONLY_CONFIG =
   'export default { name: "proj", modules: { pkg: { source: { type: "package", package: "pkg", version: "1.0.0" } } } };\n';
-
-async function failureOf(run: Promise<Command>): Promise<Error> {
-  return run.then(
-    () => expect.fail("expected the command to fail"),
-    (failure: unknown) => {
-      if (failure instanceof Error) {
-        return failure;
-      }
-      throw failure;
-    },
-  );
-}
 
 describe("project build --modules-only: installs", () => {
   useScratchProject();
@@ -138,7 +127,7 @@ describe("project build --modules-only: installs", () => {
     writeConfig(PACKAGE_ONLY_CONFIG);
     process.env.ANTELOPEJS_FROZEN_MODULES = "1";
 
-    const error = await failureOf(runModulesOnly());
+    const error = await rejectionOf(runModulesOnly());
 
     expect(String(error)).to.include("No module lock for pkg@1.0.0");
   });
@@ -146,7 +135,7 @@ describe("project build --modules-only: installs", () => {
   it("installs from the module locks only with --frozen-modules, as a build does", async () => {
     writeConfig(PACKAGE_ONLY_CONFIG);
 
-    const error = await failureOf(
+    const error = await rejectionOf(
       runBuild("--modules-only", "--frozen-modules"),
     );
 
@@ -205,7 +194,7 @@ describe("project build --modules-only: a configuration that needs the sources",
   it("leaves any other failure of the configuration as it is", async () => {
     writeConfig('throw new Error("broken configuration");\n');
 
-    const error = await failureOf(runModulesOnly());
+    const error = await rejectionOf(runModulesOnly());
 
     expect(String(error)).to.include("broken configuration");
     expect(error).not.to.have.property("problem");
@@ -216,7 +205,7 @@ describe("project build --modules-only: a configuration that needs the sources",
       'import { extra } from "./src/extra";\nexport default { name: "proj", modules: { ...extra } };\n',
     );
 
-    const error = await failureOf(runBuild());
+    const error = await rejectionOf(runBuild());
 
     expect(String(error)).to.include("Cannot find module './src/extra'");
     expect(error).not.to.have.property("problem");

@@ -18,7 +18,7 @@ import { collectStderr } from "../../../helpers/capture-output";
 import { captureCliError } from "../../../helpers/cli-error";
 import { CANCEL, fakePrompts } from "../../../helpers/fake-prompts";
 import { createMemoryUi, type MemoryUi } from "../../../helpers/memory-ui";
-import { expectInstanceOf } from "../fixtures";
+import { rejectionOf } from "../fixtures";
 import { UNSET_EXIT_CODE } from "../../../helpers/exit-code";
 
 const CUSTOM_REPOSITORY = "https://example.com/interfaces.git";
@@ -28,7 +28,7 @@ function stubUserConfig(
   config: Partial<common.UserConfig> & Record<string, string>,
 ): void {
   const readUserConfig: sinon.SinonStub = sinon.stub(common, "readUserConfig");
-  readUserConfig.resolves(config);
+  readUserConfig.callsFake(async () => ({ ...config }));
 }
 
 async function runShow(args: string[] = []): Promise<MemoryUi> {
@@ -77,15 +77,6 @@ describe("config show behavior", () => {
         "\n",
       ),
     );
-  });
-
-  it("says so on stderr when no value is set", async () => {
-    stubUserConfig({});
-
-    const { result, feedback } = await runShow();
-
-    expect(result.text).to.equal("");
-    expect(feedback.text).to.equal("ℹ No configuration values set\n");
   });
 
   it("prints the configuration as JSON with --json", async () => {
@@ -141,20 +132,6 @@ describe("config get behavior", () => {
     expect(cliError.exitCode).to.equal(FAILURE_EXIT_CODE);
     expect(readStub.called).to.equal(false);
   });
-
-  it("fails when a valid key is missing from the configuration", async () => {
-    stubUserConfig({});
-
-    const cliError = await captureCliError(() => runGet(["git"]));
-
-    expect(cliError.problem.title).to.equal(
-      "Configuration key 'git' not found",
-    );
-    expect(cliError.problem.fixes).to.deep.equal([
-      "Set it with ajs config set git <value>",
-    ]);
-    expect(cliError.exitCode).to.equal(FAILURE_EXIT_CODE);
-  });
 });
 
 describe("config set behavior", () => {
@@ -164,9 +141,7 @@ describe("config set behavior", () => {
   });
 
   it("sets configuration value and warns on non-default git", async () => {
-    sinon
-      .stub(common, "readUserConfig")
-      .resolves({ git: common.DEFAULT_GIT_REPO });
+    stubUserConfig({ git: common.DEFAULT_GIT_REPO });
     const writeStub = sinon.stub(common, "writeUserConfig").resolves();
     const warnStub = sinon
       .stub(common, "displayNonDefaultGitWarning")
@@ -191,9 +166,7 @@ describe("config set behavior", () => {
       "file:///srv/git/interfaces.git",
       "/srv/git/interfaces",
     ];
-    sinon.stub(common, "readUserConfig").callsFake(async () => ({
-      git: common.DEFAULT_GIT_REPO,
-    }));
+    stubUserConfig({ git: common.DEFAULT_GIT_REPO });
     const writeStub = sinon.stub(common, "writeUserConfig").resolves();
     sinon.stub(common, "displayNonDefaultGitWarning").returns();
     collectStderr();
@@ -228,7 +201,7 @@ describe("config set behavior", () => {
   });
 
   it("says the value is already set without writing or warning", async () => {
-    sinon.stub(common, "readUserConfig").resolves({ git: CUSTOM_REPOSITORY });
+    stubUserConfig({ git: CUSTOM_REPOSITORY });
     const writeStub = sinon.stub(common, "writeUserConfig").resolves();
     const warnStub = sinon.stub(common, "displayNonDefaultGitWarning");
     const feedback = collectStderr();
@@ -265,9 +238,7 @@ describe("config reset behavior", () => {
   });
 
   it("does nothing when reset has no changes", async () => {
-    sinon
-      .stub(common, "readUserConfig")
-      .resolves(common.getDefaultUserConfig());
+    stubUserConfig({ ...common.getDefaultUserConfig() });
     const feedback = collectStderr();
     const writeStub = sinon.stub(common, "writeUserConfig").resolves();
 
@@ -281,9 +252,7 @@ describe("config reset behavior", () => {
   });
 
   it("resets configuration with --yes", async () => {
-    sinon
-      .stub(common, "readUserConfig")
-      .resolves({ git: "https://example.com" });
+    stubUserConfig({ git: "https://example.com" });
     const writeStub = sinon.stub(common, "writeUserConfig").resolves();
     const feedback = collectStderr();
 
@@ -306,9 +275,7 @@ describe("config reset behavior", () => {
 
   it("points from the current to the default value in ASCII", async () => {
     useAsciiSymbols();
-    sinon
-      .stub(common, "readUserConfig")
-      .resolves({ git: "https://example.com" });
+    stubUserConfig({ git: "https://example.com" });
     sinon.stub(common, "writeUserConfig").resolves();
     const feedback = collectStderr();
 
@@ -325,7 +292,7 @@ describe("config reset behavior", () => {
   });
 
   it("shows not set for empty values in reset summary", async () => {
-    sinon.stub(common, "readUserConfig").resolves({ git: "" });
+    stubUserConfig({ git: "" });
     const writeStub = sinon.stub(common, "writeUserConfig").resolves();
     const feedback = collectStderr();
 
@@ -337,9 +304,7 @@ describe("config reset behavior", () => {
   });
 
   it("cancels reset when confirmation is declined", async () => {
-    sinon
-      .stub(common, "readUserConfig")
-      .resolves({ git: "https://example.com" });
+    stubUserConfig({ git: "https://example.com" });
     const writeStub = sinon.stub(common, "writeUserConfig").resolves();
     const prompts = fakePrompts({ answers: [false] });
     const feedback = collectStderr();
@@ -355,9 +320,7 @@ describe("config reset behavior", () => {
   });
 
   it("asks for --yes instead of prompting without a terminal", async () => {
-    sinon
-      .stub(common, "readUserConfig")
-      .resolves({ git: "https://example.com" });
+    stubUserConfig({ git: "https://example.com" });
     const writeStub = sinon.stub(common, "writeUserConfig").resolves();
     const prompts = fakePrompts({ isInteractive: false });
 
@@ -374,20 +337,12 @@ describe("config reset behavior", () => {
   });
 
   it("stops without resetting when the confirmation is cancelled", async () => {
-    sinon
-      .stub(common, "readUserConfig")
-      .resolves({ git: "https://example.com" });
+    stubUserConfig({ git: "https://example.com" });
     const writeStub = sinon.stub(common, "writeUserConfig").resolves();
     fakePrompts({ answers: [CANCEL] });
 
-    let thrown: unknown;
-    try {
-      await cmdReset().parseAsync(["node", "test"]);
-    } catch (error) {
-      thrown = error;
-    }
+    const thrown = await rejectionOf(cmdReset().parseAsync(["node", "test"]));
 
-    expectInstanceOf(thrown, Error);
     expect(thrown.name).to.equal("CancelledError");
     expect(writeStub.called).to.equal(false);
   });

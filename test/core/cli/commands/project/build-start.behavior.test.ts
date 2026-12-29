@@ -34,89 +34,67 @@ import {
 } from "../../../../helpers/temp";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
-{
-  let registerProjectBuildStartBehavior: (this: Mocha.Suite) => void;
-
-  function stubProjectSpinners(): void {
-    sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-    sinon.stub(cliUi.Spinner.prototype, "succeed").resolves();
-    sinon.stub(cliUi.Spinner.prototype, "fail").resolves();
-  }
-
-  const checkFailsBuildWhenProjectConfig: (this: Mocha.Suite) => void =
-    function () {
-      it("fails build when project config is missing", async () => {
-        sinon.stub(common, "readConfig").resolves(undefined);
-        stubProjectSpinners();
-
-        await expectProjectNotFound(() =>
-          cmdBuild().parseAsync(["node", "test", "--project", "/tmp/project"]),
-        );
-      });
-
-      it("sets exit code when start command fails", async () => {
-        sinon.stub(common, "readConfig").resolves({ name: "project" });
-        sinon.stub(projectLaunch, "launchFromBuild").rejects(new Error("boom"));
-
-        stubProjectSpinners();
-        collectStderr();
-        sinon.stub(cliUi, "info");
-        const errorStub = sinon.stub(getProcessUi(), "problem");
-
-        const cmd = cmdStart();
-        await cmd.parseAsync(["node", "test", "--project", "/tmp/project"]);
-
-        expect(errorStub.called).to.equal(true);
-        expect(process.exitCode).to.equal(1);
-      });
-    };
-
-  const checkExitsWithTheModuleSetChangedCode: (this: Mocha.Suite) => void =
-    function () {
-      it("exits with the module set changed code when the build no longer matches", async () => {
-        sinon.stub(common, "readConfig").resolves({ name: "project" });
-        sinon
-          .stub(projectLaunch, "launchFromBuild")
-          .rejects(new BuildModuleSetChangedError(["api"]));
-
-        stubProjectSpinners();
-        collectStderr();
-        sinon.stub(cliUi, "info");
-        const errorStub = sinon.stub(getProcessUi(), "problem");
-
-        const cmd = cmdStart();
-        await cmd.parseAsync([
-          "node",
-          "test",
-          "--project",
-          "/tmp/project",
-          "--refresh-config",
-        ]);
-
-        expect(errorStub.called).to.equal(true);
-        expect(process.exitCode).to.equal(BUILD_MODULE_SET_CHANGED_EXIT_CODE);
-      });
-    };
-
-  registerProjectBuildStartBehavior = () => {
-    afterEach(() => {
-      sinon.restore();
-      process.exitCode = UNSET_EXIT_CODE;
-    });
-
-    describe("fails build when project config is missing", function () {
-      checkFailsBuildWhenProjectConfig.call(this);
-    });
-
-    describe("exits with the module set changed code", function () {
-      checkExitsWithTheModuleSetChangedCode.call(this);
-    });
-  };
-
-  describe("project build/start behavior", function () {
-    registerProjectBuildStartBehavior.call(this);
-  });
+function stubProjectSpinners(): void {
+  sinon.stub(cliUi.Spinner.prototype, "start").resolves();
+  sinon.stub(cliUi.Spinner.prototype, "succeed").resolves();
+  sinon.stub(cliUi.Spinner.prototype, "fail").resolves();
 }
+
+describe("project build/start behavior", () => {
+  afterEach(() => {
+    sinon.restore();
+    process.exitCode = UNSET_EXIT_CODE;
+  });
+
+  it("fails build when project config is missing", async () => {
+    sinon.stub(common, "readConfig").resolves(undefined);
+    stubProjectSpinners();
+
+    await expectProjectNotFound(() =>
+      cmdBuild().parseAsync(["node", "test", "--project", "/tmp/project"]),
+    );
+  });
+
+  it("sets exit code when start command fails", async () => {
+    sinon.stub(common, "readConfig").resolves({ name: "project" });
+    sinon.stub(projectLaunch, "launchFromBuild").rejects(new Error("boom"));
+
+    stubProjectSpinners();
+    collectStderr();
+    sinon.stub(cliUi, "info");
+    const errorStub = sinon.stub(getProcessUi(), "problem");
+
+    const cmd = cmdStart();
+    await cmd.parseAsync(["node", "test", "--project", "/tmp/project"]);
+
+    expect(errorStub.called).to.equal(true);
+    expect(process.exitCode).to.equal(1);
+  });
+
+  it("exits with the module set changed code when the build no longer matches", async () => {
+    sinon.stub(common, "readConfig").resolves({ name: "project" });
+    sinon
+      .stub(projectLaunch, "launchFromBuild")
+      .rejects(new BuildModuleSetChangedError(["api"]));
+
+    stubProjectSpinners();
+    collectStderr();
+    sinon.stub(cliUi, "info");
+    const errorStub = sinon.stub(getProcessUi(), "problem");
+
+    const cmd = cmdStart();
+    await cmd.parseAsync([
+      "node",
+      "test",
+      "--project",
+      "/tmp/project",
+      "--refresh-config",
+    ]);
+
+    expect(errorStub.called).to.equal(true);
+    expect(process.exitCode).to.equal(BUILD_MODULE_SET_CHANGED_EXIT_CODE);
+  });
+});
 
 describe("project build/start on a project", () => {
   let project: string;
