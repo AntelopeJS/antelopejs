@@ -53,6 +53,28 @@ describe("ConfigLoader on environments, overrides and module files", () => {
     });
   });
 
+  it("gives a package source of the base the version the environment names", async () => {
+    const source = { type: "package", package: "@acme/api" } as const;
+    const base = { source: { ...source, version: "1.0.0" }, config: { a: 1 } };
+    const own = { ...source, version: "3.0.0" };
+    const production = {
+      bumped: { version: "2.0.0" },
+      replaced: { version: "2.0.0", source: own },
+    };
+    const config = {
+      name: "app",
+      modules: { bumped: base, replaced: base },
+      environments: { production: { modules: production } },
+    };
+    const { modules } = await load(config, "production");
+
+    expect(modules.bumped).to.deep.include({
+      source: { ...source, version: "2.0.0" },
+      config: { a: 1 },
+    });
+    expect(modules.replaced.source).to.deep.equal(own);
+  });
+
   it("skips an override into a module that only another environment declares", async () => {
     const config = {
       name: "app",

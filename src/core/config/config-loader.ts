@@ -1,4 +1,7 @@
-import type { AntelopeConfig } from "@antelopejs/interface-core/config";
+import type {
+  AntelopeConfig,
+  AntelopeModuleConfig,
+} from "@antelopejs/interface-core/config";
 
 import type { IFileSystem } from "../../types";
 import {
@@ -34,9 +37,27 @@ const BYTE_ORDER_MARK = /^\uFEFF/;
 export type { LoadedConfig } from "./config-fields";
 
 /**
- * `config` with each version-string module that `environment` gives an object
- * for as an object too, so that merging keeps its version.
+ * `entry` as an object that merging `change` into keeps the right version of:
+ * its own when it is a version string, and the version of `change` when that
+ * gives one for the package source it inherits.
  */
+function toMergeableModule(
+  entry: string | AntelopeModuleConfig,
+  change: string | AntelopeModuleConfig | undefined,
+): string | AntelopeModuleConfig {
+  if (!change || isString(change)) {
+    return entry;
+  }
+  if (isString(entry)) {
+    return { version: entry };
+  }
+  const { version, source } = change;
+  return version && !source && entry.source?.type === "package"
+    ? { ...entry, source: { ...entry.source, version } }
+    : entry;
+}
+
+/** `config` with its modules ready to merge those of `environment` into. */
 function withMergeableModules(
   config: AntelopeConfig,
   environment: Partial<AntelopeConfig>,
@@ -51,9 +72,7 @@ function withMergeableModules(
     modules: Object.fromEntries(
       Object.entries(modules).map(([name, entry]) => [
         name,
-        isString(entry) && isObject(changes.get(name))
-          ? { version: entry }
-          : entry,
+        toMergeableModule(entry, changes.get(name)),
       ]),
     ),
   };
