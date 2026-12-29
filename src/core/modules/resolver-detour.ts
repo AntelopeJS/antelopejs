@@ -1,3 +1,4 @@
+import type { ModuleExecutionContext } from "@antelopejs/interface-core/modules";
 import Module from "node:module";
 import path from "node:path";
 
@@ -58,6 +59,19 @@ class ResolverDetourCoordinator {
     }
     this.releaseHooks();
     this.throwHookReplacement(ownsResolver, ownsLoader);
+  }
+
+  /**
+   * Whether `context` belongs to another project than that of `resolver`. An
+   * interface context does even once its project stopped: what an interface
+   * body registered outlives it.
+   */
+  isForeign(resolver: Resolver, context: ModuleExecutionContext): boolean {
+    return (
+      !resolver.ownsContext(context) &&
+      (context.kind === "interface" ||
+        this.leases.some((lease) => lease.resolver.ownsContext(context)))
+    );
   }
 
   /**
@@ -263,5 +277,13 @@ export class ResolverDetour {
 
   detach(): void {
     coordinator.detach(this.owner);
+  }
+
+  /**
+   * Whether an event of this project reaches a handler registered in
+   * `context`: any handler but those of another project of the process.
+   */
+  reaches(context: ModuleExecutionContext | undefined): boolean {
+    return !context || !coordinator.isForeign(this.resolver, context);
   }
 }

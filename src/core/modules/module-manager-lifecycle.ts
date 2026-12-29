@@ -168,7 +168,7 @@ export async function startModules(
   modules.forEach(({ module }) => {
     this.trackModuleStart(module.id);
   });
-  const announceModulesStarted = beginModulesStart();
+  const announceModulesStarted = beginModulesStart(this.resolverDetour);
   const results = await Promise.allSettled(
     modules.map(({ module }) => startWithinDeadline(module)),
   );
@@ -193,7 +193,7 @@ function closeManager(context: ManagerContext): Promise<void> {
 }
 
 export async function stopAll(this: ManagerContext): Promise<void> {
-  announceModulesStopping();
+  announceModulesStopping(this.resolverDetour);
   await closeManager(this);
   const modules = this.getReverseLifecycleModules();
   const errors = await runModuleOperations(modules, (module) => module.stop());
@@ -204,7 +204,7 @@ export async function stopAll(this: ManagerContext): Promise<void> {
 }
 
 export async function destroyAll(this: ManagerContext): Promise<void> {
-  announceModulesStopping();
+  announceModulesStopping(this.resolverDetour);
   await closeManager(this);
   const modules = this.getReverseLifecycleModules();
   const results = await runTrackedModuleOperations(
