@@ -347,7 +347,9 @@ export async function resolveStubbedCanonicalRoot(
       interfacePackage: fixture.packageName,
     })),
   );
-  return manager.resolver.interfacePackages.get(fixture.packageName);
+  const root = manager.resolver.interfacePackages.get(fixture.packageName);
+  await manager.destroyAll();
+  return root;
 }
 
 export async function createLocalManifest(

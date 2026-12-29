@@ -59,6 +59,9 @@ function relocate(
   return path.join(to, relative);
 }
 
+/** The runtime that evaluates each canonical copy of the process in place. */
+const runtimesInPlace = new Map<string, InterfaceInstances>();
+
 /**
  * The folder each interface instance is evaluated from.
  *
@@ -68,6 +71,8 @@ function relocate(
  * to the canonical copy's `node_modules`, so the package's own third-party
  * dependencies still resolve, shared, from there. An install that may not be
  * written gets its copies in a temporary folder that resolves them alike.
+ * When another runtime of the process already uses the canonical copy, every
+ * instance gets an instance copy.
  */
 export class InterfaceInstances {
   private descriptors = new Map<string, InstanceDescriptor>();
@@ -126,7 +131,13 @@ export class InterfaceInstances {
    * later would let it share them.
    */
   private assignCanonicalOwners(): void {
+    this.leaveCanonicalCopies();
     for (const [packageName, keys] of this.keysByPackage) {
+      const canonical = this.canonical.get(packageName);
+      if (canonical && this.isUsedElsewhere(canonical.realRoot)) {
+        this.canonicalOwners.delete(packageName);
+        continue;
+      }
       const owner = this.canonicalOwners.get(packageName);
       if (owner && keys.includes(owner)) {
         continue;
@@ -136,6 +147,25 @@ export class InterfaceInstances {
         this.canonicalOwners.set(packageName, free);
       } else {
         this.canonicalOwners.delete(packageName);
+      }
+    }
+    for (const packageName of this.canonicalOwners.keys()) {
+      const root = this.canonical.get(packageName)?.realRoot;
+      if (root) {
+        runtimesInPlace.set(root, this);
+      }
+    }
+  }
+
+  /** Whether another runtime of the process evaluates the copy at `realRoot` in place. */
+  isUsedElsewhere(realRoot: string): boolean {
+    return (runtimesInPlace.get(realRoot) ?? this) !== this;
+  }
+
+  private leaveCanonicalCopies(): void {
+    for (const [root, runtime] of runtimesInPlace) {
+      if (runtime === this) {
+        runtimesInPlace.delete(root);
       }
     }
   }
@@ -247,6 +277,7 @@ export class InterfaceInstances {
     this.folders.release();
     this.copies.clear();
     this.canonicalOwners.clear();
+    this.leaveCanonicalCopies();
     this.onRootsChanged();
   }
 
