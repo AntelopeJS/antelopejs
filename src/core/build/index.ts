@@ -102,7 +102,6 @@ export async function build(
       const entries = await createModuleEntriesForManager(
         manager,
         normalizedConfig,
-        false,
         loaderContext,
       );
       ensureNoRangeConflicts(

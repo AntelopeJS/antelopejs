@@ -4,17 +4,17 @@ import sinon from "sinon";
 import { Module } from "../../../src/core/modules";
 import { reloadWatchedModule } from "../../../src/core/runtime";
 import { ModuleState } from "../../../src/types";
-import {
-  loaderFixture,
-  managerFixture,
-  manifestFixture,
-  moduleFixture,
-} from "../../helpers/module-fixtures";
-import {
-  constructManagedModules,
-  createReloadHarness,
-  startManagedModules,
-} from "./module-loading.fixtures";
+import { manifestFixture } from "../../helpers/module-fixtures";
+import { rejectionOf } from "../cli/fixtures";
+import { createReloadHarness } from "./module-loading.fixtures";
+
+function reloadFailure(
+  harness: ReturnType<typeof createReloadHarness>,
+): Promise<Error> {
+  return rejectionOf(
+    reloadWatchedModule(harness.manager, "alpha", harness.loaderContext),
+  );
+}
 
 describe("runtime module-loading", () => {
   afterEach(() => {
@@ -25,16 +25,7 @@ describe("runtime module-loading", () => {
     const harness = createReloadHarness();
     harness.loaderContext.registry.load.resolves([]);
 
-    let thrown: unknown;
-    try {
-      await reloadWatchedModule(
-        harness.manager,
-        "alpha",
-        harness.loaderContext,
-      );
-    } catch (error) {
-      thrown = error;
-    }
+    const thrown = await reloadFailure(harness);
 
     expect(thrown).to.have.property(
       "message",
@@ -57,16 +48,7 @@ describe("runtime module-loading", () => {
       }),
     ]);
 
-    let thrown: unknown;
-    try {
-      await reloadWatchedModule(
-        harness.manager,
-        "alpha",
-        harness.loaderContext,
-      );
-    } catch (error) {
-      thrown = error;
-    }
+    const thrown = await reloadFailure(harness);
 
     expect(thrown).to.have.property(
       "message",
@@ -76,50 +58,9 @@ describe("runtime module-loading", () => {
     expect(harness.manager.replaceLoadedModule.called).to.equal(false);
     expect(harness.entry.module).to.equal(harness.oldModule);
   });
-});
-
-describe("runtime module-loading", () => {
-  afterEach(() => {
-    sinon.restore();
-  });
 
   it("recovers on retry after a failed reload", async () => {
-    const destroyStub = sinon.stub().resolves();
-    const entry = {
-      module: moduleFixture({
-        id: "alpha",
-        state: ModuleState.Active,
-        manifest: manifestFixture({
-          source: { type: "local", path: "/mods/alpha" },
-        }),
-        destroy: destroyStub,
-      }),
-      config: {
-        config: {},
-      },
-    };
-
-    const replaceLoadedModuleStub = sinon.stub().returns(entry);
-    const refreshAssociationsStub = sinon.stub();
-    const manager = managerFixture({
-      getLoadedModuleEntry: sinon.stub().returns(entry),
-      placeModule: sinon
-        .stub()
-        .callsFake(
-          (
-            _id: string,
-            manifest: import("../../../src/core/modules").ModuleManifest,
-          ) => manifest,
-        ),
-      discardPlacedModule: sinon.stub(),
-      checkReplacement: sinon.stub(),
-      unrequireModuleFiles: sinon.stub(),
-      replaceLoadedModule: replaceLoadedModuleStub,
-      refreshAssociations: refreshAssociationsStub,
-      constructModules: sinon.stub().callsFake(constructManagedModules),
-      startModules: sinon.stub().callsFake(startManagedModules),
-    });
-
+    const harness = createReloadHarness();
     const manifest = manifestFixture({
       name: "alpha",
       version: "1.0.0",
@@ -129,31 +70,20 @@ describe("runtime module-loading", () => {
       source: { type: "local", path: "/mods/alpha" },
       reload: sinon.stub().resolves(),
     });
+    harness.loaderContext.registry.load
+      .onFirstCall()
+      .rejects(new Error("tsc compilation failed"));
+    harness.loaderContext.registry.load.onSecondCall().resolves([manifest]);
 
-    const registryLoadStub = sinon.stub();
-    registryLoadStub.onFirstCall().rejects(new Error("tsc compilation failed"));
-    registryLoadStub.onSecondCall().resolves([manifest]);
-
-    const loaderContext = loaderFixture({
-      cache: {},
-      projectFolder: "/project",
-      registry: { load: registryLoadStub },
-    });
-
-    let thrown: unknown;
-    try {
-      await reloadWatchedModule(manager, "alpha", loaderContext);
-    } catch (error) {
-      thrown = error;
-    }
+    const thrown = await reloadFailure(harness);
     expect(thrown).to.be.instanceOf(Error);
-    expect(replaceLoadedModuleStub.called).to.equal(false);
+    expect(harness.manager.replaceLoadedModule.called).to.equal(false);
 
-    await reloadWatchedModule(manager, "alpha", loaderContext);
+    await reloadWatchedModule(harness.manager, "alpha", harness.loaderContext);
 
-    expect(replaceLoadedModuleStub.calledOnce).to.equal(true);
-    expect(refreshAssociationsStub.calledOnce).to.equal(true);
-    expect(destroyStub.calledOnce).to.equal(true);
+    expect(harness.manager.replaceLoadedModule.calledOnce).to.equal(true);
+    expect(harness.manager.refreshAssociations.calledOnce).to.equal(true);
+    expect(harness.oldModule.destroy.calledOnce).to.equal(true);
   });
 });
 
@@ -224,16 +154,7 @@ describe("runtime module-loading", () => {
       throw new Error("destroy-old");
     });
 
-    let thrown: unknown;
-    try {
-      await reloadWatchedModule(
-        harness.manager,
-        "alpha",
-        harness.loaderContext,
-      );
-    } catch (error) {
-      thrown = error;
-    }
+    const thrown = await reloadFailure(harness);
 
     expect(thrown).to.be.instanceOf(AggregateError);
     expect(harness.entry.module).to.equal(harness.oldModule);
@@ -247,27 +168,12 @@ describe("runtime module-loading", () => {
     const harness = createReloadHarness();
     harness.manager.replaceLoadedModule.returns(undefined);
 
-    let thrown: unknown;
-    try {
-      await reloadWatchedModule(
-        harness.manager,
-        "alpha",
-        harness.loaderContext,
-      );
-    } catch (error) {
-      thrown = error;
-    }
+    const thrown = await reloadFailure(harness);
 
     expect(thrown).to.be.instanceOf(AggregateError);
     expect(harness.oldModule.destroy.calledOnce).to.equal(true);
     expect(harness.entry.module).to.equal(harness.oldModule);
     expect(harness.oldModule.state).to.equal("loaded");
-  });
-});
-
-describe("runtime module-loading", () => {
-  afterEach(() => {
-    sinon.restore();
   });
 
   it("cleans the replacement when association fails", async () => {
@@ -275,16 +181,7 @@ describe("runtime module-loading", () => {
     harness.manager.refreshAssociations.throws(new Error("associate"));
     const destroy = sinon.stub(Module.prototype, "destroy").resolves();
 
-    let thrown: unknown;
-    try {
-      await reloadWatchedModule(
-        harness.manager,
-        "alpha",
-        harness.loaderContext,
-      );
-    } catch (error) {
-      thrown = error;
-    }
+    const thrown = await reloadFailure(harness);
 
     expect(thrown).to.be.instanceOf(AggregateError);
     expect(harness.entry.module).to.not.equal(harness.oldModule);
@@ -296,16 +193,7 @@ describe("runtime module-loading", () => {
     sinon.stub(Module.prototype, "construct").rejects(new Error("construct"));
     const destroy = sinon.stub(Module.prototype, "destroy").resolves();
 
-    let thrown: unknown;
-    try {
-      await reloadWatchedModule(
-        harness.manager,
-        "alpha",
-        harness.loaderContext,
-      );
-    } catch (error) {
-      thrown = error;
-    }
+    const thrown = await reloadFailure(harness);
 
     expect(thrown).to.be.instanceOf(AggregateError);
     expect(destroy.calledOnce).to.equal(true);
@@ -317,16 +205,7 @@ describe("runtime module-loading", () => {
     sinon.stub(Module.prototype, "start").rejects(new Error("start"));
     const destroy = sinon.stub(Module.prototype, "destroy").resolves();
 
-    let thrown: unknown;
-    try {
-      await reloadWatchedModule(
-        harness.manager,
-        "alpha",
-        harness.loaderContext,
-      );
-    } catch (error) {
-      thrown = error;
-    }
+    const thrown = await reloadFailure(harness);
 
     expect(thrown).to.be.instanceOf(AggregateError);
     expect(destroy.calledOnce).to.equal(true);
@@ -337,16 +216,7 @@ describe("runtime module-loading", () => {
     sinon.stub(Module.prototype, "construct").rejects(new Error("construct"));
     sinon.stub(Module.prototype, "destroy").rejects(new Error("cleanup"));
 
-    let thrown: unknown;
-    try {
-      await reloadWatchedModule(
-        harness.manager,
-        "alpha",
-        harness.loaderContext,
-      );
-    } catch (error) {
-      thrown = error;
-    }
+    const thrown = await reloadFailure(harness);
 
     assert.ok(thrown instanceof AggregateError);
     expect(thrown.errors).to.have.length(2);

@@ -22,14 +22,6 @@ const DEFAULT_LEVEL_NAME = "LOG";
 const COMMAND_CHANNEL = /^(?:loader|cli)(?:\.|$)/;
 const LOG_SUFFIX = "{{chalk.reset}}{{chalk.dim}} {{chalk.reset}} {{ARGS}}";
 
-export const levelNames = new Map([
-  [0, "TRACE"],
-  [10, "DEBUG"],
-  [20, "INFO"],
-  [30, "WARN"],
-  [40, "ERROR"],
-]);
-
 export const levelMap = {
   trace: 0,
   debug: 10,
@@ -37,6 +29,10 @@ export const levelMap = {
   warn: 30,
   error: 40,
 } as const;
+
+export const levelNames = new Map<number, string>(
+  Object.entries(levelMap).map(([name, id]) => [id, name.toUpperCase()]),
+);
 
 /** Whether a name is one of the `levelMap` level names, own keys only. */
 export function isLevelName(name: string): name is keyof typeof levelMap {
@@ -302,9 +298,5 @@ export function setLogAudience(audience: LogAudience): void {
 export function addChannelFilter(channel: string, level: number): void {
   channelFilters[channel] = level;
   clearChannelCache();
-
-  if (!loggingConfig.channelFilter) {
-    loggingConfig.channelFilter = {};
-  }
-  loggingConfig.channelFilter[channel] = level;
+  configureFilters();
 }

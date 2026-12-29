@@ -66,19 +66,8 @@ function isAlive(pid: number, kill: ProcessKill): boolean {
     kill(pid, 0);
     return true;
   } catch (error) {
-    return isPermissionDenied(error);
+    return isObject(error) && error.code === PERMISSION_DENIED_CODE;
   }
-}
-
-function isPermissionDenied(
-  thrown: unknown,
-): thrown is { code: typeof PERMISSION_DENIED_CODE } {
-  if (thrown === null || thrown === undefined) {
-    throw new TypeError(
-      `Cannot read properties of ${String(thrown)} (reading 'code')`,
-    );
-  }
-  return isObject(thrown) && thrown.code === PERMISSION_DENIED_CODE;
 }
 
 function signal(pid: number, name: string, kill: ProcessKill): void {
@@ -166,10 +155,6 @@ export async function terminateProcessTree(
   options: ProcessTreeOptions = {},
 ): Promise<number[]> {
   const descendants = collectDescendants(rootPid, options);
-  if (descendants.length === 0) {
-    return [];
-  }
-
   const kill = options.kill ?? defaultKill;
   const wait = options.wait ?? defaultWait;
   const gracePeriodMs = options.gracePeriodMs ?? DEFAULT_GRACE_PERIOD_MS;

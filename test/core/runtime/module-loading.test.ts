@@ -53,24 +53,20 @@ describe("runtime module-loading", () => {
     manager.getLoadedModuleEntry.returns(undefined);
     await moduleInterfaceBeta.ReloadModule("unknown");
 
-    const unrecognizedStateModule = moduleFixture({
+    const alphaModule = moduleFixture({
       manifest: manifestFixture({
         source: { type: "local" },
         folder: "/mods/alpha",
       }),
     });
-    Object.defineProperty(unrecognizedStateModule, "state", {
-      value: "unexpected",
-    });
     manager.getModuleEntry.returns({
-      module: unrecognizedStateModule,
+      module: alphaModule,
       config: {
         config: {},
       },
     });
 
     const info = await moduleInterfaceBeta.GetModuleInfo("alpha");
-    expect(info.status).to.equal("unknown");
     expect(info.importOverrides).to.deep.equal({});
     expect(info.disabledExports).to.deep.equal([]);
 

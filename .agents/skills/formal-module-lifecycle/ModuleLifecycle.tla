@@ -31,7 +31,7 @@ FlushStarts(L) ==
   /\ UNCHANGED <<editVars, genVars, launchVars, sdVars, watchVars, restartVars,
                  rePending, rl, procVars>>
 
-(* reloadOne -> reloadLoadedModuleFromSource looks the entry up. *)
+(* reloadOne -> reloadWatchedModule looks the entry up. *)
 ReloadBegins(L, m) ==
   /\ ~exited /\ flushing[L] /\ rl[L].pc = "idle" /\ m \in batch[L] \* hot-reload.ts:58
   /\ batch' = [batch EXCEPT ![L] = @ \ {m}]

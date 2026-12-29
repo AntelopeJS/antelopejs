@@ -18,14 +18,11 @@ const JSON_INDENT = 2;
 const SHUTDOWN_PRIORITY_DEV_REGISTRY = 10;
 const CORE_MODULE_ID = "antelopejs";
 
-type PidProbe = (pid: number) => boolean;
-
 export interface DevRegistryStoreOptions {
   projectPath: string;
   fs: IFileSystem;
   pid: number;
   startedAt: Date;
-  isPidAlive?: PidProbe;
 }
 
 export class DevRegistryStore {
@@ -48,7 +45,7 @@ export class DevRegistryStore {
     }
 
     const ownerPid = await this.readOwnerPid();
-    if (ownerPid !== undefined && this.isOwnerAlive(ownerPid)) {
+    if (ownerPid !== undefined && isProcessAlive(ownerPid)) {
       return;
     }
 
@@ -68,11 +65,6 @@ export class DevRegistryStore {
 
     await this.pendingWrite;
     await this.options.fs.rm(this.registryFilePath, { force: true });
-  }
-
-  private isOwnerAlive(pid: number): boolean {
-    const probe = this.options.isPidAlive ?? isProcessAlive;
-    return probe(pid);
   }
 
   private async readOwnerPid(): Promise<number | undefined> {
@@ -121,7 +113,6 @@ export interface RuntimeInterfaceOptions {
   env: string;
   fs: IFileSystem;
   shutdownManager?: ShutdownManager;
-  isPidAlive?: PidProbe;
 }
 
 async function setupDevRegistryStore(
@@ -137,7 +128,6 @@ async function setupDevRegistryStore(
     fs: options.fs,
     pid: process.pid,
     startedAt: new Date(),
-    isPidAlive: options.isPidAlive,
   });
   await store.removeOrphanRegistry();
   options.shutdownManager?.register(

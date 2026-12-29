@@ -75,9 +75,6 @@ describe("test-module", () => {
 
       const mockConfig = loadedConfigFixture({
         name: "test-project",
-        cacheFolder: ".antelope/cache",
-        modules: {},
-        envOverrides: {},
         test: { folder: "specs", setup: setupFn },
       });
       sinon.stub(ConfigLoader.prototype, "load").resolves(mockConfig);
@@ -102,9 +99,6 @@ describe("test-module", () => {
       sinon.stub(ConfigLoader.prototype, "load").resolves(
         loadedConfigFixture({
           name: "test-project",
-          cacheFolder: ".antelope/cache",
-          modules: {},
-          envOverrides: {},
         }),
       );
 
@@ -153,9 +147,6 @@ describe("test-module", () => {
       const loadStub = sinon.stub(ConfigLoader.prototype, "load").resolves(
         loadedConfigFixture({
           name: "test",
-          cacheFolder: ".antelope/cache",
-          modules: {},
-          envOverrides: {},
         }),
       );
 
@@ -166,12 +157,7 @@ describe("test-module", () => {
       );
     });
   });
-});
 
-describe("test-module", () => {
-  afterEach(() => {
-    sinon.restore();
-  });
   describe("TestModule", () => {
     it("returns EXIT_CODE_ERROR when config loading fails", async () => {
       sinon.stub(testModule.testSteps, "loadTestConfig").resolves(undefined);
@@ -196,9 +182,6 @@ describe("test-module", () => {
 
       const mockConfig = loadedConfigFixture({
         name: "test",
-        cacheFolder: ".antelope/cache",
-        modules: {},
-        envOverrides: {},
         test: { setup: setupFn, cleanup: cleanupFn },
       });
 
@@ -236,9 +219,6 @@ describe("test-module", () => {
 
       const mockConfig = loadedConfigFixture({
         name: "test",
-        cacheFolder: ".antelope/cache",
-        modules: {},
-        envOverrides: {},
         test: { cleanup: cleanupFn },
       });
 

@@ -5,13 +5,7 @@ import path from "node:path";
 import sinon from "sinon";
 
 import { tsConfigFileModule as tsConfigFile } from "../../../src/core/config";
-import { NodeFileSystem } from "../../../src/core/filesystem";
-import {
-  createBuildArtifact,
-  getBuildArtifactPath,
-  ModuleCache,
-  writeBuildArtifact,
-} from "../../../src/core/modules";
+import { getBuildArtifactPath, ModuleCache } from "../../../src/core/modules";
 import {
   prepareFromArtifact,
   prepareFromRefreshedArtifact,
@@ -22,10 +16,10 @@ import {
   pruneLockPath,
   readLeases,
   seedCache,
+  writeBuild,
 } from "../../helpers/cache-leases";
 import { cleanupTempDir, makeTempDir } from "../../helpers/temp";
 
-const fs = new NodeFileSystem();
 const FIRST = "a@1.0.0";
 const REBUILT = "a@2.0.0";
 const SOURCE = {
@@ -39,38 +33,6 @@ type Source = typeof SOURCE | typeof MOVED_SOURCE;
 /** The configuration of a project whose module `built` loads `source`. */
 function configLoading(source: Source): AntelopeConfig {
   return { name: "built", modules: { built: { source } } };
-}
-
-/** Writes a `build.json` for `project` whose only module lives in `folder` of the cache at `cachePath`. */
-async function writeBuild(
-  project: string,
-  cachePath: string,
-  folder: string,
-  source: Source = SOURCE,
-): Promise<void> {
-  const modulePath = path.join(cachePath, folder);
-  const artifact = createBuildArtifact({
-    configHash: "hash",
-    env: "default",
-    config: {
-      name: "built",
-      cacheFolder: cachePath,
-      projectFolder: project,
-      envOverrides: {},
-    },
-    modules: {
-      built: {
-        folder: modulePath,
-        source: { ...source, id: "built" },
-        name: "built",
-        main: path.join(modulePath, "index.js"),
-        manifest: { name: "built", version: "1.0.0" },
-        baseUrl: modulePath,
-        paths: [],
-      },
-    },
-  });
-  await writeBuildArtifact(project, artifact, fs);
 }
 
 /** How many lease files of the cache at `cachePath` name `entry`. */
@@ -108,7 +70,7 @@ async function startWhileRebuilt(
 ): Promise<string[]> {
   const cachePath = path.join(root, "cache");
   const project = path.join(root, "project");
-  await writeBuild(project, cachePath, FIRST);
+  await writeBuild(project, cachePath, path.join(cachePath, FIRST), SOURCE);
   await new ModuleCache(cachePath).claimFolder(path.join(cachePath, REBUILT));
   const gate = path.join(root, "prune-go");
   const pruning = pruneInChild(cachePath, gate);
@@ -117,7 +79,12 @@ async function startWhileRebuilt(
   const prepared = await prepare(project, "default");
   const verified = prepared.verify();
   await leased(cachePath, FIRST);
-  await writeBuild(project, cachePath, REBUILT, rebuiltSource);
+  await writeBuild(
+    project,
+    cachePath,
+    path.join(cachePath, REBUILT),
+    rebuiltSource,
+  );
   openGate(gate);
   await pruning.exited;
   await verified;
@@ -211,7 +178,7 @@ describe("ajs project start while another build rewrites build.json", () => {
   });
 
   it("starts the build it claimed when build.json is gone as it reads it again", async () => {
-    await writeBuild(project, cachePath, FIRST);
+    await writeBuild(project, cachePath, path.join(cachePath, FIRST), SOURCE);
     holdPruneLock(cachePath, { pid: process.pid });
     const prepared = await prepareFromArtifact(project, "default");
     const verified = prepared.verify();
@@ -230,10 +197,15 @@ describe("ajs project start while another build rewrites build.json", () => {
   it("starts the build it claimed when the new build.json names another cache", async () => {
     const otherCache = path.join(root, "other-cache");
     seedCache(otherCache, [REBUILT]);
-    await writeBuild(project, cachePath, FIRST);
+    await writeBuild(project, cachePath, path.join(cachePath, FIRST), SOURCE);
     const prepared = await prepareFromArtifact(project, "default");
 
-    await writeBuild(project, otherCache, REBUILT);
+    await writeBuild(
+      project,
+      otherCache,
+      path.join(otherCache, REBUILT),
+      SOURCE,
+    );
     await prepared.verify();
     const entries = await prepared.createEntries();
 
