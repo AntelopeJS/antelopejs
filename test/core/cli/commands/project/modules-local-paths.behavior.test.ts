@@ -1,4 +1,5 @@
 import { expect } from "chai";
+import path from "node:path";
 import sinon from "sinon";
 
 import { handlers } from "../../../../../src/cli";
@@ -91,17 +92,23 @@ describe("project modules behavior: local-paths", () => {
       expect(rootDirName.startsWith(":")).to.equal(true);
       expect(rootDirConfig).to.have.nested.property("source.path", ".");
 
-      const nestedDir = `${tempDir}/sub/mod`;
-      writeJson(`${nestedDir}/package.json`, { name: "nested-mod" });
-      const siblingProject = `${tempDir}/project-dir`;
-      writeJson(`${siblingProject}/package.json`, { name: "project-root" });
+      const nestedDir = path.join(tempDir, "sub", "mod");
+      writeJson(path.join(nestedDir, "package.json"), { name: "nested-mod" });
+      const siblingProject = path.join(tempDir, "project-dir");
+      writeJson(path.join(siblingProject, "package.json"), {
+        name: "project-root",
+      });
+      const expectedRelative = path.relative(siblingProject, nestedDir);
 
       const [parentName, parentConfig] = await localHandler("../sub/mod", {
         mode: "local",
         project: siblingProject,
       });
       expect(parentName).to.equal("nested-mod");
-      expect(parentConfig).to.have.nested.property("source.path", "../sub/mod");
+      expect(parentConfig).to.have.nested.property(
+        "source.path",
+        expectedRelative,
+      );
 
       const [parentDirName, parentDirConfig] = await dirHandler("../sub/mod", {
         mode: "dir",
@@ -110,7 +117,7 @@ describe("project modules behavior: local-paths", () => {
       expect(parentDirName).to.equal(`:${nestedDir}`);
       expect(parentDirConfig).to.have.nested.property(
         "source.path",
-        "../sub/mod",
+        expectedRelative,
       );
     } finally {
       cleanupTempDir(tempDir);

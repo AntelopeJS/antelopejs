@@ -97,7 +97,7 @@ function useProjectDir() {
 
   beforeEach(() => {
     dirs.tempRoot = makeTempDir();
-    dirs.projectDir = `${dirs.tempRoot}/my-project`;
+    dirs.projectDir = path.join(dirs.tempRoot, "my-project");
   });
 
   afterEach(() => {
