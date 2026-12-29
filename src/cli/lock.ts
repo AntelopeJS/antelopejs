@@ -5,16 +5,11 @@ import lockfile from "proper-lockfile";
 
 const DEFAULT_LOCK_TIMEOUT_MS = 30000;
 
-function getLockDir(): string {
-  return path.join(homedir(), ".antelopejs", "locks");
-}
-
 export async function acquireLock(
   lockName: string,
-  timeoutMs: number = DEFAULT_LOCK_TIMEOUT_MS,
 ): Promise<() => Promise<void>> {
   const sanitizedLockName = lockName.replace(/[^a-zA-Z0-9_]/g, "_");
-  const lockDir = getLockDir();
+  const lockDir = path.join(homedir(), ".antelopejs", "locks");
   const lockFile = path.join(lockDir, `${sanitizedLockName}.lock`);
 
   if (!existsSync(lockFile)) {
@@ -24,12 +19,12 @@ export async function acquireLock(
 
   await lockfile.lock(lockFile, {
     retries: {
-      retries: Math.floor(timeoutMs / 100),
+      retries: Math.floor(DEFAULT_LOCK_TIMEOUT_MS / 100),
       factor: 1,
       minTimeout: 100,
       maxTimeout: 100,
     },
-    stale: timeoutMs,
+    stale: DEFAULT_LOCK_TIMEOUT_MS,
   });
 
   return async () => {

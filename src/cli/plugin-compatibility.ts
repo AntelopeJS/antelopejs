@@ -4,13 +4,8 @@ import { CORE_PACKAGE_NAME } from "./core-version";
 import {
   LOCAL_EXECUTABLE_SOURCE,
   type ExecutableSource,
-  type ResolvedExecutable,
 } from "./executable-lookup";
-import {
-  resolvePluginPackage,
-  type PluginPackage,
-  type PluginPackageLookup,
-} from "./plugin-package";
+import type { PluginPackage } from "./plugin-package";
 import { officialPluginLabel, type OfficialPlugin } from "./plugin-registry";
 
 interface CompatiblePluginResult {
@@ -56,20 +51,6 @@ export function evaluatePluginCompatibility(
   };
 }
 
-export async function checkPluginCompatibility(
-  executable: ResolvedExecutable,
-  coreVersion: string,
-  plugin: OfficialPlugin,
-  lookup: PluginPackageLookup = {},
-): Promise<PluginCompatibility> {
-  const packageJson = await resolvePluginPackage(
-    plugin.package,
-    executable,
-    lookup,
-  );
-  return evaluatePluginCompatibility(packageJson, coreVersion);
-}
-
 function formatUnknownPackageWarning(plugin: OfficialPlugin): string {
   return `Could not read the package.json of ${plugin.package}; skipping the compatibility check`;
 }
@@ -108,46 +89,29 @@ export interface CompatibilityReport {
   problem?: CliProblem;
 }
 
-type CompatibilityReporter = (
-  plugin: OfficialPlugin,
-  coreVersion: string,
-  compatibility: PluginCompatibility,
-  source: ExecutableSource,
-) => CompatibilityReport;
-
-const COMPATIBILITY_REPORTERS: Record<
-  PluginCompatibility["status"],
-  CompatibilityReporter
-> = {
-  compatible: () => ({ canDelegate: true }),
-  unknown: (plugin) => ({
-    canDelegate: true,
-    warning: formatUnknownPackageWarning(plugin),
-  }),
-  incompatible: (plugin, coreVersion, compatibility, source) =>
-    compatibility.status === "incompatible"
-      ? {
-          canDelegate: false,
-          problem: describeIncompatibility(
-            plugin,
-            coreVersion,
-            compatibility,
-            source,
-          ),
-        }
-      : { canDelegate: true },
-};
-
 export function reportCompatibility(
   plugin: OfficialPlugin,
   coreVersion: string,
   compatibility: PluginCompatibility,
   source: ExecutableSource,
 ): CompatibilityReport {
-  return COMPATIBILITY_REPORTERS[compatibility.status](
-    plugin,
-    coreVersion,
-    compatibility,
-    source,
-  );
+  switch (compatibility.status) {
+    case "compatible":
+      return { canDelegate: true };
+    case "unknown":
+      return {
+        canDelegate: true,
+        warning: formatUnknownPackageWarning(plugin),
+      };
+    case "incompatible":
+      return {
+        canDelegate: false,
+        problem: describeIncompatibility(
+          plugin,
+          coreVersion,
+          compatibility,
+          source,
+        ),
+      };
+  }
 }

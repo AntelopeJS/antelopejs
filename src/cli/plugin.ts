@@ -27,10 +27,13 @@ import {
   type PluginInvocation,
 } from "./plugin-arguments";
 import {
-  checkPluginCompatibility,
+  evaluatePluginCompatibility,
   reportCompatibility,
 } from "./plugin-compatibility";
-import type { PluginPackageLookup } from "./plugin-package";
+import {
+  resolvePluginPackage,
+  type PluginPackageLookup,
+} from "./plugin-package";
 import {
   findOfficialPlugin,
   officialPluginLabel,
@@ -184,11 +187,14 @@ async function isCompatible(
   plugin: OfficialPlugin,
   context: DelegationContext,
 ): Promise<boolean> {
-  const compatibility = await checkPluginCompatibility(
+  const packageJson = await resolvePluginPackage(
+    plugin.package,
     executable,
-    context.coreVersion,
-    plugin,
     context.packageLookup,
+  );
+  const compatibility = evaluatePluginCompatibility(
+    packageJson,
+    context.coreVersion,
   );
   const report = reportCompatibility(
     plugin,
@@ -256,10 +262,8 @@ async function delegateToOfficialPlugin(
 }
 
 /**
- * Runs `ajs <plugin> ...` as the plugin executable. Global options given
- * before the plugin name (`--no-color`, `--verbose`) reach the plugin as
- * `NO_COLOR` and `ANTELOPEJS_VERBOSE`; the arguments after it are forwarded
- * verbatim.
+ * Runs `ajs <plugin> ...` as the plugin executable, forwarding global options
+ * and arguments as split by {@link parsePluginInvocation}.
  */
 export async function delegateToPlugin(
   args: string[],

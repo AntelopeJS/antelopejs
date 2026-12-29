@@ -16,10 +16,7 @@ const LOCAL_PROJECT_DIRECTORY = "/home/user/project";
 export const DMS_PACKAGE_DIRECTORY = path.join(GLOBAL_ROOT, DMS_PACKAGE_NAME);
 export const CORE_VERSION = "1.5.1";
 
-export const GLOBAL_DMS: ResolvedExecutable = {
-  path: DMS_EXECUTABLE,
-  source: "path",
-};
+export const GLOBAL_DMS: ResolvedExecutable = globalExecutable(DMS_EXECUTABLE);
 
 export function globalExecutable(executablePath: string): ResolvedExecutable {
   return { path: executablePath, source: "path" };
@@ -45,21 +42,14 @@ export interface PluginPackageFixture {
   peerRange?: string;
 }
 
-interface PluginManifest {
-  name: string;
-  version: string;
-  peerDependencies?: Record<string, string>;
-}
-
 export function pluginPackageJson(fixture: PluginPackageFixture = {}): string {
-  const packageJson: PluginManifest = {
+  return JSON.stringify({
     name: DMS_PACKAGE_NAME,
     version: fixture.version ?? "1.2.3",
-  };
-  if (fixture.peerRange) {
-    packageJson.peerDependencies = { "@antelopejs/core": fixture.peerRange };
-  }
-  return JSON.stringify(packageJson);
+    peerDependencies: fixture.peerRange
+      ? { "@antelopejs/core": fixture.peerRange }
+      : undefined,
+  });
 }
 
 export function createInstalledReader(

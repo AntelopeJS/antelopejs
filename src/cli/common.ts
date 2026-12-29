@@ -1,6 +1,6 @@
 import type { AntelopeConfig } from "@antelopejs/interface-core/config";
 import { mkdirSync } from "node:fs";
-import { stat, writeFile as writeFileNode } from "node:fs/promises";
+import { writeFile as writeFileNode } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -27,7 +27,6 @@ const DEFINE_CONFIG_IMPORT_LINE =
 /**
  * Detects one level of indentation of a file, from its first indented line
  * that is not inside a block comment.
- * @param filePath Path to the file
  * @returns A tab, the spaces of that line, or the default (2 spaces)
  */
 export async function detectIndentation(
@@ -74,14 +73,6 @@ async function readTextFile(
   return fileSystem.readFileString(filePath);
 }
 
-function createTsConfigContent(
-  data: Partial<AntelopeConfig>,
-  indentation: string,
-): string {
-  const serialized = toConfigSource(data, indentation);
-  return `${DEFINE_CONFIG_IMPORT_LINE}\n\nexport default defineConfig(${serialized});\n`;
-}
-
 const readSnapshots = new WeakMap<object, unknown>();
 
 async function renderTsConfig(
@@ -109,8 +100,11 @@ async function writeNewTsConfig(
   fileSystem: IFileSystem = new NodeFileSystem(),
 ): Promise<void> {
   const configPath = path.join(project, TS_CONFIG_FILE);
-  const content = createTsConfigContent(data, DEFAULT_INDENTATION);
-  await fileSystem.writeFile(configPath, content);
+  const serialized = toConfigSource(data, DEFAULT_INDENTATION);
+  await fileSystem.writeFile(
+    configPath,
+    `${DEFINE_CONFIG_IMPORT_LINE}\n\nexport default defineConfig(${serialized});\n`,
+  );
 }
 
 /**
@@ -242,9 +236,7 @@ export function getDefaultUserConfig(): UserConfig {
 export async function writeUserConfig(data: UserConfig): Promise<void> {
   const folderPath = path.join(homedir(), ".antelopejs");
   const configPath = path.join(folderPath, "config.json");
-  if (!(await stat(folderPath).catch(() => false))) {
-    mkdirSync(folderPath, { recursive: true });
-  }
+  mkdirSync(folderPath, { recursive: true });
   const indentation = await detectIndentation(configPath, new NodeFileSystem());
   await writeFileNode(
     configPath,
@@ -254,9 +246,6 @@ export async function writeUserConfig(data: UserConfig): Promise<void> {
 
 export async function readUserConfig(): Promise<UserConfig> {
   const configPath = path.join(homedir(), ".antelopejs", "config.json");
-  if (!(await stat(configPath).catch(() => false))) {
-    return getDefaultUserConfig();
-  }
   const text = await readTextFile(configPath, new NodeFileSystem());
   return text === undefined
     ? getDefaultUserConfig()

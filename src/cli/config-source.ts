@@ -4,7 +4,7 @@ import type * as TypeScript from "typescript";
 
 import { exportedConfig, unwrapExpression } from "../core/config";
 import { CliError } from "../core/output";
-import { printNode, toNode } from "./config-layout";
+import { toConfigSource } from "./config-layout";
 import {
   insertionEdit,
   removalEdit,
@@ -233,7 +233,7 @@ function editFor(
     return removalEdit(context, parent, property);
   }
   const value: ValueSource = {
-    serialized: printNode(toNode(change.value), context.indentation),
+    serialized: toConfigSource(change.value, context.indentation),
     string: isString(change.value) ? change.value : undefined,
   };
   if (property && ts.isPropertyAssignment(property)) {

@@ -14,13 +14,7 @@ import {
   detectGlobalInstallation,
   type GlobalInstallationDetector,
 } from "./global-package-manager";
-import {
-  isFunction,
-  isNumber,
-  isObject,
-  isObjectOrNull,
-  isString,
-} from "../utils";
+import { isNumber, isObject, isString } from "../utils";
 
 const UPDATE_COMMAND = "ajs update";
 const PROJECT_UPDATE_ADVICE = `update ${CORE_PACKAGE_NAME} with the project's package manager`;
@@ -50,14 +44,6 @@ export interface UpdateCheckDependencies {
 interface UpdateCheckCache {
   checkedAt: number;
   latestVersion?: string;
-}
-
-interface PackageManifest {
-  version?: unknown;
-}
-
-function isPackageManifest(body: unknown): body is PackageManifest {
-  return (isObjectOrNull(body) && body !== null) || isFunction(body);
 }
 
 function isFlagEnabled(value: string | undefined): boolean {
@@ -140,8 +126,8 @@ async function fetchLatestVersion(
   if (!response.ok) {
     return undefined;
   }
-  const manifest = await response.json();
-  return isPackageManifest(manifest) && isString(manifest.version)
+  const manifest: unknown = await response.json();
+  return isObject(manifest) && isString(manifest.version)
     ? (semver.valid(manifest.version) ?? undefined)
     : undefined;
 }

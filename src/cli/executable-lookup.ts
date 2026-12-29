@@ -89,17 +89,9 @@ function searchDirectories(path: string): string[] {
 }
 
 function localBinDirectories(cwd: string): string[] {
-  const directories: string[] = [];
-  let current = cwd;
-  let parent = dirname(current);
-
-  while (parent !== current) {
-    directories.push(join(current, NODE_MODULES_BIN));
-    current = parent;
-    parent = dirname(current);
-  }
-  directories.push(join(current, NODE_MODULES_BIN));
-  return directories;
+  const parent = dirname(cwd);
+  const bin = join(cwd, NODE_MODULES_BIN);
+  return parent === cwd ? [bin] : [bin, ...localBinDirectories(parent)];
 }
 
 async function findInDirectories(

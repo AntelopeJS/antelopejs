@@ -32,10 +32,7 @@ const INTERACTIVE_CONTEXT: UpdateCheckContext = {
   isStderrTerminal: true,
 };
 
-const GLOBAL_INSTALLATION: GlobalInstallation = {
-  packageManager: "npm",
-  binaryPath: "/usr/lib/node_modules/@antelopejs/core/dist/core/cli/index.js",
-};
+const GLOBAL_INSTALLATION: GlobalInstallation = { packageManager: "npm" };
 
 function jsonResponse(body: JsonValue, status = 200): Response {
   return new Response(JSON.stringify(body), { status });

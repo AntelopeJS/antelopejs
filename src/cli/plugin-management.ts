@@ -24,7 +24,6 @@ import {
   detectGlobalInstallation,
   formatGlobalCommand,
   getGlobalInstallCommand,
-  getLatestPackageSpec,
   type GlobalInstallation,
   type GlobalInstallationDetector,
 } from "./global-package-manager";
@@ -77,12 +76,7 @@ export interface PluginManagementDependencies extends PluginStatusDependencies {
   output?: CommandOutput;
 }
 
-type PluginInstallCommand = (packageName: string) => string;
-
-type PluginHint = (
-  report: PluginReport,
-  installCommand: PluginInstallCommand,
-) => string | undefined;
+type PluginHint = (report: PluginReport) => string;
 
 const PLUGINS_COMMAND = "ajs plugins";
 
@@ -147,17 +141,6 @@ const STATE_LABELS: Record<PluginState, (report: PluginReport) => string> = {
     `needs ${CORE_PACKAGE_NAME} ${report.requiredCoreRange}`,
 };
 
-const UPDATE_HINTS = new Map<string, (report: PluginReport) => string>([
-  [
-    SOURCE_LABELS[LOCAL_EXECUTABLE_SOURCE],
-    (report) => `Update ${report.package} in this project's package.json`,
-  ],
-  [
-    SOURCE_LABELS[PATH_EXECUTABLE_SOURCE],
-    (report) => `Run ${UPDATE_COMMAND} ${report.name} to update ${report.name}`,
-  ],
-]);
-
 const PLUGIN_COLUMNS: TableColumn<PluginReport>[] = [
   { header: "Plugin", value: (report) => report.name },
   { header: "Package", value: (report) => report.package },
@@ -190,29 +173,23 @@ export function describePluginStatus(status: PluginStatus): PluginReport {
 }
 
 const PLUGIN_HINTS: Partial<Record<PluginState, PluginHint>> = {
-  "not-installed": (report, installCommand) =>
-    `Run ${installCommand(report.package)} to install ${report.name}`,
+  "not-installed": (report) =>
+    `Run ${formatGlobalCommand(getGlobalInstallCommand(report.package))} to install ${report.name}`,
   incompatible: (report) =>
-    report.source ? UPDATE_HINTS.get(report.source)?.(report) : undefined,
+    report.source === SOURCE_LABELS[LOCAL_EXECUTABLE_SOURCE]
+      ? `Update ${report.package} in this project's package.json`
+      : `Run ${UPDATE_COMMAND} ${report.name} to update ${report.name}`,
 };
-
-function globalInstallCommand(packageName: string): string {
-  return formatGlobalCommand(getGlobalInstallCommand(packageName));
-}
 
 /**
  * Renders official plugins as a table on stdout, with a hint on stderr for
  * each plugin that is not installed (the command that installs it) or does
  * not support the running core (how to update it).
  */
-export function renderPluginReports(
-  reports: PluginReport[],
-  ui: Ui,
-  installCommand: PluginInstallCommand = globalInstallCommand,
-): void {
+export function renderPluginReports(reports: PluginReport[], ui: Ui): void {
   ui.table(reports, PLUGIN_COLUMNS);
   reports
-    .map((report) => PLUGIN_HINTS[report.state]?.(report, installCommand))
+    .map((report) => PLUGIN_HINTS[report.state]?.(report))
     .filter((hint): hint is string => hint !== undefined)
     .forEach((hint) => ui.message("hint", hint));
 }
@@ -224,7 +201,7 @@ async function updatePackage(
 ): Promise<number> {
   const output = dependencies.output ?? consoleOutput;
   const execution = await runGlobalInstall({
-    packageSpec: getLatestPackageSpec(packageName),
+    packageSpec: `${packageName}@latest`,
     packageManager: installation.packageManager,
     output,
     processOptions: dependencies.processOptions,

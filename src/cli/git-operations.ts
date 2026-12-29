@@ -41,12 +41,7 @@ async function runGitCommand(args: string[], cwd: string): Promise<void> {
   }
 }
 
-async function setupGit(
-  cachePath: string,
-  git: string,
-  folderName: string,
-  branch?: string,
-) {
+async function setupGit(cachePath: string, git: string, folderName: string) {
   await runGitCommand(
     [
       "clone",
@@ -54,7 +49,6 @@ async function setupGit(
       "--no-checkout",
       "--depth=1",
       "--sparse",
-      ...(branch ? [`--branch=${branch}`] : []),
       "--",
       git,
       folderName,
@@ -86,9 +80,9 @@ function reportStaleCatalog(git: string): void {
  * own history. `--git-dir` keeps git from looking for a repository in the
  * parent folders when the clone is incomplete.
  */
-async function updateGit(folderPath: string, branch = "HEAD"): Promise<void> {
+async function updateGit(folderPath: string): Promise<void> {
   await runGitCommand(
-    ["--git-dir=.git", "fetch", "--depth=1", "--", "origin", branch],
+    ["--git-dir=.git", "fetch", "--depth=1", "--", "origin", "HEAD"],
     folderPath,
   );
   await runGitCommand(
@@ -97,19 +91,17 @@ async function updateGit(folderPath: string, branch = "HEAD"): Promise<void> {
   );
 }
 
-async function loadGit(git: string, branch?: string): Promise<string> {
+async function loadGit(git: string): Promise<string> {
   const folderName = remoteFolderName(git);
   const cachePath = path.join(homedir(), ".antelopejs", "cache");
 
-  if (!(await stat(cachePath).catch(() => false))) {
-    mkdirSync(cachePath, { recursive: true });
-  }
+  mkdirSync(cachePath, { recursive: true });
 
   const folderPath = path.join(cachePath, folderName);
 
   if (fs.existsSync(folderPath)) {
     try {
-      await updateGit(folderPath, branch);
+      await updateGit(folderPath);
       return folderPath;
     } catch {
       if (fs.existsSync(path.join(folderPath, "manifest.json"))) {
@@ -119,7 +111,7 @@ async function loadGit(git: string, branch?: string): Promise<string> {
       rmSync(folderPath, { recursive: true, force: true });
     }
   }
-  await setupGit(cachePath, git, folderName, branch);
+  await setupGit(cachePath, git, folderName);
   return folderPath;
 }
 
@@ -165,8 +157,6 @@ export async function loadManifestFromGit(git: string): Promise<GitManifest> {
 
 export interface InterfaceInfo {
   name: string;
-  folderPath: string;
-  gitPath: string;
   manifest: InterfaceManifest;
 }
 
@@ -183,8 +173,6 @@ async function getInterfaceInfo(
   const manifestPath = path.join(iFolderPath, "manifest.json");
   return {
     name: interface_,
-    folderPath: iFolderPath,
-    gitPath,
     manifest: decodeInterfaceManifest(
       fs.readFileSync(manifestPath, "utf8"),
       manifestPath,

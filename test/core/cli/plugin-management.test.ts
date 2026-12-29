@@ -37,10 +37,7 @@ import {
 } from "../../helpers/official-plugin";
 import { cleanupTempDir, makeTempDir } from "../../helpers/temp";
 
-const NPM_INSTALLATION: GlobalInstallation = {
-  packageManager: "npm",
-  binaryPath: "/usr/lib/node_modules/@antelopejs/core/dist/core/cli/index.js",
-};
+const NPM_INSTALLATION: GlobalInstallation = { packageManager: "npm" };
 
 describe("Official plugin statuses", () => {
   it("reports an installed plugin with its version", async () => {
@@ -195,21 +192,6 @@ describe("Official plugin table", () => {
     );
   });
 
-  it("prints the install command of a plugin that is not installed", () => {
-    const { ui, result, feedback } = createMemoryUi();
-
-    renderPluginReports(
-      [notInstalled],
-      ui,
-      (packageName) => `pnpm add -g ${packageName}`,
-    );
-
-    expect(result.text).to.contain("not installed");
-    expect(feedback.text).to.equal(
-      "→ Run pnpm add -g @antelopejs/dms-frontend to install dms\n",
-    );
-  });
-
   it("defaults the install command to the global package manager", () => {
     const { ui, feedback } = createMemoryUi();
 
@@ -218,14 +200,6 @@ describe("Official plugin table", () => {
     expect(feedback.text).to.match(
       /^→ Run \S+ \S+ (?:-g )?@antelopejs\/dms-frontend to install dms\n$/,
     );
-  });
-
-  it("gives no hint for an incompatible plugin without a source", () => {
-    const { ui, feedback } = createMemoryUi();
-
-    renderPluginReports([{ ...incompatible("path"), source: null }], ui);
-
-    expect(feedback.text).to.equal("");
   });
 
   it("flags a project plugin that needs a newer core and how to fix it", () => {
@@ -252,209 +226,180 @@ describe("Official plugin table", () => {
   });
 });
 
-{
-  let registerOfficialPluginUpdate: (this: Mocha.Suite) => void;
+describe("Official plugin update", () => {
+  it("updates the core and installed plugins", async () => {
+    const { runner, calls } = createProcessRunner([0, 0]);
+    const output = createOutput();
 
-  const checkUpdatesTheCoreAndInstalled: (this: Mocha.Suite) => void =
-    function () {
-      it("updates the core and installed plugins", async () => {
-        const { runner, calls } = createProcessRunner([0, 0]);
-        const output = createOutput();
-
-        const exitCode = await runUpdate(undefined, {
-          detectInstallation: () => NPM_INSTALLATION,
-          lookupExecutable: onlyDmsInstalled(GLOBAL_DMS),
-          packageLookup: { reader: createInstalledReader() },
-          processOptions: { processRunner: runner, platform: "linux" },
-          output,
-        });
-
-        expect(exitCode).to.equal(0);
-        expect(formatSpawnCalls(calls)).to.deep.equal([
-          "npm install -g @antelopejs/core@latest",
-          "npm install -g @antelopejs/dms-frontend@latest",
-        ]);
-        expect(output.infos).to.deep.equal([
-          "Running: npm install -g @antelopejs/core@latest",
-          "Running: npm install -g @antelopejs/dms-frontend@latest",
-        ]);
-      });
-
-      it("updates every official plugin installed globally", async () => {
-        const { runner, calls } = createProcessRunner([0, 0, 0]);
-
-        const exitCode = await runUpdate(undefined, {
-          detectInstallation: () => NPM_INSTALLATION,
-          lookupExecutable: async (binary) =>
-            globalExecutable(`/usr/bin/${binary}`),
-          packageLookup: { reader: createInstalledReader() },
-          processOptions: { processRunner: runner, platform: "linux" },
-          output: createOutput(),
-        });
-
-        expect(exitCode).to.equal(0);
-        expect(formatSpawnCalls(calls)).to.deep.equal([
-          "npm install -g @antelopejs/core@latest",
-          "npm install -g @antelopejs/dms-frontend@latest",
-          "npm install -g @antelopejs/cloud@latest",
-        ]);
-      });
-
-      it("updates only the core when no plugin is installed", async () => {
-        const { runner, calls } = createProcessRunner([0]);
-
-        const exitCode = await runUpdate(undefined, {
-          detectInstallation: () => ({
-            packageManager: "pnpm",
-            binaryPath:
-              "/home/user/.local/share/pnpm/global/5/node_modules/ajs",
-          }),
-          lookupExecutable: async () => undefined,
-          processOptions: { processRunner: runner, platform: "linux" },
-          output: createOutput(),
-        });
-
-        expect(exitCode).to.equal(0);
-        expect(formatSpawnCalls(calls)).to.deep.equal([
-          "pnpm add -g @antelopejs/core@latest",
-        ]);
-      });
-
-      it("leaves a locally resolved plugin to the project package manager", async () => {
-        const { runner, calls } = createProcessRunner([0]);
-
-        const exitCode = await runUpdate(undefined, {
-          detectInstallation: () => NPM_INSTALLATION,
-          lookupExecutable: async () => localExecutable(LOCAL_DMS_EXECUTABLE),
-          packageLookup: { reader: createLocalReader() },
-          processOptions: { processRunner: runner, platform: "linux" },
-          output: createOutput(),
-        });
-
-        expect(exitCode).to.equal(0);
-        expect(formatSpawnCalls(calls)).to.deep.equal([
-          "npm install -g @antelopejs/core@latest",
-        ]);
-      });
-
-      it("updates a single plugin by name", async () => {
-        const { runner, calls } = createProcessRunner([0]);
-
-        const exitCode = await runUpdate("dms", {
-          detectInstallation: () => ({
-            packageManager: "yarn",
-            binaryPath: "/home/user/.config/yarn/global/node_modules/ajs",
-          }),
-          processOptions: { processRunner: runner, platform: "linux" },
-          output: createOutput(),
-        });
-
-        expect(exitCode).to.equal(0);
-        expect(formatSpawnCalls(calls)).to.deep.equal([
-          "yarn global add @antelopejs/dms-frontend@latest",
-        ]);
-      });
-
-      it("refuses to update a CLI that is not installed globally", async () => {
-        const { runner, calls } = createProcessRunner();
-        const output = createOutput();
-
-        const exitCode = await runUpdate(undefined, {
-          detectInstallation: () => undefined,
-          processOptions: { processRunner: runner },
-          output,
-        });
-
-        expect(exitCode).to.equal(1);
-        expect(calls).to.deep.equal([]);
-        expect(output.errors).to.deep.equal([]);
-        expect(output.problems).to.have.length(1);
-        expect(output.problems[0].title).to.equal(
-          "ajs is not installed globally",
-        );
-        expect(output.problems[0].fixes).to.deep.equal([
-          "Update @antelopejs/core in the project with its package manager instead",
-        ]);
-      });
-    };
-
-  const checkRejectsUnknownPluginNamesWith: (this: Mocha.Suite) => void =
-    function () {
-      it("rejects unknown plugin names with a usage error", async () => {
-        const { runner, calls } = createProcessRunner();
-        const output = createOutput();
-
-        const exitCode = await runUpdate("unknown", {
-          detectInstallation: () => NPM_INSTALLATION,
-          processOptions: { processRunner: runner },
-          output,
-        });
-
-        expect(exitCode).to.equal(2);
-        expect(calls).to.deep.equal([]);
-        expect(output.problems.map(plainProblem)).to.deep.equal([
-          {
-            title: "Unknown plugin 'unknown'",
-            reason: "Official plugins: dms, cloud.",
-            fixes: ["Run ajs plugins to list them"],
-            exitCode: 2,
-          },
-        ]);
-      });
-
-      it("validates the plugin name before the global installation", async () => {
-        const output = createOutput();
-        let isDetected = false;
-
-        const exitCode = await runUpdate("foo", {
-          detectInstallation: () => {
-            isDetected = true;
-            return undefined;
-          },
-          output,
-        });
-
-        expect(exitCode).to.equal(2);
-        expect(isDetected).to.equal(false);
-        expect(output.problems.map((problem) => problem.title)).to.deep.equal([
-          "Unknown plugin 'foo'",
-        ]);
-      });
-
-      it("stops and propagates a failing update", async () => {
-        const { runner, calls } = createProcessRunner([3]);
-        const output = createOutput();
-
-        const exitCode = await runUpdate(undefined, {
-          detectInstallation: () => NPM_INSTALLATION,
-          lookupExecutable: async () => GLOBAL_DMS,
-          packageLookup: { reader: createInstalledReader() },
-          processOptions: { processRunner: runner, platform: "linux" },
-          output,
-        });
-
-        expect(exitCode).to.equal(3);
-        expect(calls).to.have.length(1);
-        expect(output.errors).to.deep.equal([
-          "Update failed: npm install -g @antelopejs/core@latest",
-        ]);
-      });
-    };
-
-  registerOfficialPluginUpdate = () => {
-    describe("updates the core and installed plugins", function () {
-      checkUpdatesTheCoreAndInstalled.call(this);
+    const exitCode = await runUpdate(undefined, {
+      detectInstallation: () => NPM_INSTALLATION,
+      lookupExecutable: onlyDmsInstalled(GLOBAL_DMS),
+      packageLookup: { reader: createInstalledReader() },
+      processOptions: { processRunner: runner, platform: "linux" },
+      output,
     });
 
-    describe("rejects unknown plugin names with a usage error", function () {
-      checkRejectsUnknownPluginNamesWith.call(this);
-    });
-  };
-
-  describe("Official plugin update", function () {
-    registerOfficialPluginUpdate.call(this);
+    expect(exitCode).to.equal(0);
+    expect(formatSpawnCalls(calls)).to.deep.equal([
+      "npm install -g @antelopejs/core@latest",
+      "npm install -g @antelopejs/dms-frontend@latest",
+    ]);
+    expect(output.infos).to.deep.equal([
+      "Running: npm install -g @antelopejs/core@latest",
+      "Running: npm install -g @antelopejs/dms-frontend@latest",
+    ]);
   });
-}
+
+  it("updates every official plugin installed globally", async () => {
+    const { runner, calls } = createProcessRunner([0, 0, 0]);
+
+    const exitCode = await runUpdate(undefined, {
+      detectInstallation: () => NPM_INSTALLATION,
+      lookupExecutable: async (binary) =>
+        globalExecutable(`/usr/bin/${binary}`),
+      packageLookup: { reader: createInstalledReader() },
+      processOptions: { processRunner: runner, platform: "linux" },
+      output: createOutput(),
+    });
+
+    expect(exitCode).to.equal(0);
+    expect(formatSpawnCalls(calls)).to.deep.equal([
+      "npm install -g @antelopejs/core@latest",
+      "npm install -g @antelopejs/dms-frontend@latest",
+      "npm install -g @antelopejs/cloud@latest",
+    ]);
+  });
+
+  it("updates only the core when no plugin is installed", async () => {
+    const { runner, calls } = createProcessRunner([0]);
+
+    const exitCode = await runUpdate(undefined, {
+      detectInstallation: () => ({ packageManager: "pnpm" }),
+      lookupExecutable: async () => undefined,
+      processOptions: { processRunner: runner, platform: "linux" },
+      output: createOutput(),
+    });
+
+    expect(exitCode).to.equal(0);
+    expect(formatSpawnCalls(calls)).to.deep.equal([
+      "pnpm add -g @antelopejs/core@latest",
+    ]);
+  });
+
+  it("leaves a locally resolved plugin to the project package manager", async () => {
+    const { runner, calls } = createProcessRunner([0]);
+
+    const exitCode = await runUpdate(undefined, {
+      detectInstallation: () => NPM_INSTALLATION,
+      lookupExecutable: async () => localExecutable(LOCAL_DMS_EXECUTABLE),
+      packageLookup: { reader: createLocalReader() },
+      processOptions: { processRunner: runner, platform: "linux" },
+      output: createOutput(),
+    });
+
+    expect(exitCode).to.equal(0);
+    expect(formatSpawnCalls(calls)).to.deep.equal([
+      "npm install -g @antelopejs/core@latest",
+    ]);
+  });
+
+  it("updates a single plugin by name", async () => {
+    const { runner, calls } = createProcessRunner([0]);
+
+    const exitCode = await runUpdate("dms", {
+      detectInstallation: () => ({ packageManager: "yarn" }),
+      processOptions: { processRunner: runner, platform: "linux" },
+      output: createOutput(),
+    });
+
+    expect(exitCode).to.equal(0);
+    expect(formatSpawnCalls(calls)).to.deep.equal([
+      "yarn global add @antelopejs/dms-frontend@latest",
+    ]);
+  });
+
+  it("refuses to update a CLI that is not installed globally", async () => {
+    const { runner, calls } = createProcessRunner();
+    const output = createOutput();
+
+    const exitCode = await runUpdate(undefined, {
+      detectInstallation: () => undefined,
+      processOptions: { processRunner: runner },
+      output,
+    });
+
+    expect(exitCode).to.equal(1);
+    expect(calls).to.deep.equal([]);
+    expect(output.errors).to.deep.equal([]);
+    expect(output.problems).to.have.length(1);
+    expect(output.problems[0].title).to.equal("ajs is not installed globally");
+    expect(output.problems[0].fixes).to.deep.equal([
+      "Update @antelopejs/core in the project with its package manager instead",
+    ]);
+  });
+});
+
+describe("Official plugin update errors", () => {
+  it("rejects unknown plugin names with a usage error", async () => {
+    const { runner, calls } = createProcessRunner();
+    const output = createOutput();
+
+    const exitCode = await runUpdate("unknown", {
+      detectInstallation: () => NPM_INSTALLATION,
+      processOptions: { processRunner: runner },
+      output,
+    });
+
+    expect(exitCode).to.equal(2);
+    expect(calls).to.deep.equal([]);
+    expect(output.problems.map(plainProblem)).to.deep.equal([
+      {
+        title: "Unknown plugin 'unknown'",
+        reason: "Official plugins: dms, cloud.",
+        fixes: ["Run ajs plugins to list them"],
+        exitCode: 2,
+      },
+    ]);
+  });
+
+  it("validates the plugin name before the global installation", async () => {
+    const output = createOutput();
+    let isDetected = false;
+
+    const exitCode = await runUpdate("foo", {
+      detectInstallation: () => {
+        isDetected = true;
+        return undefined;
+      },
+      output,
+    });
+
+    expect(exitCode).to.equal(2);
+    expect(isDetected).to.equal(false);
+    expect(output.problems.map((problem) => problem.title)).to.deep.equal([
+      "Unknown plugin 'foo'",
+    ]);
+  });
+
+  it("stops and propagates a failing update", async () => {
+    const { runner, calls } = createProcessRunner([3]);
+    const output = createOutput();
+
+    const exitCode = await runUpdate(undefined, {
+      detectInstallation: () => NPM_INSTALLATION,
+      lookupExecutable: async () => GLOBAL_DMS,
+      packageLookup: { reader: createInstalledReader() },
+      processOptions: { processRunner: runner, platform: "linux" },
+      output,
+    });
+
+    expect(exitCode).to.equal(3);
+    expect(calls).to.have.length(1);
+    expect(output.errors).to.deep.equal([
+      "Update failed: npm install -g @antelopejs/core@latest",
+    ]);
+  });
+});
 
 describe("Official plugin update inside a project", () => {
   it("updates a global plugin the project also has a copy of", async () => {
