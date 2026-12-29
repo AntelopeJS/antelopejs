@@ -124,6 +124,36 @@ describe("Global installation detection", () => {
   });
 });
 
+describe("Global installation detection with the pnpm 11 store", () => {
+  const cli = "node_modules/@antelopejs/core/dist/core/cli/index.js";
+  const launched = `/home/user/.local/share/pnpm/global/v11/a1dadaf190/${cli}`;
+  const stored = `/home/user/.local/share/pnpm/store/v11/links/@antelopejs/core/1.27.2/3bb89f03e9/${cli}`;
+
+  it("detects a global installation, whose files live in the store", () => {
+    const installation = detectGlobalInstallation({
+      binaryPath: launched,
+      resolvePath: () => stored,
+    });
+
+    expect(installation?.packageManager).to.equal("pnpm");
+  });
+
+  it("reports no global installation for a project dependency in the store", () => {
+    expect(
+      detectGlobalInstallation({ binaryPath: stored, resolvePath: identity }),
+    ).to.equal(undefined);
+  });
+
+  it("reports no global installation for a source checkout linked globally", () => {
+    expect(
+      detectGlobalInstallation({
+        binaryPath: launched,
+        resolvePath: () => "/home/user/code/antelopejs/dist/core/cli/index.js",
+      }),
+    ).to.equal(undefined);
+  });
+});
+
 describe("Global package manager commands", () => {
   it("builds global install commands per package manager", () => {
     expect(
