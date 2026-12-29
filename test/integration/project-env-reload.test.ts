@@ -17,6 +17,7 @@ import {
 const VALUE_VARIABLE_PREFIX = "AJS_ENV_RELOAD_VALUE_";
 const MARKER_TIMEOUT_MS = 8000;
 const MARKER_POLL_MS = 50;
+const SETTLE_MS = 500;
 const SHUTDOWN_PRIORITY_FIRST = 100;
 
 const MODULE_SOURCE = `const fs = require("node:fs");
@@ -261,6 +262,133 @@ export default async () => {
       restartRan: lookups.called,
       running: getActiveShutdownManager(),
     }).to.deep.equal({ restartRan: true, running: undefined });
+  });
+});
+
+interface ProcessFailures {
+  logged: sinon.SinonStub;
+  restore: () => { exits: number; rejections: number };
+}
+
+/** Records what would end the dev process, until `restore` tells how often it happened. */
+function recordProcessFailures(): ProcessFailures {
+  const logged = sinon.stub(Logging.Channel.prototype, "Error");
+  const exit = sinon.stub(process, "exit");
+  const recordRejection = sinon.spy();
+  process.on("unhandledRejection", recordRejection);
+  return {
+    logged,
+    restore: () => {
+      process.removeListener("unhandledRejection", recordRejection);
+      logged.restore();
+      exit.restore();
+      return {
+        exits: exit.callCount,
+        rejections: recordRejection.callCount,
+      };
+    },
+  };
+}
+
+/** The module of {@link writeEnvProject}, whose construct runs `onRefused`, then throws, for the value "refused". */
+function refusingSource(onRefused = ""): string {
+  return MODULE_SOURCE.replace(
+    "cfg = c;",
+    `cfg = c; if (c.value === "refused") { ${onRefused} throw new Error("refused"); }`,
+  );
+}
+
+describe("a restart whose modules fail in watch mode", () => {
+  let projectFolder: string;
+  let project: EnvProject;
+  let valid: string;
+  let failures: ProcessFailures;
+
+  beforeEach(async () => {
+    projectFolder = await fs.mkdtemp(path.join(os.tmpdir(), "ajs-env-"));
+    project = await writeEnvProject(projectFolder);
+    valid = await fs.readFile(project.configPath, "utf-8");
+    failures = recordProcessFailures();
+  });
+
+  afterEach(async () => {
+    failures.restore();
+    await stopProjects();
+    await fs.rm(projectFolder, { recursive: true, force: true });
+  });
+
+  async function launchWithModule(source: string): Promise<void> {
+    await fs.writeFile(path.join(projectFolder, "mod", "index.js"), source);
+    await launch(projectFolder, "default", { watch: true });
+    await waitForMarker(project.markerPath, "unset");
+  }
+
+  async function saveFailing(config: string): Promise<ShutdownManager> {
+    await fs.writeFile(project.configPath, config);
+    await waitUntil(() =>
+      failures.logged.args.some(([message]) =>
+        String(message).includes("waits for the next one"),
+      ),
+    );
+    await waitUntil(() => getActiveShutdownManager() !== undefined);
+    const waiting = getActiveShutdownManager();
+    assert.ok(waiting);
+    return waiting;
+  }
+
+  it("logs a module that does not construct, and starts on the edit that repairs the configuration", async function () {
+    this.timeout(30000);
+    await launchWithModule(refusingSource());
+
+    await saveFailing(valid.replace("unset", "refused"));
+    await fs.writeFile(project.configPath, valid.replace("unset", "repaired"));
+    await waitForMarker(project.markerPath, "repaired");
+
+    expect(failures.restore()).to.deep.equal({ exits: 0, rejections: 0 });
+  });
+
+  it("starts once the module folder that a configuration names is created", async function () {
+    this.timeout(30000);
+    await launchWithModule(MODULE_SOURCE);
+
+    await saveFailing(
+      valid.replace("./mod", "./later").replace("unset", "created"),
+    );
+    await fs.cp(
+      path.join(projectFolder, "mod"),
+      path.join(projectFolder, "later"),
+      { recursive: true },
+    );
+    await waitForMarker(project.markerPath, "created");
+
+    expect(failures.restore()).to.deep.equal({ exits: 0, rejections: 0 });
+  });
+
+  it("starts for a module edit saved while the launch it repairs was failing", async function () {
+    this.timeout(30000);
+    await launchWithModule(
+      refusingSource(
+        `fs.writeFileSync(__filename, ${JSON.stringify(MODULE_SOURCE)});`,
+      ),
+    );
+
+    await fs.writeFile(project.configPath, valid.replace("unset", "refused"));
+    await waitForMarker(project.markerPath, "refused");
+
+    expect(failures.restore()).to.deep.equal({ exits: 0, rejections: 0 });
+  });
+
+  it("launches nothing more once the project is stopped while it waits", async function () {
+    this.timeout(30000);
+    await launchWithModule(refusingSource());
+
+    const waiting = await saveFailing(valid.replace("unset", "refused"));
+    await waiting.shutdown();
+    await fs.writeFile(project.configPath, valid.replace("unset", "late"));
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+
+    expect(getActiveShutdownManager()).to.equal(undefined);
+    expect(await readMarker(project.markerPath)).to.equal("unset");
   });
 });
 
