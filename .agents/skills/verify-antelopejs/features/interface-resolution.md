@@ -5,6 +5,7 @@ covers:
   - src/core/modules/interface-registry.ts
   - src/core/modules/loader-hook.ts
   - src/core/modules/resolver*.ts
+  - src/bun-globals.d.ts
   - src/node-module-internals.d.ts
   - src/core/modules/version-checker.ts
   - src/core/output/interface-*.ts
