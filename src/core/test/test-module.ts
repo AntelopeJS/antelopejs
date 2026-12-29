@@ -172,6 +172,7 @@ export async function setupTestEnvironment(
       await loadModuleEntriesForManager(manager, normalizedConfig);
       ensureGraphIsValid(manager);
       await registerCoreRuntimeInterface({
+        manager,
         dev: false,
         projectPath: moduleRoot,
         env: DEFAULT_ENV,

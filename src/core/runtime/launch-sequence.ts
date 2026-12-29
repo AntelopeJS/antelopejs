@@ -388,11 +388,13 @@ function verifyProject({ project }: ProjectLaunch): Promise<void> {
 }
 
 function registerRuntimeInterface({
+  manager,
   request,
   project,
   shutdownManager,
 }: ProjectLaunch): Promise<void> {
   return registerCoreRuntimeInterface({
+    manager,
     dev: project.dev,
     projectPath: request.projectFolder,
     env: request.env,

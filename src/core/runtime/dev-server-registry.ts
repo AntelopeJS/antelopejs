@@ -1,5 +1,5 @@
 import * as coreInterfaceBeta from "@antelopejs/interface-core";
-import { RunWithModuleContext } from "@antelopejs/interface-core/modules";
+import { runAsCapturedCaller } from "@antelopejs/interface-core/internal";
 import type {
   DevServerEndpoint,
   DevServerEntry,
@@ -10,13 +10,14 @@ import * as runtimeInterfaceBeta from "@antelopejs/interface-core/runtime";
 import path from "node:path";
 
 import type { IFileSystem } from "../../types";
+import type { ModuleManager } from "../modules";
+import { RunningRuntimes } from "./running-runtimes";
 import type { ShutdownManager } from "./shutdown/index";
 import { isNumber, isObject, isProcessAlive } from "../../utils";
 
 const TEMP_FILE_SUFFIX = ".tmp";
 const JSON_INDENT = 2;
 const SHUTDOWN_PRIORITY_DEV_REGISTRY = 10;
-const CORE_MODULE_ID = "antelopejs";
 
 export interface DevRegistryStoreOptions {
   projectPath: string;
@@ -107,7 +108,16 @@ export class DevRegistryStore {
   }
 }
 
+interface ReportedRuntime {
+  manager: ModuleManager;
+  info: RuntimeInfo;
+  store?: DevRegistryStore;
+}
+
+const runtimes = new RunningRuntimes<ReportedRuntime>();
+
 export interface RuntimeInterfaceOptions {
+  manager: ModuleManager;
   dev: boolean;
   projectPath: string;
   env: string;
@@ -141,22 +151,22 @@ export async function registerCoreRuntimeInterface(
   options: RuntimeInterfaceOptions,
 ): Promise<void> {
   const projectPath = path.resolve(options.projectPath);
-  const runtimeInfo: RuntimeInfo = {
+  const info: RuntimeInfo = {
     dev: options.dev,
     projectPath,
     env: options.env,
   };
   const store = await setupDevRegistryStore(options, projectPath);
 
-  RunWithModuleContext({ module: CORE_MODULE_ID }, () =>
+  runtimes.add({ manager: options.manager, info, store });
+  runAsCapturedCaller(undefined, () =>
     coreInterfaceBeta.ImplementInterface(runtimeInterfaceBeta, {
-      GetRuntimeInfo: async () => runtimeInfo,
-      RegisterDevServer: async (
-        name: string,
-        endpoints: DevServerEndpoint[],
-      ) => {
-        await store?.register(name, endpoints);
-      },
+      GetRuntimeInfo: runtimes.answer(async ({ info }) => info),
+      RegisterDevServer: runtimes.answer(
+        async ({ store }, name: string, endpoints: DevServerEndpoint[]) => {
+          await store?.register(name, endpoints);
+        },
+      ),
     }),
   );
 }
