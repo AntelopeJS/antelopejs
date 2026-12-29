@@ -18,11 +18,10 @@ import {
   findProject,
   type ProjectCommandOptions,
   type ProjectContext,
-  resolveInheritedVerbose,
+  withInheritedVerbose,
 } from "../shared/project-command";
 
 interface BuildCommandOptions extends ProjectCommandOptions {
-  project: string;
   frozenModules?: boolean;
   modulesOnly?: boolean;
 }
@@ -36,16 +35,6 @@ const BUILD_DESCRIPTION =
   "build the project once its sources are there, reusing these modules";
 const MODULES_ONLY_COMMAND = "ajs project build --modules-only";
 const MISSING_MODULE_CODE = "MODULE_NOT_FOUND";
-
-function normalizeOptions(
-  command: Command,
-  options: BuildCommandOptions,
-): BuildCommandOptions {
-  return {
-    ...options,
-    verbose: resolveInheritedVerbose(command, options.verbose),
-  };
-}
 
 function showBuildConfiguration(
   options: BuildCommandOptions,
@@ -85,13 +74,6 @@ function isMissingModuleError(error: unknown): error is MissingModuleError {
   );
 }
 
-/** A failed import, by a file of the project, of a module that is not there. */
-interface MissingProjectImport {
-  error: Error;
-  /** The project file that imports it, relative to the project. */
-  importer: string;
-}
-
 function isProjectFile(projectFolder: string, file: string): boolean {
   const relative = path.relative(projectFolder, file);
   return (
@@ -103,29 +85,21 @@ function isProjectFile(projectFolder: string, file: string): boolean {
 }
 
 /**
- * The missing module `error` reports when a file of the project imported it,
- * as the configuration and the files it imports do while it is evaluated.
+ * Wraps a missing-module error when a file of the project imported it, as the
+ * configuration and the files it imports do while it is evaluated.
  */
-function findMissingProjectImport(
+function toMissingProjectImportError(
   error: MissingModuleError,
   projectFolder: string,
-): MissingProjectImport | undefined {
+): Error {
   const importer = error.requireStack.at(0);
-  const folder = path.resolve(projectFolder);
-  if (importer === undefined || !isProjectFile(folder, importer)) {
-    return undefined;
+  if (importer === undefined || !isProjectFile(projectFolder, importer)) {
+    return error;
   }
-  return { error, importer: path.relative(folder, importer) };
-}
-
-function missingProjectImportError({
-  error,
-  importer,
-}: MissingProjectImport): CliError {
   return new CliError(
     {
       title: `Could not evaluate ${TS_CONFIG_FILE} without the sources of the project`,
-      reason: `${error.message.split("\n")[0]}, imported by ${importer}`,
+      reason: `${error.message.split("\n")[0]}, imported by ${path.relative(projectFolder, importer)}`,
       fixes: [
         `Copy that file along with ${TS_CONFIG_FILE}, or install the package it names, before '${MODULES_ONLY_COMMAND}'`,
       ],
@@ -205,14 +179,12 @@ export async function runBuild(
   this: Command,
   options: BuildCommandOptions,
 ): Promise<void> {
-  const commandOptions = normalizeOptions(this, options);
+  const commandOptions = withInheritedVerbose(this, options);
   try {
     await runBuildCommand(commandOptions);
   } catch (error) {
-    const missing =
-      commandOptions.modulesOnly && isMissingModuleError(error)
-        ? findMissingProjectImport(error, commandOptions.project)
-        : undefined;
-    throw missing ? missingProjectImportError(missing) : error;
+    throw commandOptions.modulesOnly && isMissingModuleError(error)
+      ? toMissingProjectImportError(error, commandOptions.project)
+      : error;
   }
 }

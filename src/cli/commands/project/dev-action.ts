@@ -1,6 +1,6 @@
 import type { Command } from "commander";
 import type { ChildProcess } from "node:child_process";
-import fs, { unlinkSync, writeFileSync } from "node:fs";
+import fs, { writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { DEFAULT_ENV, withoutProjectEnv } from "../../../core/config";
@@ -24,24 +24,13 @@ import {
 } from "../../../core/runtime";
 import type { LaunchOptions } from "../../../types";
 import {
-  resolveInheritedVerbose,
   validateProjectExists,
+  withInheritedVerbose,
 } from "../shared/project-command";
-
-interface RunnerEnv extends NodeJS.ProcessEnv {
-  ANTELOPE_PROJECT_PATH: string;
-  ANTELOPE_ENV?: string;
-  ANTELOPE_WATCH: string;
-  ANTELOPE_INTERACTIVE: string;
-  ANTELOPE_VERBOSE?: string;
-}
 
 interface DevCommandOptions extends LaunchOptions {
   project: string;
   env?: string;
-  inspect?: string | boolean;
-  interactive?: boolean;
-  verbose?: string[];
 }
 
 const DEFAULT_INSPECTOR = "--inspect";
@@ -58,7 +47,6 @@ const RUNNER_SHUTDOWN_TIMEOUT_MS =
   CHILD_TERMINATE_TIMEOUT_MS + CHILD_TERMINATE_HEADROOM_MS;
 const SHUTDOWN_PRIORITY_CHILD = 20;
 const SHUTDOWN_PRIORITY_CLEANUP = 10;
-const SHUTDOWN_PRIORITY_SIGNAL_CLEANUP = 5;
 
 function resolveInspectLabel(options: DevCommandOptions): string | undefined {
   if (!options.inspect) {
@@ -82,13 +70,9 @@ function showRunConfiguration(options: DevCommandOptions): void {
 
 function buildRunnerScript(entryPath: string, outputPath: string): string {
   return `
-    const entry = require(${JSON.stringify(entryPath)});
+    const { launch } = require(${JSON.stringify(entryPath)});
     const { reportFailure } = require(${JSON.stringify(outputPath)});
-    const start = entry.default ?? entry;
-    if (typeof start !== 'function') {
-      throw new TypeError('Antelope entrypoint is not a function');
-    }
-    start(
+    launch(
       process.env.ANTELOPE_PROJECT_PATH,
       process.env.ANTELOPE_ENV,
       {
@@ -102,8 +86,8 @@ function buildRunnerScript(entryPath: string, outputPath: string): string {
   `;
 }
 
-function buildRunnerEnv(options: DevCommandOptions): RunnerEnv {
-  const env: RunnerEnv = {
+function buildRunnerEnv(options: DevCommandOptions): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
     ...withoutProjectEnv(process.env),
     ANTELOPE_PROJECT_PATH: options.project,
     ANTELOPE_ENV: options.env,
@@ -120,52 +104,25 @@ function buildRunnerEnv(options: DevCommandOptions): RunnerEnv {
   return env;
 }
 
-async function cleanupRunner(
-  tempDir: string,
-  runnerPath: string,
-): Promise<void> {
-  unlinkSync(runnerPath);
-  try {
-    await fs.promises.rm(tempDir, { recursive: true, force: true });
-  } catch {
-    return;
-  }
-}
-
 export function terminateChildProcess(
   child: ChildProcess,
   timeoutMs: number = CHILD_TERMINATE_TIMEOUT_MS,
 ): Promise<void> {
   return new Promise((resolve) => {
-    const detachExitListener = () => {
-      child.removeListener("exit", onExit);
-    };
-
     const onExit = () => {
       clearTimeout(timer);
-      detachExitListener();
+      child.removeListener("exit", onExit);
       resolve();
     };
 
     const timer = setTimeout(() => {
-      detachExitListener();
-      try {
-        child.kill("SIGKILL");
-      } catch {
-        resolve();
-        return;
-      }
+      child.removeListener("exit", onExit);
+      child.kill("SIGKILL");
       resolve();
     }, timeoutMs);
 
     child.on("exit", onExit);
-    try {
-      child.kill("SIGTERM");
-    } catch {
-      clearTimeout(timer);
-      detachExitListener();
-      resolve();
-    }
+    child.kill("SIGTERM");
   });
 }
 
@@ -182,16 +139,7 @@ async function launchWithInspector(options: DevCommandOptions): Promise<void> {
   const tempDir = await ModuleCache.getTemp();
   const runnerPath = path.join(tempDir, `${RUNNER_PREFIX}${Date.now()}.js`);
   const shutdownManager = new ShutdownManager(RUNNER_SHUTDOWN_TIMEOUT_MS);
-  let cleanupDone = false;
   let childRunning = true;
-
-  const runCleanup = async () => {
-    if (cleanupDone) {
-      return;
-    }
-    cleanupDone = true;
-    await cleanupRunner(tempDir, runnerPath);
-  };
 
   writeFileSync(runnerPath, runnerScript);
 
@@ -206,10 +154,10 @@ async function launchWithInspector(options: DevCommandOptions): Promise<void> {
     }
     await terminateChildProcess(child);
   }, SHUTDOWN_PRIORITY_CHILD);
-  shutdownManager.register(runCleanup, SHUTDOWN_PRIORITY_CLEANUP);
-  shutdownManager.register(async () => {
-    shutdownManager.removeSignalHandlers();
-  }, SHUTDOWN_PRIORITY_SIGNAL_CLEANUP);
+  shutdownManager.register(
+    () => fs.promises.rm(tempDir, { recursive: true, force: true }),
+    SHUTDOWN_PRIORITY_CLEANUP,
+  );
   shutdownManager.setupSignalHandlers();
 
   child.on("error", (error) => {
@@ -232,26 +180,11 @@ async function launchWithInspector(options: DevCommandOptions): Promise<void> {
   });
 }
 
-async function launchDirect(options: DevCommandOptions): Promise<void> {
-  await startAntelope(options.project, options.env, options);
-}
-
-function withCommandVerbose(
-  command: Command,
-  options: DevCommandOptions,
-): DevCommandOptions {
-  const inheritedVerbose = resolveInheritedVerbose(command, options.verbose);
-  return {
-    ...options,
-    verbose: inheritedVerbose,
-  };
-}
-
 export async function executeDevCommand(
   this: Command,
   options: DevCommandOptions,
 ): Promise<void> {
-  const runOptions = withCommandVerbose(this, options);
+  const runOptions = withInheritedVerbose(this, options);
   const hasProject = await validateProjectExists(
     runOptions.project,
     runOptions.env,
@@ -273,7 +206,7 @@ export async function executeDevCommand(
       await launchWithInspector(runOptions);
       return;
     }
-    await launchDirect(runOptions);
+    await startAntelope(runOptions.project, runOptions.env, runOptions);
   } catch (err) {
     process.exitCode = reportFailure(err);
   }

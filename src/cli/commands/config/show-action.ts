@@ -27,10 +27,6 @@ function renderConfig(config: Record<string, string>, ui: Ui): void {
     label: key,
     value: describeValue(key, value),
   }));
-  if (entries.length === 0) {
-    ui.message("info", "No configuration values set");
-    return;
-  }
   ui.details(entries);
 }
 

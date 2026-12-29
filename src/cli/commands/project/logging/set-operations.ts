@@ -24,11 +24,6 @@ export interface OperationResult {
   message: string;
 }
 
-type LoggingOperation = (
-  logging: LoggingDraft,
-  options: SetOptions,
-) => OperationResult | undefined;
-
 type ModuleListKey = keyof Pick<ModuleTrackingDraft, "includes" | "excludes">;
 
 const DEFAULT_FORMATTER_LEVEL = "default";
@@ -148,52 +143,6 @@ function removeModule(
   };
 }
 
-function whenGiven<T>(
-  value: T | undefined,
-  operation: (value: T) => OperationResult,
-): OperationResult | undefined {
-  return value ? operation(value) : undefined;
-}
-
-const OPERATIONS: LoggingOperation[] = [
-  (logging, options) =>
-    whenGiven(options.enable, () => toggleLogging(logging, true)),
-  (logging, options) =>
-    whenGiven(options.disable, () => toggleLogging(logging, false)),
-  (logging, options) =>
-    whenGiven(options.enableModuleTracking, () =>
-      toggleModuleTracking(logging, true),
-    ),
-  (logging, options) =>
-    whenGiven(options.disableModuleTracking, () =>
-      toggleModuleTracking(logging, false),
-    ),
-  (logging, options) =>
-    whenGiven(options.dateFormat, (dateFormat) =>
-      setDateFormat(logging, dateFormat),
-    ),
-  (logging, options) =>
-    whenGiven(options.includeModule, (module) =>
-      addModule(logging, "includes", module),
-    ),
-  (logging, options) =>
-    whenGiven(options.excludeModule, (module) =>
-      addModule(logging, "excludes", module),
-    ),
-  (logging, options) =>
-    whenGiven(options.removeInclude, (module) =>
-      removeModule(logging, "includes", module),
-    ),
-  (logging, options) =>
-    whenGiven(options.removeExclude, (module) =>
-      removeModule(logging, "excludes", module),
-    ),
-  (logging, options) =>
-    whenGiven(options.level, (level) =>
-      setLevelFormat(logging, level, options.format ?? ""),
-    ),
-];
-
 /**
  * Applies every setting given on the command line to the draft, in a fixed
  * order, and describes each one: a change, or the reason it changes nothing.
@@ -202,5 +151,36 @@ export function applySetOptions(
   logging: LoggingDraft,
   options: SetOptions,
 ): OperationResult[] {
-  return OPERATIONS.flatMap((operation) => operation(logging, options) ?? []);
+  const results: OperationResult[] = [];
+  if (options.enable) {
+    results.push(toggleLogging(logging, true));
+  }
+  if (options.disable) {
+    results.push(toggleLogging(logging, false));
+  }
+  if (options.enableModuleTracking) {
+    results.push(toggleModuleTracking(logging, true));
+  }
+  if (options.disableModuleTracking) {
+    results.push(toggleModuleTracking(logging, false));
+  }
+  if (options.dateFormat) {
+    results.push(setDateFormat(logging, options.dateFormat));
+  }
+  if (options.includeModule) {
+    results.push(addModule(logging, "includes", options.includeModule));
+  }
+  if (options.excludeModule) {
+    results.push(addModule(logging, "excludes", options.excludeModule));
+  }
+  if (options.removeInclude) {
+    results.push(removeModule(logging, "includes", options.removeInclude));
+  }
+  if (options.removeExclude) {
+    results.push(removeModule(logging, "excludes", options.removeExclude));
+  }
+  if (options.level) {
+    results.push(setLevelFormat(logging, options.level, options.format ?? ""));
+  }
+  return results;
 }

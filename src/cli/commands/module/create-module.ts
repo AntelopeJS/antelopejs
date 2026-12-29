@@ -108,18 +108,17 @@ async function installDependencies(
     );
     return;
   }
-  const moduleRoot = path.resolve(modulePath);
-  savePackageManagerToPackageJson(packageManager, moduleRoot);
+  savePackageManagerToPackageJson(packageManager, modulePath);
   const installSpinner = new Spinner("Installing dependencies");
   await installSpinner.start();
   try {
     const installCmd = await getInstallCommand(
-      moduleRoot,
+      modulePath,
       false,
       undefined,
       "update",
     );
-    await ExecuteCMD(installCmd, { cwd: moduleRoot });
+    await ExecuteCMD(installCmd, { cwd: modulePath });
     await installSpinner.succeed("Dependencies installed");
   } finally {
     await installSpinner.stop();
@@ -131,7 +130,7 @@ async function initializeGitRepository(modulePath: string): Promise<void> {
   await gitInitSpinner.start();
   try {
     loadChildProcess().execSync("git init", {
-      cwd: path.resolve(modulePath),
+      cwd: modulePath,
       stdio: "ignore",
     });
     await gitInitSpinner.succeed("Git repository initialized");
@@ -146,19 +145,17 @@ async function initializeGitRepository(modulePath: string): Promise<void> {
   }
 }
 
-/** The `sync` script of the package.json in `modulePath`, when it runs `antelopejs-sync`. */
-function guardrailSyncScript(modulePath: string): string | undefined {
+/** Whether the `sync` script of the package.json in `modulePath` runs `antelopejs-sync`. */
+function hasGuardrailSyncScript(modulePath: string): boolean {
   try {
     const pkgJson: unknown = JSON.parse(
       readFileSync(path.resolve(modulePath, "package.json"), "utf8"),
     );
     const scripts = isObject(pkgJson) ? pkgJson.scripts : undefined;
     const script = isObject(scripts) ? scripts[SYNC_SCRIPT] : undefined;
-    return isString(script) && script.includes(GUARDRAIL_SYNC)
-      ? script
-      : undefined;
+    return isString(script) && script.includes(GUARDRAIL_SYNC);
   } catch {
-    return undefined;
+    return false;
   }
 }
 
@@ -173,14 +170,14 @@ async function syncGuardrails(
   modulePath: string,
   packageManager: PackageManagerName,
 ): Promise<void> {
-  if (guardrailSyncScript(modulePath) === undefined) {
+  if (!hasGuardrailSyncScript(modulePath)) {
     return;
   }
   const syncSpinner = new Spinner("Syncing the project guardrails");
   await syncSpinner.start();
   try {
     await ExecuteCMD(`${packageManager} run ${SYNC_SCRIPT}`, {
-      cwd: path.resolve(modulePath),
+      cwd: modulePath,
     });
     await syncSpinner.succeed("Project guardrails synced");
   } catch (error) {
@@ -200,7 +197,7 @@ async function populateModule(
   try {
     await copyTemplate(answers.template, modulePath);
     await copySpinner.succeed(
-      `Module created successfully at ${getProcessPalette().dim(path.resolve(modulePath))}`,
+      `Module created successfully at ${getProcessPalette().dim(modulePath)}`,
     );
   } finally {
     await copySpinner.stop();
@@ -254,25 +251,25 @@ export async function createModule(
   modulePath: string,
   answers: ModuleInitAnswers,
 ): Promise<void> {
-  const target = path.resolve(modulePath);
   const isNewDirectory =
-    lstatSync(target, { throwIfNoEntry: false }) === undefined;
-  const isEmptyDirectory = !isNewDirectory && readdirSync(target).length === 0;
+    lstatSync(modulePath, { throwIfNoEntry: false }) === undefined;
+  const isEmptyDirectory =
+    !isNewDirectory && readdirSync(modulePath).length === 0;
   try {
     await untilInterrupted(() => populateModule(modulePath, answers));
   } catch (error) {
     if (isNewDirectory) {
-      rmSync(target, { recursive: true, force: true, maxRetries: 5 });
-      info(`Removed the incomplete directory ${displayPath(target)}`);
+      rmSync(modulePath, { recursive: true, force: true, maxRetries: 5 });
+      info(`Removed the incomplete directory ${displayPath(modulePath)}`);
     } else if (isEmptyDirectory) {
-      for (const entry of readdirSync(target)) {
-        rmSync(path.join(target, entry), {
+      for (const entry of readdirSync(modulePath)) {
+        rmSync(path.join(modulePath, entry), {
           recursive: true,
           force: true,
           maxRetries: 5,
         });
       }
-      info(`Removed the incomplete files of ${displayPath(target)}`);
+      info(`Removed the incomplete files of ${displayPath(modulePath)}`);
     }
     throw error;
   }

@@ -24,12 +24,7 @@ import {
   OperationResult,
   SetOptions,
 } from "./set-operations";
-import {
-  assertSetUsage,
-  isInteractiveRun,
-  SET_COMMAND,
-  SET_OPTION_FLAGS,
-} from "./set-usage";
+import { assertSetUsage, isInteractiveRun, SET_COMMAND } from "./set-usage";
 
 type TrackingMode = "all" | "whitelist" | "blacklist";
 type TrackingModeHandler = (
@@ -129,7 +124,6 @@ async function configureInteractively(
 
   logging.enabled = await prompter.confirm({
     message: "Enable logging?",
-    flag: `${SET_OPTION_FLAGS.enable} | ${SET_OPTION_FLAGS.disable}`,
     defaultAnswer: logging.enabled,
   });
 
@@ -151,7 +145,6 @@ const TRACKING_MODE_HANDLERS: Record<TrackingMode, TrackingModeHandler> = {
   whitelist: async (tracking, prompter) => {
     await handleModuleList(prompter, tracking.includes, {
       message: "Enter module name to include (empty to finish):",
-      flag: `${SET_OPTION_FLAGS.includeModule} <module>`,
       title: "Included modules:",
     });
     tracking.excludes = [];
@@ -159,7 +152,6 @@ const TRACKING_MODE_HANDLERS: Record<TrackingMode, TrackingModeHandler> = {
   blacklist: async (tracking, prompter) => {
     await handleModuleList(prompter, tracking.excludes, {
       message: "Enter module name to exclude (empty to finish):",
-      flag: `${SET_OPTION_FLAGS.excludeModule} <module>`,
       title: "Excluded modules:",
     });
     tracking.includes = [];
@@ -179,7 +171,6 @@ async function configureModuleTracking(
 ) {
   logging.moduleTracking.enabled = await prompter.confirm({
     message: "Enable module tracking?",
-    flag: SET_OPTION_FLAGS.enableModuleTracking,
     defaultAnswer: logging.moduleTracking.enabled,
   });
 
@@ -189,7 +180,6 @@ async function configureModuleTracking(
 
   const trackingMode = await prompter.select<TrackingMode>({
     message: "Select module tracking mode:",
-    flag: `${SET_OPTION_FLAGS.includeModule} <module>`,
     choices: [
       { value: "all", label: "Log all modules" },
       { value: "whitelist", label: "Only log specific modules (whitelist)" },
@@ -204,13 +194,9 @@ async function configureModuleTracking(
   await TRACKING_MODE_HANDLERS[trackingMode](logging.moduleTracking, prompter);
 }
 
-const LEVEL_FORMAT_FLAG = `${SET_OPTION_FLAGS.level} <level> ${SET_OPTION_FLAGS.format} <format>`;
-const DATE_FORMAT_FLAG = `${SET_OPTION_FLAGS.dateFormat} <format>`;
-
 async function configureFormatters(logging: LoggingDraft, prompter: Prompter) {
   const isConfiguringFormatters = await prompter.confirm({
     message: "Do you want to configure log formatters?",
-    flag: LEVEL_FORMAT_FLAG,
     defaultAnswer: false,
   });
 
@@ -232,7 +218,6 @@ async function configureLevelFormat(
   const levelName = level.toUpperCase();
   const isCustomizing = await prompter.confirm({
     message: `Customize ${levelName} log format?`,
-    flag: LEVEL_FORMAT_FLAG,
     defaultAnswer: false,
   });
 
@@ -242,7 +227,6 @@ async function configureLevelFormat(
 
   logging.formatter[levelKey] = await prompter.text({
     message: `Enter format for ${levelName} level:`,
-    flag: LEVEL_FORMAT_FLAG,
     defaultAnswer: logging.formatter[levelKey] ?? "",
   });
 }
@@ -250,7 +234,6 @@ async function configureLevelFormat(
 async function configureDateFormat(logging: LoggingDraft, prompter: Prompter) {
   const isCustomizing = await prompter.confirm({
     message: "Do you want to customize the date format?",
-    flag: DATE_FORMAT_FLAG,
     defaultAnswer: false,
   });
 
@@ -260,7 +243,6 @@ async function configureDateFormat(logging: LoggingDraft, prompter: Prompter) {
 
   const dateFormat = await prompter.text({
     message: "Enter date format:",
-    flag: DATE_FORMAT_FLAG,
     defaultAnswer: logging.dateFormat || defaultConfigLogging.dateFormat,
   });
 
@@ -272,7 +254,6 @@ async function configureDateFormat(logging: LoggingDraft, prompter: Prompter) {
 
 interface ModuleListPrompt {
   message: string;
-  flag: string;
   title: string;
 }
 
@@ -287,8 +268,7 @@ async function handleModuleList(
     });
   }
 
-  const askModuleName = () =>
-    prompter.text({ message: prompt.message, flag: prompt.flag });
+  const askModuleName = () => prompter.text({ message: prompt.message });
   let moduleName = await askModuleName();
   while (moduleName) {
     await toggleListedModule(prompter, list, moduleName);
@@ -312,7 +292,6 @@ async function toggleListedModule(
   );
   const isRemoving = await prompter.confirm({
     message: `Do you want to remove ${moduleName} from the list?`,
-    flag: `${SET_OPTION_FLAGS.removeInclude} <module>`,
     defaultAnswer: false,
   });
 

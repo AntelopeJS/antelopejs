@@ -1,10 +1,7 @@
 import type { AntelopeConfig } from "@antelopejs/interface-core/config";
 import { expect } from "chai";
 
-import {
-  NeedsInputError,
-  USAGE_EXIT_CODE,
-} from "../../../../../src/core/output";
+import { NeedsInputError } from "../../../../../src/core/output";
 import { captureCliError } from "../../../../helpers/cli-error";
 import {
   messagesOf,
@@ -172,22 +169,7 @@ describe("project logging set interactive module lists and formats", () => {
 });
 
 describe("project logging set --interactive without a terminal", () => {
-  const prompts = useSetCommandSandbox(false);
-
-  it("names the flags to pass instead of asking", async () => {
-    const stubs = stubSetCommand({ name: "test-project" });
-
-    const cliError = await captureCliError(() => runSet("--interactive"));
-
-    expect(cliError).to.be.instanceOf(NeedsInputError);
-    expect(cliError.exitCode).to.equal(USAGE_EXIT_CODE);
-    expect(cliError.problem.fixes?.join("\n")).to.include(
-      "ajs project logging set --enable",
-    );
-    expect(prompts().asked).to.deep.equal([]);
-    expect(stubs.readConfig.called).to.equal(false);
-    expect(stubs.writeConfig.called).to.equal(false);
-  });
+  useSetCommandSandbox(false);
 
   it("rejects --interactive even when settings are given", async () => {
     stubSetCommand({ name: "test-project" });

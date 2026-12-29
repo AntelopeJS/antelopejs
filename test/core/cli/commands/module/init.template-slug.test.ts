@@ -1,25 +1,16 @@
 import { expect } from "chai";
-import { writeFileSync } from "node:fs";
-import path from "node:path";
 import sinon from "sinon";
 
 import {
   commandsModuleInitCommand as cmdModuleInit,
-  commonModule as common,
   gitOperationsModule as gitOps,
   moduleInitCommand,
 } from "../../../../../src/cli";
-import {
-  CliError,
-  cliUiModule as cliUi,
-  commandModule as command,
-  packageManagerModule as pkgManager,
-  USAGE_EXIT_CODE,
-} from "../../../../../src/core/output";
-import { collectStderr } from "../../../../helpers/capture-output";
+import { USAGE_EXIT_CODE } from "../../../../../src/core/output";
+import { captureCliError } from "../../../../helpers/cli-error";
 import { fakePrompts } from "../../../../helpers/fake-prompts";
+import { stubModuleInit } from "../../../../helpers/module-init-stubs";
 import { cleanupTempDir, makeTempDir } from "../../../../helpers/temp";
-import { expectInstanceOf } from "../../fixtures";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
 const TEMPLATES: gitOps.Template[] = [
@@ -35,35 +26,8 @@ const PROJECT_TEMPLATES: gitOps.Template[] = [
   },
 ];
 
-function stubTemplateSources(): sinon.SinonStub {
-  sinon
-    .stub(common, "readUserConfig")
-    .resolves({ git: common.DEFAULT_GIT_REPO });
-  sinon.stub(common, "displayNonDefaultGitWarning").returns();
-  sinon.stub(gitOps, "loadManifestFromGit").resolves({
-    templates: TEMPLATES,
-    projectTemplates: PROJECT_TEMPLATES,
-    interfaces: {},
-    starredInterfaces: [],
-  });
-  sinon.stub(gitOps, "loadInterfacesFromGit").resolves({});
-  const copy = sinon
-    .stub(gitOps, "copyTemplate")
-    .callsFake(async (_template, target) => {
-      writeFileSync(path.join(target, "package.json"), "{}");
-    });
-  sinon.stub(pkgManager, "savePackageManagerToPackageJson").returns();
-  sinon.stub(pkgManager, "getInstallCommand").resolves("npm install");
-  sinon
-    .stub(command, "ExecuteCMD")
-    .resolves({ code: 0, stdout: "", stderr: "" });
-  sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-  sinon.stub(cliUi.Spinner.prototype, "succeed").resolves();
-  collectStderr();
-  sinon.stub(cliUi, "info");
-  sinon.stub(cliUi, "success");
-  sinon.stub(console, "log");
-  return copy;
+function stubTemplateSources() {
+  return stubModuleInit({}, TEMPLATES, PROJECT_TEMPLATES).copy;
 }
 
 async function runModuleInit(
@@ -117,14 +81,10 @@ describe("module init template slugs", () => {
     const copy = stubTemplateSources();
     fakePrompts({ isInteractive: false });
 
-    let failure: unknown;
-    try {
-      await runModuleInit(moduleDir, "dms-demos");
-    } catch (error) {
-      failure = error;
-    }
+    const failure = await captureCliError(() =>
+      runModuleInit(moduleDir, "dms-demos"),
+    );
 
-    expectInstanceOf(failure, CliError);
     expect(failure.problem.title).to.equal("Unknown template 'dms-demos'");
     expect(failure.problem.reason).to.equal(
       "Available: dms-demo, blank-typescript",

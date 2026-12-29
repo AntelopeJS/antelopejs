@@ -20,6 +20,14 @@ const MODULE_WITH_TESTS = {
   antelopeJs: { test: "antelope.test.ts" },
 };
 
+function stubValidModule(failures = 0) {
+  sinon
+    .stub(common, "readModuleManifest")
+    .resolves({ version: "1.0.0", ...MODULE_WITH_TESTS });
+  sinon.stub(getProcessUi(), "message");
+  return sinon.stub(testModuleModule, "TestModule").resolves(failures);
+}
+
 function helpOf(command: Command): string {
   let help = "";
   command.configureOutput({ writeOut: (text) => (help += text) });
@@ -90,11 +98,7 @@ describe("module test behavior", () => {
   });
 
   it("sets exitCode=1 when TestModule reports failures", async () => {
-    sinon
-      .stub(common, "readModuleManifest")
-      .resolves({ version: "1.0.0", ...MODULE_WITH_TESTS });
-    sinon.stub(getProcessUi(), "message");
-    sinon.stub(testModuleModule, "TestModule").resolves(3);
+    stubValidModule(3);
 
     await moduleTestCommand("/tmp/module", { file: [] });
 
@@ -102,11 +106,7 @@ describe("module test behavior", () => {
   });
 
   it("leaves exitCode unset when TestModule reports zero failures", async () => {
-    sinon
-      .stub(common, "readModuleManifest")
-      .resolves({ version: "1.0.0", ...MODULE_WITH_TESTS });
-    sinon.stub(getProcessUi(), "message");
-    sinon.stub(testModuleModule, "TestModule").resolves(0);
+    stubValidModule(0);
 
     await moduleTestCommand("/tmp/module", { file: [] });
 
@@ -114,12 +114,7 @@ describe("module test behavior", () => {
   });
 
   it("parses file options and forwards them", async () => {
-    sinon
-      .stub(common, "readModuleManifest")
-      .resolves({ version: "1.0.0", ...MODULE_WITH_TESTS });
-    sinon.stub(getProcessUi(), "message");
-
-    const testStub = sinon.stub(testModuleModule, "TestModule").resolves(0);
+    const testStub = stubValidModule(0);
 
     const cmd = cmdTest();
     await cmd.parseAsync([
@@ -138,12 +133,9 @@ describe("module test behavior", () => {
       path.resolve("/tmp/b.test.ts"),
     ]);
   });
+
   it("shows an example whose test file is inside the module it names", async () => {
-    sinon
-      .stub(common, "readModuleManifest")
-      .resolves({ version: "1.0.0", ...MODULE_WITH_TESTS });
-    sinon.stub(getProcessUi(), "message");
-    const testStub = sinon.stub(testModuleModule, "TestModule").resolves(0);
+    const testStub = stubValidModule(0);
     const example = /ajs module test (.* -f .*)/.exec(helpOf(cmdTest()))?.[1];
 
     await cmdTest().parseAsync(["node", "test", ...(example ?? "").split(" ")]);

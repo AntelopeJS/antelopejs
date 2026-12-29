@@ -51,9 +51,8 @@ type TemplateCatalog = GitManifest & { templates: Template[] };
 
 const TEMPLATE_OPTION = "--template";
 const INTERFACES_OPTION = "--interfaces";
-export const TEMPLATE_FLAG = `${TEMPLATE_OPTION} <slug>`;
+const TEMPLATE_FLAG = `${TEMPLATE_OPTION} <slug>`;
 const PACKAGE_MANAGER_FLAG = `--pm <${PACKAGE_MANAGER_NAMES.join("|")}>`;
-const INTERFACES_FLAG = `${INTERFACES_OPTION} <names>`;
 export const YES_FLAG = "--yes";
 const GIT_INIT_FLAG = "--[no-]git-init";
 const MODULE_INIT_COMMAND = "ajs module init";
@@ -200,7 +199,6 @@ async function askInterfaces(
   }
   const names = await prompter.multiselect({
     message: "Select interfaces to install (optional)",
-    flag: INTERFACES_FLAG,
     answer: options.interfaces,
     defaultAnswer: [],
     isOptional: true,
@@ -247,7 +245,6 @@ function askPackageManager(
   }
   return prompter.select<PackageManagerName>({
     message: "Which package manager would you like to use?",
-    flag: PACKAGE_MANAGER_FLAG,
     answer: options.pm,
     defaultAnswer: DEFAULT_PACKAGE_MANAGER,
     choices: PACKAGE_MANAGER_NAMES.map((name) => ({
@@ -263,7 +260,6 @@ function askGitInit(
 ): Promise<boolean> {
   return prompter.confirm({
     message: "Initialize a git repository in the module?",
-    flag: GIT_INIT_FLAG,
     answer: options.gitInit,
     defaultAnswer: true,
   });

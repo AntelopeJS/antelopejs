@@ -13,7 +13,6 @@ import {
   getProcessUi,
   info,
   type NextStep,
-  type PackageManagerName,
   type Prompter,
   Spinner,
   USAGE_EXIT_CODE,
@@ -24,19 +23,12 @@ import type { Template } from "../../git-operations";
 import {
   moduleInitCommand,
   type ModuleInitOptions,
-  TEMPLATE_FLAG,
   YES_FLAG,
 } from "../module/init-action";
 import { addModules, handlers } from "./modules/add-action";
 
-export interface ProjectInitOptions {
+export interface ProjectInitOptions extends ModuleInitOptions {
   name?: string;
-  git?: string;
-  template?: string;
-  interfaces?: string[];
-  pm?: PackageManagerName;
-  gitInit?: boolean;
-  yes?: boolean;
 }
 
 interface AppModuleImport {
@@ -95,7 +87,6 @@ async function askAppModuleImport(
 ): Promise<AppModuleImport | undefined> {
   const hasAppModule = await prompter.confirm({
     message: "Do you have an existing app module you want to import?",
-    flag: TEMPLATE_FLAG,
     answer: options.template === undefined ? undefined : false,
     defaultAnswer: false,
     isOptional: true,
@@ -106,7 +97,6 @@ async function askAppModuleImport(
 
   const source = await prompter.select({
     message: "Where is your app module located?",
-    flag: TEMPLATE_FLAG,
     choices: [...handlers.keys()]
       .filter((key) => key !== DIRECTORY_SOURCE)
       .map((key) => ({ value: key, label: key })),
@@ -117,7 +107,6 @@ async function askAppModuleImport(
   ${bullet} package: npm package name (e.g., "my-package")
   ${bullet} git: Repository URL (e.g., "https://github.com/user/repo")
   ${bullet} local: Relative path to module (e.g., "../my-module")`,
-    flag: TEMPLATE_FLAG,
   });
   return { source, module };
 }
@@ -195,16 +184,6 @@ async function importAppModule(
   return isAdded;
 }
 
-function moduleOptions(options: ProjectInitOptions): ModuleInitOptions {
-  return {
-    git: options.git,
-    template: options.template,
-    interfaces: options.interfaces,
-    pm: options.pm,
-    gitInit: options.gitInit,
-  };
-}
-
 interface CreatedProject {
   template?: Template;
   /** Whether the configuration of the project loads its first module. */
@@ -217,14 +196,10 @@ async function createAppModule(
   options: ProjectInitOptions,
   prompter: Prompter,
 ): Promise<CreatedProject> {
-  const template = await moduleInitCommand(
-    projectPath,
-    moduleOptions(options),
-    {
-      isFromProject: true,
-      prompter,
-    },
-  );
+  const template = await moduleInitCommand(projectPath, options, {
+    isFromProject: true,
+    prompter,
+  });
   if (await stat(path.join(projectPath, TS_CONFIG_FILE)).catch(() => false)) {
     getProcessUi().message(
       "info",
@@ -315,7 +290,6 @@ function askProjectName(
 ): Promise<string> {
   return prompter.text({
     message: "What would you like to name your project?",
-    flag: NAME_FLAG,
     answer: options.name,
     defaultAnswer: path.basename(projectPath),
     isOptional: true,

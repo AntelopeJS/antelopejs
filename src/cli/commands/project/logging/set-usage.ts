@@ -47,7 +47,7 @@ const NON_EMPTY_OPTIONS: SettingOption[] = [
 
 export const SET_COMMAND = "ajs project logging set";
 
-export const SET_OPTION_FLAGS: Record<SettingOption, string> = {
+const SET_OPTION_FLAGS: Record<SettingOption, string> = {
   enable: "--enable",
   disable: "--disable",
   enableModuleTracking: "--enable-module-tracking",
