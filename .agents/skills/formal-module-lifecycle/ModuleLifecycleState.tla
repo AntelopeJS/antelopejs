@@ -61,7 +61,7 @@ VARIABLES
   rePending,     \* HotReload.rePending
   flushing,      \* HotReload.flushing
   batch,         \* the `modules` array HotReload.flush still iterates
-  rl,            \* the reloadLoadedModuleFromSource in flight
+  rl,            \* the reloadWatchedModule in flight
   tolerance,     \* runtime-bootstrap.ts invalidatedWorkTolerance
   staleWork,     \* a destroyed generation left work that will fail with ModuleContextInvalidatedError
   sigint,        \* Ctrl+C reached the process

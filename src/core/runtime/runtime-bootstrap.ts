@@ -4,7 +4,6 @@ import EventEmitter from "node:events";
 import path from "node:path";
 
 import { addChannelFilter, setupAntelopeProjectLogging } from "../../logging";
-import type { LaunchOptions } from "../../types";
 import { ConfigLoader, logProjectEnv, type LoadedConfig } from "../config";
 import { NodeFileSystem } from "../filesystem";
 import type {
@@ -90,6 +89,18 @@ export function tolerateInvalidatedModuleWork(): () => void {
  */
 function dropFailedOutput(): void {}
 
+function handleProcessFailure(kind: string, cause: unknown): void {
+  if (
+    cause instanceof Error &&
+    isInvalidatedModuleWork(cause) &&
+    reportInvalidatedModuleWork(kind, cause)
+  ) {
+    return;
+  }
+  Logging.Error(`${kind}:`, cause);
+  shutdownProcess(EXIT_CODE_ERROR);
+}
+
 export function setupProcessHandlers(shutdownManager?: ShutdownManager): void {
   if (shutdownManager) {
     releaseProcessShutdownManager(shutdownManager);
@@ -104,27 +115,11 @@ export function setupProcessHandlers(shutdownManager?: ShutdownManager): void {
   process.stdout.on("error", dropFailedOutput);
   process.stderr.on("error", dropFailedOutput);
   process.on("uncaughtException", (error) => {
-    if (
-      error instanceof Error &&
-      isInvalidatedModuleWork(error) &&
-      reportInvalidatedModuleWork("Uncaught exception", error)
-    ) {
-      return;
-    }
-    Logging.Error("Uncaught exception:", error);
-    shutdownProcess(EXIT_CODE_ERROR);
+    handleProcessFailure("Uncaught exception", error);
   });
 
   process.on("unhandledRejection", (reason) => {
-    if (
-      reason instanceof Error &&
-      isInvalidatedModuleWork(reason) &&
-      reportInvalidatedModuleWork("Unhandled rejection", reason)
-    ) {
-      return;
-    }
-    Logging.Error("Unhandled rejection:", reason);
-    shutdownProcess(EXIT_CODE_ERROR);
+    handleProcessFailure("Unhandled rejection", reason);
   });
 }
 
@@ -174,13 +169,10 @@ export function applyVerboseChannels(verbose?: string[]): void {
 }
 
 /**
- * Resolve the cache and project folders of a loaded config and default its
- * module map. `modules` may be missing: setup overrides merged by a test
- * module can drop it.
+ * Resolve the cache and project folders of a loaded config.
  */
 export function normalizeLoadedConfig(
-  loadedConfig: Omit<LoadedConfig, "modules"> &
-    Partial<Pick<LoadedConfig, "modules">>,
+  loadedConfig: LoadedConfig,
   projectFolder: string,
 ): NormalizedLoadedConfig {
   const absoluteCache = path.isAbsolute(loadedConfig.cacheFolder)
@@ -189,7 +181,6 @@ export function normalizeLoadedConfig(
 
   return {
     ...loadedConfig,
-    modules: loadedConfig.modules ?? {},
     cacheFolder: absoluteCache,
     projectFolder: path.resolve(projectFolder),
   };
@@ -216,13 +207,12 @@ export async function loadProjectConfig(
 export async function loadProjectRuntimeConfig(
   projectFolder: string,
   env: string,
-  options: BuildOptions | LaunchOptions,
-  shutdownManager?: ShutdownManager,
+  options: BuildOptions,
 ): Promise<ProjectRuntimeConfig> {
-  setupProcessHandlers(shutdownManager);
+  setupProcessHandlers();
 
   const config = await loadProjectConfig(projectFolder, env);
-  if ("frozenModules" in options && options.frozenModules) {
+  if (options.frozenModules) {
     config.normalizedConfig.moduleLocks = "frozen";
   }
 

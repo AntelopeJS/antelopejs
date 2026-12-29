@@ -1,6 +1,10 @@
 import sinon from "sinon";
 import { DownloaderRegistry } from "../../../src/core/downloaders";
-import type { ManagedModule, ModuleManager } from "../../../src/core/modules";
+import type {
+  ManagedModule,
+  ModuleManager,
+  ModuleManifest,
+} from "../../../src/core/modules";
 import { Module } from "../../../src/core/modules";
 import { ModuleState } from "../../../src/types";
 import {
@@ -9,6 +13,12 @@ import {
   manifestFixture,
   moduleFixture,
 } from "../../helpers/module-fixtures";
+
+export function placedAsIs() {
+  return sinon
+    .stub()
+    .callsFake((_id: string, manifest: ModuleManifest) => manifest);
+}
 
 export function createReloadHarness() {
   const oldModule = moduleFixture({
@@ -33,14 +43,7 @@ export function createReloadHarness() {
   });
   const manager = managerFixture({
     getLoadedModuleEntry: sinon.stub().returns(entry),
-    placeModule: sinon
-      .stub()
-      .callsFake(
-        (
-          _id: string,
-          manifest: import("../../../src/core/modules").ModuleManifest,
-        ) => manifest,
-      ),
+    placeModule: placedAsIs(),
     discardPlacedModule: sinon.stub(),
     checkReplacement: sinon.stub(),
     unrequireModuleFiles: sinon.stub(),
@@ -63,7 +66,7 @@ export function createReloadHarness() {
   return { oldModule, entry, manager, loaderContext };
 }
 
-export async function constructManagedModules(
+async function constructManagedModules(
   entries: ManagedModule[],
 ): Promise<void> {
   await Promise.all(
@@ -71,9 +74,7 @@ export async function constructManagedModules(
   );
 }
 
-export async function startManagedModules(
-  entries: ManagedModule[],
-): Promise<void> {
+async function startManagedModules(entries: ManagedModule[]): Promise<void> {
   await Promise.all(entries.map(({ module }) => module.start()));
 }
 
@@ -109,14 +110,7 @@ export function createInterfaceOperationsFixture() {
     listModules: sinon.stub().returns(["alpha"]),
     getModuleEntry: sinon.stub(),
     getLoadedModuleEntry: sinon.stub(),
-    placeModule: sinon
-      .stub()
-      .callsFake(
-        (
-          _id: string,
-          manifest: import("../../../src/core/modules").ModuleManifest,
-        ) => manifest,
-      ),
+    placeModule: placedAsIs(),
     discardPlacedModule: sinon.stub(),
     checkReplacement: sinon.stub(),
     addModules: sinon.stub().returns([addedModule("alpha")]),

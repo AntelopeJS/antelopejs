@@ -3,11 +3,20 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import sinon from "sinon";
 import { ModuleManager } from "../../../src/core/modules";
-import { moduleLoadingModule as moduleLoading } from "../../../src/core/runtime";
+import {
+  moduleInterfacesModule as moduleInterfaces,
+  moduleLoadingModule as moduleLoading,
+} from "../../../src/core/runtime";
 import { testModuleModule as testModule } from "../../../src/core/test";
 import { resetProxy } from "../../helpers/interface-proxy";
 
 const RUNTIME_INFO_TIMEOUT_MS = 1000;
+const CONFIG = {
+  name: "test",
+  cacheFolder: ".antelope/cache",
+  modules: {},
+  envOverrides: {},
+};
 
 async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: Parameters<typeof clearTimeout>[0];
@@ -22,14 +31,16 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
     }
   }
 }
+
 describe("test-module", () => {
   afterEach(() => {
     sinon.restore();
   });
+
   describe("setupTestEnvironment", () => {
     it("destroys the manager when startup fails", async () => {
       const startupFailure = new Error("start failed");
-      sinon.stub(moduleLoading, "loadModuleEntriesForManager").resolves([]);
+      sinon.stub(moduleLoading, "loadModuleEntriesForManager").resolves();
       sinon
         .stub(moduleLoading, "constructAndStartModules")
         .rejects(startupFailure);
@@ -39,12 +50,7 @@ describe("test-module", () => {
 
       let thrown: unknown;
       try {
-        await testModule.setupTestEnvironment("/module", {
-          name: "test",
-          cacheFolder: ".antelope/cache",
-          modules: {},
-          envOverrides: {},
-        });
+        await testModule.setupTestEnvironment("/module", CONFIG);
       } catch (error) {
         thrown = error;
       }
@@ -55,7 +61,7 @@ describe("test-module", () => {
 
     it("aggregates startup and test-runtime cleanup errors", async () => {
       const startupFailure = new Error("start failed");
-      sinon.stub(moduleLoading, "loadModuleEntriesForManager").resolves([]);
+      sinon.stub(moduleLoading, "loadModuleEntriesForManager").resolves();
       sinon
         .stub(moduleLoading, "constructAndStartModules")
         .rejects(startupFailure);
@@ -65,19 +71,13 @@ describe("test-module", () => {
 
       let thrown: unknown;
       try {
-        await testModule.setupTestEnvironment("/module", {
-          name: "test",
-          cacheFolder: ".antelope/cache",
-          modules: {},
-          envOverrides: {},
-        });
+        await testModule.setupTestEnvironment("/module", CONFIG);
       } catch (error) {
         thrown = error;
       }
 
       assert.ok(thrown instanceof AggregateError);
       expect(thrown.errors[0]).to.equal(startupFailure);
-      assert.ok(thrown instanceof AggregateError);
       expect(thrown.errors[1]).to.have.property("message", "destroy failed");
       expect(destroyStub.calledOnce).to.equal(true);
     });
@@ -87,19 +87,12 @@ describe("test-module", () => {
 
       const loadEntriesStub = sinon
         .stub(moduleLoading, "loadModuleEntriesForManager")
-        .resolves([]);
+        .resolves();
       const constructStartStub = sinon
         .stub(moduleLoading, "constructAndStartModules")
         .resolves();
 
-      const config = {
-        name: "test",
-        cacheFolder: ".antelope/cache",
-        modules: {},
-        envOverrides: {},
-      };
-
-      const manager = await testModule.setupTestEnvironment("/module", config);
+      const manager = await testModule.setupTestEnvironment("/module", CONFIG);
 
       expect(loadEntriesStub.calledOnce).to.equal(true);
       expect(constructStartStub.calledOnce).to.equal(true);
@@ -115,18 +108,16 @@ describe("test-module", () => {
 
       const loadEntriesStub = sinon
         .stub(moduleLoading, "loadModuleEntriesForManager")
-        .resolves([]);
-      const ensureGraphStub = sinon.stub(moduleLoading, "ensureGraphIsValid");
+        .resolves();
+      const ensureGraphStub = sinon.stub(
+        moduleInterfaces,
+        "ensureGraphIsValid",
+      );
       const constructStartStub = sinon
         .stub(moduleLoading, "constructAndStartModules")
         .resolves();
 
-      const manager = await testModule.setupTestEnvironment("/module", {
-        name: "test",
-        cacheFolder: ".antelope/cache",
-        modules: {},
-        envOverrides: {},
-      });
+      const manager = await testModule.setupTestEnvironment("/module", CONFIG);
 
       expect(ensureGraphStub.calledOnceWithExactly(manager)).to.equal(true);
       sinon.assert.callOrder(
@@ -137,30 +128,18 @@ describe("test-module", () => {
 
       internal.testStubMode = false;
     });
-  });
-});
 
-describe("test-module", () => {
-  afterEach(() => {
-    sinon.restore();
-  });
-  describe("setupTestEnvironment", () => {
     it("registers moduleRoot in internal.moduleByFolder so test-file frames find a module", async () => {
       const { internal } = await import("@antelopejs/interface-core/internal");
 
-      sinon.stub(moduleLoading, "loadModuleEntriesForManager").resolves([]);
+      sinon.stub(moduleLoading, "loadModuleEntriesForManager").resolves();
       sinon.stub(moduleLoading, "constructAndStartModules").resolves();
 
       const moduleRoot = "/some/module/root";
       const resolvedRoot = path.resolve(moduleRoot);
       const lengthBefore = internal.moduleByFolder.length;
 
-      await testModule.setupTestEnvironment(moduleRoot, {
-        name: "test",
-        cacheFolder: ".antelope/cache",
-        modules: {},
-        envOverrides: {},
-      });
+      await testModule.setupTestEnvironment(moduleRoot, CONFIG);
 
       const entry = internal.moduleByFolder.find((e) => e.dir === resolvedRoot);
       expect(entry, "moduleRoot should be registered").to.not.equal(undefined);
@@ -175,18 +154,13 @@ describe("test-module", () => {
       const { GetRuntimeInfo } =
         await import("@antelopejs/interface-core/runtime");
 
-      sinon.stub(moduleLoading, "loadModuleEntriesForManager").resolves([]);
+      sinon.stub(moduleLoading, "loadModuleEntriesForManager").resolves();
       sinon.stub(moduleLoading, "constructAndStartModules").resolves();
       resetProxy(GetRuntimeInfo);
 
       const moduleRoot = "/runtime/module";
       const lengthBefore = internal.moduleByFolder.length;
-      await testModule.setupTestEnvironment(moduleRoot, {
-        name: "test",
-        cacheFolder: ".antelope/cache",
-        modules: {},
-        envOverrides: {},
-      });
+      await testModule.setupTestEnvironment(moduleRoot, CONFIG);
 
       const info = await withTimeout(GetRuntimeInfo(), RUNTIME_INFO_TIMEOUT_MS);
       expect(info).to.deep.equal({

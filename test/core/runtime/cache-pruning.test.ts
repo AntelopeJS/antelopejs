@@ -5,12 +5,7 @@ import path from "node:path";
 import * as sinon from "sinon";
 
 import { NodeFileSystem } from "../../../src/core/filesystem";
-import {
-  createBuildArtifact,
-  getBuildArtifactPath,
-  ModuleCache,
-  writeBuildArtifact,
-} from "../../../src/core/modules";
+import { getBuildArtifactPath, ModuleCache } from "../../../src/core/modules";
 import { pruneModuleCache, writeBuildPin } from "../../../src/core/runtime";
 import {
   cacheFolderNames,
@@ -19,38 +14,12 @@ import {
   manifestKeys,
   RefusingFileSystem,
   seedCache,
+  writeBuild,
 } from "../../helpers/cache-leases";
 import { cleanupTempDir, makeTempDir } from "../../helpers/temp";
 
 const fs = new NodeFileSystem();
 const NO_PRUNE_VARIABLE = "ANTELOPEJS_NO_CACHE_PRUNE";
-
-/** Writes a `build.json` for `project` whose only module lives in `folder`. */
-async function writeBuild(project: string, folder: string): Promise<string> {
-  const artifact = createBuildArtifact({
-    configHash: "hash",
-    env: "default",
-    config: {
-      name: "built",
-      cacheFolder: path.dirname(folder),
-      projectFolder: project,
-      envOverrides: {},
-    },
-    modules: {
-      built: {
-        folder,
-        source: { type: "package" },
-        name: "built",
-        main: path.join(folder, "index.js"),
-        manifest: { name: "built", version: "1.0.0" },
-        baseUrl: folder,
-        paths: [],
-      },
-    },
-  });
-  await writeBuildArtifact(project, artifact, fs);
-  return getBuildArtifactPath(project);
-}
 
 describe("pruneModuleCache", () => {
   let root: string;
@@ -70,7 +39,7 @@ describe("pruneModuleCache", () => {
   });
 
   it("keeps the module folders the project's own build.json points at", async () => {
-    await writeBuild(project, path.join(cachePath, "a@1.0.0"));
+    await writeBuild(project, cachePath, path.join(cachePath, "a@1.0.0"));
 
     await pruneModuleCache(new ModuleCache(cachePath), project, fs);
 
@@ -80,7 +49,11 @@ describe("pruneModuleCache", () => {
   it("keeps the module folders a build.json names through a symbolic link to the cache", async () => {
     const link = path.join(root, "link");
     symlinkSync(root, link);
-    await writeBuild(project, path.join(link, "cache", "a@1.0.0"));
+    await writeBuild(
+      project,
+      path.join(link, "cache"),
+      path.join(link, "cache", "a@1.0.0"),
+    );
 
     await pruneModuleCache(new ModuleCache(cachePath), project, fs);
 
@@ -103,6 +76,7 @@ describe("pruneModuleCache", () => {
     const other = path.join(root, "other");
     const buildFile = await writeBuild(
       other,
+      path.join(cachePath, "a@1.0.0"),
       path.join(cachePath, "a@1.0.0", "dist"),
     );
     await writeBuildPin(cachePath, buildFile, fs);
@@ -115,7 +89,11 @@ describe("pruneModuleCache", () => {
 
   it("deletes a pin whose build file is gone, and no longer keeps its folders", async () => {
     const other = path.join(root, "other");
-    const buildFile = await writeBuild(other, path.join(cachePath, "a@1.0.0"));
+    const buildFile = await writeBuild(
+      other,
+      cachePath,
+      path.join(cachePath, "a@1.0.0"),
+    );
     await writeBuildPin(cachePath, buildFile, fs);
     rmSync(other, { recursive: true });
 

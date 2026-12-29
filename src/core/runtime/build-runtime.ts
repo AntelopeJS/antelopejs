@@ -7,13 +7,11 @@ import type { NodeFileSystem } from "../filesystem";
 import { CliError } from "../output";
 import {
   type BuildArtifact,
-  type BuildImportOverride,
   type BuildModuleEntry,
   computeConfigHash,
   createBuildArtifact,
   getBuildArtifactPath,
   hashResolvedConfig,
-  type InterfaceConnectionRef,
   loadBuildConfig,
   type ModuleConfig,
   ModuleManifest,
@@ -22,34 +20,12 @@ import {
 } from "../modules";
 import type {
   ModuleManifestEntry,
-  ModuleOverrideMap,
   NormalizedLoadedConfig,
 } from "./runtime-types";
 import { listModuleOverrides, toModuleConfig } from "./module-config";
 
 const STALE_BUILD_WARNING = `Configuration has changed since last build. Run 'ajs project build' to update.`;
 const BUILD_MISSING_REBUILD_HINT = "Run 'ajs project build --env <env>' first.";
-
-function mapArtifactImportOverrides(
-  overrides?: BuildImportOverride[],
-): ModuleOverrideMap | undefined {
-  if (!overrides || overrides.length === 0) {
-    return undefined;
-  }
-
-  const mapped: ModuleOverrideMap = new Map();
-  overrides.forEach((override) => {
-    const entries = mapped.get(override.interface) ?? [];
-    const entry: InterfaceConnectionRef = {
-      module: override.source,
-      id: override.id,
-    };
-    entries.push(entry);
-    mapped.set(override.interface, entries);
-  });
-
-  return mapped;
-}
 
 export type SerializedModuleConfig = Pick<
   BuildModuleEntry,
@@ -117,19 +93,10 @@ function serializeBuildModuleEntries(
 export function mapArtifactModuleEntries(
   artifact: BuildArtifact,
 ): ModuleManifestEntry[] {
-  return Object.values(artifact.modules).map((entry) => {
-    const importOverrides = mapArtifactImportOverrides(entry.importOverrides);
-    return {
-      manifest: ModuleManifest.fromBuildEntry(entry),
-      config: {
-        config: entry.config,
-        importOverrides,
-        disabledExports: new Set(entry.disabledExports ?? []),
-        exportPriority: new Map(Object.entries(entry.exportPriority ?? {})),
-        optional: entry.optional,
-      },
-    };
-  });
+  return Object.values(artifact.modules).map((entry) => ({
+    manifest: ModuleManifest.fromBuildEntry(entry),
+    config: toModuleConfig(entry),
+  }));
 }
 
 /**

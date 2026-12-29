@@ -2,7 +2,6 @@
 covers:
   - src/index.ts
   - src/core/repl/project-launch.ts
-  - src/core/repl/launch.ts
   - src/core/build/**
 docs:
   - docs/2.concepts/7.runtime.md

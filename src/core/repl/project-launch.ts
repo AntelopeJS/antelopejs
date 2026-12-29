@@ -20,12 +20,14 @@ import {
   type StartedProject,
   DEFAULT_RUNTIME_POLICY,
   getActiveShutdownManager,
+  HotReload,
   LaunchInterruptedError,
   type LaunchStep,
   prepareFromArtifact,
   prepareFromConfig,
   prepareFromRefreshedArtifact,
   reloadHolds,
+  reloadWatchedModule,
   runLaunchSequence,
   runLaunchSteps,
   type RuntimePolicy,
@@ -88,9 +90,6 @@ async function setupWatching(
   }: WatchedProject,
 ): Promise<void> {
   const { projectFolder } = target;
-  const { HotReload } = await import("../runtime").then(
-    (entry) => entry.watchHotReloadModule,
-  );
   const watcher = createProjectWatcher(projectFolder, cacheFolder);
   const loadedSignatures = new Map(moduleSignatures);
   const hotReload = new HotReload(
@@ -215,17 +214,13 @@ async function startWatching({
     return;
   }
   const { manager } = started;
-  const [loaderContext, moduleLoading] = await Promise.all([
-    started.loadContext(),
-    import("../runtime").then((entry) => entry.moduleLoadingModule),
-  ]);
+  const loaderContext = await started.loadContext();
   await setupWatching(target, {
     ...started,
     cacheFolder: loaderContext.cache.path,
     listModules: async () =>
       Array.from(manager.getLoadedModules(), ({ module }) => module.manifest),
-    reload: (moduleId) =>
-      moduleLoading.reloadWatchedModule(manager, moduleId, loaderContext),
+    reload: (moduleId) => reloadWatchedModule(manager, moduleId, loaderContext),
   });
 }
 
@@ -422,6 +417,20 @@ async function restartProject(target: LaunchTarget): Promise<void> {
   } finally {
     withdraw();
   }
+}
+
+export async function launch(
+  projectFolder: string = ".",
+  env: string = DEFAULT_ENV,
+  options: LaunchOptions = {},
+): Promise<ModuleManager> {
+  const started = await startProject(
+    prepareFromConfig,
+    projectFolder,
+    env,
+    options,
+  );
+  return started.manager;
 }
 
 export async function launchFromBuild(

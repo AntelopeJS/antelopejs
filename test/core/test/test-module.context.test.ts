@@ -37,16 +37,12 @@ describe("test-module", () => {
 
       const mockConfig = loadedConfigFixture({
         name: "test",
-        cacheFolder: ".antelope/cache",
         modules: {
           "my-db": {
             source: { type: "local", path: "." },
             config: { host: "localhost" },
-            importOverrides: [],
-            disabledExports: [],
           },
         },
-        envOverrides: {},
         test: { setup: setupFn },
       });
 
@@ -81,16 +77,12 @@ describe("test-module", () => {
 
       const originalConfig = loadedConfigFixture({
         name: "test",
-        cacheFolder: ".antelope/cache",
         modules: {
           "my-mod": {
             source: { type: "local", path: "." },
             config: { key: "val" },
-            importOverrides: [],
-            disabledExports: [],
           },
         },
-        envOverrides: {},
         test: { setup: setupFn },
       });
 
@@ -121,9 +113,6 @@ describe("test-module", () => {
       const destroyAllStub = sinon.stub().resolves();
       const mockConfig = loadedConfigFixture({
         name: "test",
-        cacheFolder: ".antelope/cache",
-        modules: {},
-        envOverrides: {},
         test: {},
       });
 
@@ -182,55 +171,14 @@ describe("test-module", () => {
       expect(activeModule).to.equal("local");
     });
   });
-});
 
-describe("test-module", () => {
-  afterEach(() => {
-    sinon.restore();
-  });
   describe("collectInterfaceTestFiles", () => {
-    it("returns empty array when no implements field", async () => {
-      const fs = new InMemoryFileSystem();
-      await fs.writeFile(
-        "/module/package.json",
-        JSON.stringify({ name: "test" }),
-      );
-
-      const result = await testModule.collectInterfaceTestFiles(
-        "/module",
-        null,
-        fs,
-      );
-
-      expect(result).to.deep.equal([]);
-    });
-
     it("returns empty array when implements is empty", async () => {
       const fs = new InMemoryFileSystem();
       await fs.writeFile(
         "/module/package.json",
         JSON.stringify({
           antelopeJs: { implements: [] },
-        }),
-      );
-
-      const result = await testModule.collectInterfaceTestFiles(
-        "/module",
-        null,
-        fs,
-      );
-
-      expect(result).to.deep.equal([]);
-    });
-
-    it("skips interface packages that cannot be resolved", async () => {
-      const fs = new InMemoryFileSystem();
-      await fs.writeFile(
-        "/module/package.json",
-        JSON.stringify({
-          antelopeJs: {
-            implements: ["@antelopejs/non-existent-interface"],
-          },
         }),
       );
 

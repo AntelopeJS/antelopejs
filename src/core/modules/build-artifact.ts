@@ -55,7 +55,7 @@ export interface BuildAliasEntry {
   replace: string;
 }
 
-export interface BuildImportOverride {
+interface BuildImportOverride {
   interface: string;
   source?: string;
   id?: string;

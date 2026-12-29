@@ -12,7 +12,7 @@ import {
 } from "../../../../../src/cli";
 import { ModuleCache } from "../../../../../src/core/modules";
 import { CliError, getProcessUi } from "../../../../../src/core/output";
-import { launchModule } from "../../../../../src/core/repl";
+import { projectLaunchModule } from "../../../../../src/core/repl";
 import { collectStderr } from "../../../../helpers/capture-output";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 import { cleanupTempDir, makeTempDir } from "../../../../helpers/temp";
@@ -74,7 +74,7 @@ describe("project dev --inspect failures", () => {
     const problem = { title: "No module loads", fixes: ["Install them"] };
     const cause = new Error("the first cause");
     sinon
-      .stub(launchModule, "launch")
+      .stub(projectLaunchModule, "launch")
       .rejects(new CliError({ ...problem, exitCode: 7 }, { cause }));
     sinon.stub(process, "argv").value(["node", String(runnerPath)]);
     sinon.stub(process, "env").value(options?.env);

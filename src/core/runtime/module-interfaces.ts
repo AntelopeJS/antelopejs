@@ -184,12 +184,6 @@ export function planInterfacePackages(
   return unresolved;
 }
 
-function rangeConflictError(
-  rangeConflicts: InterfaceRangeConflict[],
-): InterfaceResolutionError {
-  return new InterfaceResolutionError({ rangeConflicts, preloadedCopies: [] });
-}
-
 /**
  * Adds one optional module and checks, from package.json files only, what
  * constructing it would check. A module that fails is dropped again and its
@@ -203,10 +197,7 @@ async function checkOptionalModule(
   try {
     created = manager.addModules([entry]);
     ensureInterfacesResolved(manager, created);
-    const rangeConflicts = manager.findInterfaceRangeConflicts();
-    if (rangeConflicts.length > 0) {
-      throw rangeConflictError(rangeConflicts);
-    }
+    ensureNoRangeConflicts(manager.findInterfaceRangeConflicts());
   } catch (error) {
     await discardCreatedModules(manager, created);
     Logger.Warn(
@@ -256,6 +247,9 @@ export function ensureNoRangeConflicts(
   rangeConflicts: InterfaceRangeConflict[],
 ): void {
   if (rangeConflicts.length > 0) {
-    throw rangeConflictError(rangeConflicts);
+    throw new InterfaceResolutionError({
+      rangeConflicts,
+      preloadedCopies: [],
+    });
   }
 }

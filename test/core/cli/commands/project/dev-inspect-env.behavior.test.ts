@@ -7,7 +7,7 @@ import sinon from "sinon";
 import { commandsProjectRunCommand as cmdRun } from "../../../../../src/cli";
 import { ModuleCache } from "../../../../../src/core/modules";
 import { isQuietRun } from "../../../../../src/core/output";
-import { launchModule } from "../../../../../src/core/repl";
+import { projectLaunchModule } from "../../../../../src/core/repl";
 import { collectStderr } from "../../../../helpers/capture-output";
 import { cleanupTempDir, makeTempDir } from "../../../../helpers/temp";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
@@ -76,7 +76,7 @@ describe("project dev --inspect child environment", () => {
 
     const [runnerPath, , options] = await forkInspect("--interactive");
 
-    const launch = sinon.stub(launchModule, "launch").resolves();
+    const launch = sinon.stub(projectLaunchModule, "launch").resolves();
     sinon.stub(process, "argv").value(["node", String(runnerPath)]);
     sinon.stub(process, "env").value(options?.env);
     require(String(runnerPath));

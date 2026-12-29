@@ -18,7 +18,7 @@ import {
   stripAnsi,
   USAGE_EXIT_CODE,
 } from "../../../src/core/output";
-import { launchModule } from "../../../src/core/repl";
+import { projectLaunchModule } from "../../../src/core/repl";
 import * as logging from "../../../src/logging";
 import { cleanupTempDir, makeTempDir, readText } from "../../helpers/temp";
 import { buildArtifact } from "./fixtures";
@@ -100,7 +100,7 @@ describe("unknown --env", () => {
     stderr = sinon.stub(process.stderr, "write").returns(true);
     workStubs = [
       sinon.stub(indexModule, "build").resolves(),
-      sinon.stub(launchModule, "launch").resolves(),
+      sinon.stub(projectLaunchModule, "launch").resolves(),
       sinon.stub(ConfigLoader.prototype, "load").resolves(),
       sinon.stub(gitOps, "loadManifestFromGit").resolves(),
     ];

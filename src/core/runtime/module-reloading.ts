@@ -10,7 +10,6 @@ async function loadModuleManifestFromSource(
   loaderContext: LoaderContext,
   source: ModuleSource,
   moduleId: string,
-  reload = false,
 ): Promise<ModuleManifest> {
   const manifests = await loaderContext.registry.load(
     loaderContext.projectFolder,
@@ -19,7 +18,7 @@ async function loadModuleManifestFromSource(
       ...source,
       id: moduleId,
     },
-    { reload },
+    { reload: true },
   );
   const [manifest] = manifests;
   if (!manifest) {
@@ -59,10 +58,10 @@ export function replaceInTurn<Result>(
   return takeTurn(replace);
 }
 
-export function reloadLoadedModuleFromSource(
+export function reloadWatchedModule(
   manager: ModuleManager,
-  loaderContext: LoaderContext,
   moduleId: string,
+  loaderContext: LoaderContext,
 ): Promise<void> {
   return replaceInTurn(manager, moduleId, () =>
     replaceGeneration(manager, loaderContext, moduleId),
@@ -86,7 +85,6 @@ async function replaceGeneration(
       loaderContext,
       previous.manifest.source,
       moduleId,
-      true,
     ),
   );
   const replacement = new Module(manifest);
@@ -168,12 +166,4 @@ async function cleanupReplacement(replacement: Module): Promise<unknown[]> {
   } catch (error) {
     return unpackErrors(error);
   }
-}
-
-export async function reloadWatchedModule(
-  manager: ModuleManager,
-  moduleId: string,
-  loaderContext: LoaderContext,
-): Promise<void> {
-  await reloadLoadedModuleFromSource(manager, loaderContext, moduleId);
 }
