@@ -14,6 +14,7 @@ import type {
 } from "./runtime-types";
 import type { ShutdownManager } from "./shutdown/index";
 
+const Logger = new Logging.Channel("loader");
 const EXIT_CODE_ERROR = 1;
 const DEFAULT_MAX_EVENT_LISTENERS = 50;
 let processHandlersReady = false;
@@ -205,10 +206,18 @@ export async function loadProjectConfig(
 ): Promise<ProjectRuntimeConfig> {
   const fs = new NodeFileSystem();
   const loader = new ConfigLoader(fs);
-  const loadedConfig = await loader.load(projectFolder, env);
+  const warnings: string[] = [];
+  const loadedConfig = await loader.load(
+    projectFolder,
+    env,
+    undefined,
+    undefined,
+    (warning) => warnings.push(warning),
+  );
 
   return {
     fs,
+    warnings,
     normalizedConfig: normalizeLoadedConfig(loadedConfig, projectFolder),
   };
 }
@@ -229,6 +238,7 @@ export async function loadProjectRuntimeConfig(
   setupAntelopeProjectLogging(config.normalizedConfig.logging);
   applyVerboseChannels(options.verbose);
   logProjectEnv(projectFolder);
+  config.warnings.forEach((warning) => Logger.Warn(warning));
 
   return config;
 }

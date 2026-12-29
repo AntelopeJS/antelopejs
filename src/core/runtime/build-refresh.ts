@@ -205,6 +205,8 @@ export interface RefreshedBuild {
   readAgain: () => Promise<BuildArtifact>;
   /** The `optional: true` modules the configuration declares and `build` does not hold. */
   missingOptionalModules: (build: BuildArtifact) => string[];
+  /** What the configuration sets without effect. */
+  warnings: string[];
 }
 
 /**
@@ -219,12 +221,15 @@ export async function readRefreshedBuild(
   fs: IFileSystem,
 ): Promise<RefreshedBuild> {
   const built = await readBuildArtifactOrThrow(projectFolder, fs);
-  const load = () => new ConfigLoader(fs).load(projectFolder, env);
-  let config = await load();
+  const warnings: string[] = [];
+  const load = (warn?: (warning: string) => void) =>
+    new ConfigLoader(fs).load(projectFolder, env, undefined, undefined, warn);
+  let config = await load((warning) => warnings.push(warning));
   const refresh = (artifact: BuildArtifact) =>
     refreshBuildArtifact(artifact, config, env, projectFolder);
   return {
     artifact: refresh(built),
+    warnings,
     readAgain: async () => {
       const rebuilt = await readBuildArtifactOrThrow(projectFolder, fs);
       try {

@@ -46,6 +46,8 @@ export interface NormalizedLoadedConfig extends LoadedConfig {
 export interface ProjectRuntimeConfig {
   fs: NodeFileSystem;
   normalizedConfig: NormalizedLoadedConfig;
+  /** What the configuration sets without effect, to log once logging is set up. */
+  warnings: string[];
 }
 
 export interface LoaderConfig {
