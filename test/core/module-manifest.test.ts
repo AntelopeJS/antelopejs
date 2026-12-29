@@ -271,6 +271,9 @@ describe("ModuleManifest reload, serialization, and relocation", () => {
         version: "1.0.0",
         antelopeJs: {
           implements: ["@antelopejs/interface-database"],
+          baseUrl: "dist",
+          paths: { "@lib/*": ["lib/*"] },
+          moduleAliases: { "@src": "src" },
         },
       }),
     );
@@ -293,6 +296,7 @@ describe("ModuleManifest reload, serialization, and relocation", () => {
     expect(rebuiltEntry.implements).to.deep.equal(entry.implements);
     expect(rebuiltEntry.baseUrl).to.equal(entry.baseUrl);
     expect(rebuiltEntry.paths).to.deep.equal(entry.paths);
+    expect(rebuiltEntry.srcAliases).to.deep.equal(entry.srcAliases);
   });
 
   it("moves a build entry's paths into an instance copy of its folder, and leaves outside paths alone", () => {
@@ -308,11 +312,16 @@ describe("ModuleManifest reload, serialization, and relocation", () => {
       main: folder("mod", "dist", "index.js"),
       manifest: { name: "mod", version: "1.0.0" },
       implements: ["@antelopejs/interface-database"],
-      baseUrl: folder("mod", "dist"),
+      baseUrl: folder("mod"),
       paths: [
         {
           key: "@lib/",
-          values: [directory("mod", "dist", "lib"), directory("shared", "lib")],
+          values: [
+            directory("mod", "dist", "lib"),
+            directory("mod", "..c"),
+            directory("mod-other", "lib"),
+            directory("shared", "lib"),
+          ],
         },
       ],
       srcAliases: [{ alias: "@src", replace: folder("mod", "src") }],
@@ -324,12 +333,14 @@ describe("ModuleManifest reload, serialization, and relocation", () => {
     expect(relocated.main).to.equal(
       folder("copies", "mod-2", "dist", "index.js"),
     );
-    expect(relocated.baseUrl).to.equal(folder("copies", "mod-2", "dist"));
+    expect(relocated.baseUrl).to.equal(folder("copies", "mod-2"));
     expect(relocated.paths).to.deep.equal([
       {
         key: "@lib/",
         values: [
           directory("copies", "mod-2", "dist", "lib"),
+          directory("copies", "mod-2", "..c"),
+          directory("mod-other", "lib"),
           directory("shared", "lib"),
         ],
       },

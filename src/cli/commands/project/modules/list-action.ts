@@ -16,7 +16,6 @@ import {
   type TableColumn,
   type Ui,
 } from "../../../../core/output";
-import { isObject, isString } from "../../../../utils";
 import { scopedCommand } from "../../shared/next-steps";
 import { resolveProjectContext } from "../../shared/project-command";
 
@@ -40,8 +39,6 @@ interface ModuleRow extends SourceSummary {
   name: string;
 }
 
-const UNKNOWN_SOURCE_KIND = "unknown";
-const MISSING_REFERENCE = "-";
 const SHORT_COMMIT_LENGTH = 8;
 const ADD_MODULE_COMMAND = "ajs project modules add <name>";
 
@@ -62,39 +59,22 @@ function gitReference(source: ModuleSourceGit): string {
   return [source.remote, branch, commit].filter(Boolean).join(" ");
 }
 
-function isOptionalString(value: unknown): value is string | undefined {
-  return value === undefined || isString(value);
-}
-
 function isPackageSource(source: ModuleSource): source is ModuleSourcePackage {
-  return (
-    isObject(source) &&
-    source.type === "package" &&
-    isString(source.package) &&
-    isString(source.version)
-  );
+  return source.type === "package";
 }
 
 function isGitSource(source: ModuleSource): source is ModuleSourceGit {
-  return (
-    isObject(source) &&
-    source.type === "git" &&
-    isString(source.remote) &&
-    isOptionalString(source.branch) &&
-    isOptionalString(source.commit)
-  );
+  return source.type === "git";
 }
 
 function isLocalSource(source: ModuleSource): source is ModuleSourceLocal {
-  return isObject(source) && source.type === "local" && isString(source.path);
+  return source.type === "local";
 }
 
 function isFolderSource(
   source: ModuleSource,
 ): source is ModuleSourceLocalFolder {
-  return (
-    isObject(source) && source.type === "local-folder" && isString(source.path)
-  );
+  return source.type === "local-folder";
 }
 
 function summarizeSource(listing: ModuleListing): SourceSummary {
@@ -111,10 +91,7 @@ function summarizeSource(listing: ModuleListing): SourceSummary {
   if (isFolderSource(source)) {
     return { kind: "folder", reference: source.path };
   }
-  return {
-    kind: UNKNOWN_SOURCE_KIND,
-    reference: JSON.stringify(source) ?? MISSING_REFERENCE,
-  };
+  throw new Error("Unknown module source");
 }
 
 const MODULE_COLUMNS: TableColumn<ModuleRow>[] = [

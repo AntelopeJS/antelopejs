@@ -214,3 +214,45 @@ describe("project modules behavior: refreshModuleLocks on a folder in use", () =
     });
   }
 });
+
+describe("project modules behavior: repeated lock refresh", () => {
+  afterEach(() => {
+    sinon.restore();
+  });
+
+  it("reports a subsequent refresh with different lockfile content as changed", async () => {
+    sinon.stub(getProcessUi(), "message");
+    const fs = new InMemoryFileSystem();
+    const cache = new ModuleCache("/cache", fs);
+    await cache.load();
+    const store = new ModuleLockStore(PROJECT, fs);
+    let generation = 1;
+    const registry = new DownloaderRegistry();
+    registerPackageDownloader(registry, {
+      fs,
+      ...fakeNpm(
+        fs,
+        (name, version) => `resolved ${name}@${version} gen-${generation}`,
+      ),
+      lock: { store, mode: "refresh" },
+    });
+    const context = { project: PROJECT, cache, registry, store };
+
+    const [first] = await moduleLocks.refreshModuleLocks(
+      PROJECT,
+      CONFIG,
+      [packageModule("evolving", "1.0.0")],
+      context,
+    );
+    generation = 2;
+    const [second] = await moduleLocks.refreshModuleLocks(
+      PROJECT,
+      CONFIG,
+      [packageModule("evolving", "1.0.0")],
+      context,
+    );
+
+    expect(first.change).to.equal("added");
+    expect(second.change).to.equal("changed");
+  });
+});

@@ -34,12 +34,6 @@ import {
 } from "../../../../helpers/temp";
 import { UNSET_EXIT_CODE } from "../../../../helpers/exit-code";
 
-function stubProjectSpinners(): void {
-  sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-  sinon.stub(cliUi.Spinner.prototype, "succeed").resolves();
-  sinon.stub(cliUi.Spinner.prototype, "fail").resolves();
-}
-
 describe("project build/start behavior", () => {
   afterEach(() => {
     sinon.restore();
@@ -48,7 +42,6 @@ describe("project build/start behavior", () => {
 
   it("fails build when project config is missing", async () => {
     sinon.stub(common, "readConfig").resolves(undefined);
-    stubProjectSpinners();
 
     await expectProjectNotFound(() =>
       cmdBuild().parseAsync(["node", "test", "--project", "/tmp/project"]),
@@ -59,7 +52,6 @@ describe("project build/start behavior", () => {
     sinon.stub(common, "readConfig").resolves({ name: "project" });
     sinon.stub(projectLaunch, "launchFromBuild").rejects(new Error("boom"));
 
-    stubProjectSpinners();
     collectStderr();
     sinon.stub(cliUi, "info");
     const errorStub = sinon.stub(getProcessUi(), "problem");
@@ -77,7 +69,6 @@ describe("project build/start behavior", () => {
       .stub(projectLaunch, "launchFromBuild")
       .rejects(new BuildModuleSetChangedError(["api"]));
 
-    stubProjectSpinners();
     collectStderr();
     sinon.stub(cliUi, "info");
     const errorStub = sinon.stub(getProcessUi(), "problem");

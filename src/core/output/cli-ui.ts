@@ -1,53 +1,5 @@
-import { getProcessTasks, getProcessUi, type TaskList } from "./tasks";
-import type { CliProblem, TaskHandle } from "./types";
-
-/**
- * A single spinner, drawn as one task of the process task list so log lines
- * and messages never break it, and only printing its final line in CI and
- * pipes.
- */
-export class Spinner {
-  private task?: TaskHandle;
-
-  constructor(
-    private text: string,
-    private readonly tasks: TaskList = getProcessTasks(),
-  ) {}
-
-  start(): Promise<Spinner> {
-    this.task ??= this.tasks.start(this.text);
-    return Promise.resolve(this);
-  }
-
-  update(text: string): Spinner {
-    this.text = text;
-    this.task?.update(text);
-    return this;
-  }
-
-  succeed(text?: string): Promise<void> {
-    return this.finish("success", text);
-  }
-
-  fail(text?: string): Promise<void> {
-    return this.finish("error", text);
-  }
-
-  stop(): Promise<void> {
-    this.task?.dismiss();
-    this.task = undefined;
-    return Promise.resolve();
-  }
-
-  private async finish(
-    level: "success" | "error",
-    text?: string,
-  ): Promise<void> {
-    if (!this.task) return;
-    await this.stop();
-    this.tasks.ui.message(level, text || this.text);
-  }
-}
+import { getProcessUi } from "./tasks";
+import type { CliProblem } from "./types";
 
 export function success(message: string): void {
   getProcessUi().message("success", message);

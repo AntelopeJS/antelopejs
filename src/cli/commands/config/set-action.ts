@@ -17,7 +17,7 @@ function validateSetting(key: string, value: string): ConfigKey {
   if (!isConfigKey(key)) {
     throw invalidConfigKeyError(key);
   }
-  const valueError = invalidConfigValueError(key, value);
+  const valueError = invalidConfigValueError(value);
   if (valueError) {
     throw valueError;
   }
@@ -38,9 +38,7 @@ export async function setConfigValue(
     return;
   }
 
-  if (settingKey === "git") {
-    displayNonDefaultGitWarning(value);
-  }
+  displayNonDefaultGitWarning(value);
   config[settingKey] = value;
   await writeUserConfig(config);
 

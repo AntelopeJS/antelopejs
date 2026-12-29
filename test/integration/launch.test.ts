@@ -3,123 +3,18 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import launch, { ModuleManager } from "../../src";
+import { createConfigVariableGraphProject } from "../helpers/config-variable-project";
 import { createModule, writeProjectConfig } from "../helpers/launch-project";
 
 describe("Launch Function", () => {
   it("boots when a variable consumer serves an interface awaited during construct, so construction does not wait on the variable graph", async () => {
-    const projectFolder = await fs.mkdtemp(
-      path.join(os.tmpdir(), "ajs-config-vars-graph-"),
-    );
+    const projectFolder = await createConfigVariableGraphProject({
+      provideBody: '  return { API_PUBLIC_BASE_URL: "http://127.0.0.1:5010" };',
+      recordEvent:
+        '(event) => require("node:fs").appendFileSync(require("node:path").join(__dirname, "../order.log"), event + ",")',
+    });
     const orderFile = path.join(projectFolder, "order.log");
     try {
-      const ifaceFolder = path.join(projectFolder, "iface-frontend");
-      await fs.mkdir(ifaceFolder, { recursive: true });
-      await fs.writeFile(
-        path.join(ifaceFolder, "package.json"),
-        JSON.stringify({
-          name: "iface-frontend",
-          version: "1.0.0",
-          main: "index.js",
-          antelopeJs: {},
-        }),
-      );
-      await fs.writeFile(
-        path.join(ifaceFolder, "index.js"),
-        `const core = require("@antelopejs/interface-core");
-exports.Frontend = { AddFrontendModule: core.InterfaceFunction() };
-`,
-      );
-
-      const apiPath = path.join(projectFolder, "api");
-      const dmsPath = path.join(projectFolder, "dms");
-      const dmsApiPath = path.join(projectFolder, "dms-api");
-      await createModule(apiPath, "api");
-      await createModule(dmsPath, "dms");
-      await createModule(dmsApiPath, "dms-api");
-
-      await fs.writeFile(
-        path.join(apiPath, "package.json"),
-        JSON.stringify({
-          name: "api",
-          version: "1.0.0",
-          main: "index.js",
-          antelopeJs: { configVars: ["API_PUBLIC_BASE_URL"] },
-        }),
-      );
-      await fs.writeFile(
-        path.join(apiPath, "index.js"),
-        `exports.provide = () => ({ API_PUBLIC_BASE_URL: "http://127.0.0.1:5010" });
-`,
-      );
-
-      await fs.writeFile(
-        path.join(dmsPath, "package.json"),
-        JSON.stringify({
-          name: "dms",
-          version: "1.0.0",
-          main: "index.js",
-          dependencies: { "iface-frontend": "*" },
-          antelopeJs: { implements: ["iface-frontend"] },
-        }),
-      );
-      await fs.writeFile(
-        path.join(dmsPath, "index.js"),
-        `const fs = require("node:fs");
-const core = require("@antelopejs/interface-core");
-const iface = require("iface-frontend");
-exports.construct = (config) => {
-  fs.appendFileSync(${JSON.stringify(orderFile)}, "dms:" + config.apiBaseUrl + ",");
-  core.ImplementInterface(iface.Frontend, {
-    AddFrontendModule: async (name) => {
-      fs.appendFileSync(${JSON.stringify(orderFile)}, "added:" + name + ",");
-    },
-  });
-};
-`,
-      );
-
-      await fs.writeFile(
-        path.join(dmsApiPath, "package.json"),
-        JSON.stringify({
-          name: "dms-api",
-          version: "1.0.0",
-          main: "index.js",
-          dependencies: { "iface-frontend": "*" },
-        }),
-      );
-      await fs.writeFile(
-        path.join(dmsApiPath, "index.js"),
-        `const iface = require("iface-frontend");
-exports.construct = async () => {
-  await iface.Frontend.AddFrontendModule("dms-api");
-};
-`,
-      );
-
-      for (const modulePath of [dmsPath, dmsApiPath]) {
-        await fs.mkdir(path.join(modulePath, "node_modules"), {
-          recursive: true,
-        });
-        await fs.symlink(
-          ifaceFolder,
-          path.join(modulePath, "node_modules", "iface-frontend"),
-        );
-      }
-
-      await writeProjectConfig(projectFolder, {
-        name: "config-vars-graph-project",
-        modules: {
-          api: { source: { type: "local", path: "./api", main: "index.js" } },
-          dms: {
-            source: { type: "local", path: "./dms", main: "index.js" },
-            config: { apiBaseUrl: "${@api.API_PUBLIC_BASE_URL}" },
-          },
-          "dms-api": {
-            source: { type: "local", path: "./dms-api", main: "index.js" },
-          },
-        },
-      });
-
       const manager = await launch(projectFolder);
 
       const order = (await fs.readFile(orderFile, "utf8")).split(",");

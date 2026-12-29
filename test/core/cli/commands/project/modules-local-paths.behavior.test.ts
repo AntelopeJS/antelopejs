@@ -1,4 +1,5 @@
 import { expect } from "chai";
+import path from "node:path";
 import sinon from "sinon";
 
 import { handlers } from "../../../../../src/cli";
@@ -90,9 +91,44 @@ describe("project modules behavior: local-paths", () => {
       });
       expect(rootDirName.startsWith(":")).to.equal(true);
       expect(rootDirConfig).to.have.nested.property("source.path", ".");
+
+      const nestedDir = path.join(tempDir, "sub", "mod");
+      writeJson(path.join(nestedDir, "package.json"), { name: "nested-mod" });
+      const siblingProject = path.join(tempDir, "project-dir");
+      writeJson(path.join(siblingProject, "package.json"), {
+        name: "project-root",
+      });
+      const expectedRelative = path.relative(siblingProject, nestedDir);
+
+      const [parentName, parentConfig] = await localHandler("../sub/mod", {
+        mode: "local",
+        project: siblingProject,
+      });
+      expect(parentName).to.equal("nested-mod");
+      expect(parentConfig).to.have.nested.property(
+        "source.path",
+        expectedRelative,
+      );
+
+      const [parentDirName, parentDirConfig] = await dirHandler("../sub/mod", {
+        mode: "dir",
+        project: siblingProject,
+      });
+      expect(parentDirName).to.equal(`:${nestedDir}`);
+      expect(parentDirConfig).to.have.nested.property(
+        "source.path",
+        expectedRelative,
+      );
     } finally {
       cleanupTempDir(tempDir);
     }
+  });
+});
+
+describe("project modules behavior: local manifest names", () => {
+  afterEach(() => {
+    sinon.restore();
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   async function addLocal(manifest: JsonValue): Promise<unknown[]> {

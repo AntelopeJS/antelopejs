@@ -1,7 +1,8 @@
+import { stripVTControlCharacters } from "node:util";
+
 import { ExecError } from "./command";
 import { CliError } from "./errors";
 import { FAILURE_EXIT_CODE } from "./exit-codes";
-import { stripAnsiCodes } from "./logging-utils";
 import { getProcessUi } from "./tasks";
 import { translateExecError, translateFailure } from "./translations";
 import type { CliProblem, FailureTranslator, Ui } from "./types";
@@ -15,7 +16,7 @@ const COMMAND_OUTPUT_HINT = "Run with --verbose to see the command output.";
 const STACK_TRACE_HINT = "Run with --verbose for the full trace.";
 
 function outputLines(error: ExecError): string[] {
-  return stripAnsiCodes(error.output)
+  return stripVTControlCharacters(error.output)
     .split(LINE_BREAK_PATTERN)
     .map((line) => line.trimEnd())
     .filter((line) => line.trim() !== "");
@@ -30,7 +31,9 @@ function commandOutputTail(error: ExecError): string[] {
 }
 
 function headlineProblem(error: Error): CliProblem {
-  const [headline] = stripAnsiCodes(error.message).split(LINE_BREAK_PATTERN);
+  const [headline] = stripVTControlCharacters(error.message).split(
+    LINE_BREAK_PATTERN,
+  );
   return { title: headline || error.name };
 }
 
@@ -68,7 +71,7 @@ function verboseDetails(chain: unknown[]): string[] {
       ];
     }
     return isTraceable(error)
-      ? stripAnsiCodes(error.stack ?? "").split(LINE_BREAK_PATTERN)
+      ? stripVTControlCharacters(error.stack ?? "").split(LINE_BREAK_PATTERN)
       : [];
   });
 }

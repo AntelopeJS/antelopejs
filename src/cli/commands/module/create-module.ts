@@ -16,12 +16,12 @@ import {
   ExecuteCMD,
   getInstallCommand,
   getProcessPalette,
+  getProcessTasks,
   loadChildProcess,
   info,
   packageJsonWith,
   type PackageManagerName,
   savePackageManagerToPackageJson,
-  Spinner,
   success,
   warning,
   withDependency,
@@ -109,8 +109,7 @@ async function installDependencies(
     return;
   }
   savePackageManagerToPackageJson(packageManager, modulePath);
-  const installSpinner = new Spinner("Installing dependencies");
-  await installSpinner.start();
+  const task = getProcessTasks().start("Installing dependencies");
   try {
     const installCmd = await getInstallCommand(
       modulePath,
@@ -119,23 +118,22 @@ async function installDependencies(
       "update",
     );
     await ExecuteCMD(installCmd, { cwd: modulePath });
-    await installSpinner.succeed("Dependencies installed");
+    task.succeed("Dependencies installed");
   } finally {
-    await installSpinner.stop();
+    task.dismiss();
   }
 }
 
 async function initializeGitRepository(modulePath: string): Promise<void> {
-  const gitInitSpinner = new Spinner("Initializing git repository");
-  await gitInitSpinner.start();
+  const task = getProcessTasks().start("Initializing git repository");
   try {
     loadChildProcess().execSync("git init", {
       cwd: modulePath,
       stdio: "ignore",
     });
-    await gitInitSpinner.succeed("Git repository initialized");
+    task.succeed("Git repository initialized");
   } catch (gitErr) {
-    await gitInitSpinner.fail("Failed to initialize git repository");
+    task.fail("Failed to initialize git repository");
     warning(
       "Could not initialize git repository. You can do it manually later.",
     );
@@ -173,15 +171,14 @@ async function syncGuardrails(
   if (!hasGuardrailSyncScript(modulePath)) {
     return;
   }
-  const syncSpinner = new Spinner("Syncing the project guardrails");
-  await syncSpinner.start();
+  const task = getProcessTasks().start("Syncing the project guardrails");
   try {
     await ExecuteCMD(`${packageManager} run ${SYNC_SCRIPT}`, {
       cwd: modulePath,
     });
-    await syncSpinner.succeed("Project guardrails synced");
+    task.succeed("Project guardrails synced");
   } catch (error) {
-    await syncSpinner.fail("Could not sync the project guardrails");
+    task.fail("Could not sync the project guardrails");
     warning(
       `Run \`${packageManager} run ${SYNC_SCRIPT}\` in the project to write the files antelopejs-sync manages (${error instanceof Error ? error.message : String(error)})`,
     );
@@ -192,15 +189,14 @@ async function populateModule(
   modulePath: string,
   answers: ModuleInitAnswers,
 ): Promise<void> {
-  const copySpinner = new Spinner(`Creating module from template`);
-  await copySpinner.start();
+  const task = getProcessTasks().start("Creating module from template");
   try {
     await copyTemplate(answers.template, modulePath);
-    await copySpinner.succeed(
+    task.succeed(
       `Module created successfully at ${getProcessPalette().dim(modulePath)}`,
     );
   } finally {
-    await copySpinner.stop();
+    task.dismiss();
   }
   addInterfaceDependencies(modulePath, answers.interfaces);
   await installDependencies(

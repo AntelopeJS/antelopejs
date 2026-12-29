@@ -8,13 +8,13 @@ import {
   DEFAULT_PACKAGE_MANAGER,
   displayPath,
   getProcessPalette,
+  getProcessTasks,
   getProcessUi,
   missingFlags,
   PACKAGE_MANAGER_NAMES,
   type PackageManagerName,
   type Prompter,
   runTask,
-  Spinner,
   translateFailure,
   USAGE_EXIT_CODE,
 } from "../../../core/output";
@@ -126,12 +126,11 @@ async function ensureDirectoryUsable(
   isFromProject: boolean,
 ): Promise<void> {
   const palette = getProcessPalette();
-  const dirSpinner = new Spinner(
+  const task = getProcessTasks().start(
     `Checking directory ${palette.dim(modulePath)}`,
   );
-  await dirSpinner.start();
   if (isDirectoryOccupied(target)) {
-    await dirSpinner.stop();
+    task.dismiss();
     const usage = isFromProject
       ? `${PROJECT_INIT_COMMAND} <project>`
       : `${MODULE_INIT_COMMAND} <path>`;
@@ -140,7 +139,7 @@ async function ensureDirectoryUsable(
       fixes: [`Pass an empty or new directory: ${usage}`],
     });
   }
-  await dirSpinner.succeed(`Directory is valid`);
+  task.succeed("Directory is valid");
 }
 
 async function askTemplate(
@@ -172,20 +171,22 @@ async function askTemplate(
   return template;
 }
 
-async function loadInterfaceCatalog(
+function loadInterfaceCatalog(
   git: string,
   manifest: GitManifest,
 ): Promise<InterfaceCatalog> {
-  const interfaceSpinner = new Spinner("Loading available interfaces");
-  await interfaceSpinner.start();
-  const catalog = await loadInterfacesFromGit(
-    git,
-    requireCatalogMember(manifest, "starredInterfaces", git),
+  return runTask(
+    "Loading available interfaces",
+    () =>
+      loadInterfacesFromGit(
+        git,
+        requireCatalogMember(manifest, "starredInterfaces", git),
+      ),
+    {
+      done: (catalog) =>
+        `Found ${Object.keys(catalog).length} available interfaces`,
+    },
   );
-  await interfaceSpinner.succeed(
-    `Found ${Object.keys(catalog).length} available interfaces`,
-  );
-  return catalog;
 }
 
 async function askInterfaces(

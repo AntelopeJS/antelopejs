@@ -1,7 +1,7 @@
 import { isAbsolute, relative, sep } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { createColors } from "picocolors";
 
-import { stripAnsi } from "./logging-utils";
 import { textWidth } from "./text-width";
 import type { Palette } from "./types";
 
@@ -14,16 +14,7 @@ const WORD_SEPARATOR = " ";
 const UNBREAKABLE_SPACE = "\u00a0";
 
 export function createPalette(hasColor: boolean): Palette {
-  const colors = createColors(hasColor);
-  return {
-    green: colors.green,
-    red: colors.red,
-    yellow: colors.yellow,
-    blue: colors.blue,
-    cyan: colors.cyan,
-    dim: colors.dim,
-    bold: colors.bold,
-  };
+  return createColors(hasColor);
 }
 
 /**
@@ -64,7 +55,7 @@ export function formatDuration(durationMs: number): string {
 
 /** The columns `text` takes on a terminal, without its colors: a wide character, such as a Chinese one or an emoji, takes two. */
 export function visibleWidth(text: string): number {
-  return textWidth(stripAnsi(text));
+  return textWidth(stripVTControlCharacters(text));
 }
 
 /** The start of `text` that fits in `width` columns, cut between characters. */
@@ -94,7 +85,7 @@ export function truncate(
     return text;
   }
   const kept = Math.max(0, width - visibleWidth(ellipsis));
-  return `${fitting(stripAnsi(text), kept)}${ellipsis}`;
+  return `${fitting(stripVTControlCharacters(text), kept)}${ellipsis}`;
 }
 
 /** `text` with its spaces kept on one line by {@link wrapText}. */

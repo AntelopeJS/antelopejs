@@ -415,9 +415,7 @@ handlers.set("git", async (module) => {
 });
 
 handlers.set("local", async (module, options) => {
-  const resolvedModulePath = path.isAbsolute(module)
-    ? path.resolve(module)
-    : path.resolve(path.join(options.project, module));
+  const resolvedModulePath = path.resolve(options.project, module);
 
   ensure(
     (await stat(resolvedModulePath)).isDirectory(),
@@ -451,9 +449,7 @@ handlers.set("local", async (module, options) => {
 });
 
 handlers.set("dir", async (module, options) => {
-  const resolvedFolderPath = path.isAbsolute(module)
-    ? path.resolve(module)
-    : path.resolve(path.join(options.project, module));
+  const resolvedFolderPath = path.resolve(options.project, module);
   ensure(
     (await stat(resolvedFolderPath)).isDirectory(),
     `Path '${module}' is not a directory`,

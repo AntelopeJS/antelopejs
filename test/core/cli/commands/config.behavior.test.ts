@@ -200,6 +200,40 @@ describe("config set behavior", () => {
     expect(readStub.called).to.equal(false);
   });
 
+  it("rejects an empty git repository URL with a usage error", async () => {
+    const readStub = sinon.stub(common, "readUserConfig");
+
+    const cliError = await captureCliError(() =>
+      cmdSet().parseAsync(["node", "test", "git", ""]),
+    );
+
+    expect(cliError.problem).to.deep.equal({
+      title: "Invalid git repository URL ''",
+      reason:
+        "Expected an https or ssh URL, an scp-like address (git@host:org/repo.git) or an absolute path.",
+      fixes: [
+        "Pass a valid value, e.g. ajs config set git https://github.com/acme/interfaces.git",
+      ],
+      exitCode: USAGE_EXIT_CODE,
+    });
+    expect(cliError.exitCode).to.equal(USAGE_EXIT_CODE);
+    expect(readStub.called).to.equal(false);
+  });
+
+  it("shows not set as previous value when setting git from empty", async () => {
+    stubUserConfig({ git: "" });
+    const writeStub = sinon.stub(common, "writeUserConfig").resolves();
+    sinon.stub(common, "displayNonDefaultGitWarning").returns();
+    const feedback = collectStderr();
+
+    await cmdSet().parseAsync(["node", "test", "git", CUSTOM_REPOSITORY]);
+
+    expect(writeStub.calledOnce).to.equal(true);
+    expect(feedback()).to.equal(
+      `${levels.success} Set git to ${CUSTOM_REPOSITORY}\n  Previous value: not set\n`,
+    );
+  });
+
   it("says the value is already set without writing or warning", async () => {
     stubUserConfig({ git: CUSTOM_REPOSITORY });
     const writeStub = sinon.stub(common, "writeUserConfig").resolves();

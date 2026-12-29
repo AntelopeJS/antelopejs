@@ -124,7 +124,9 @@ describe("module init behavior: initialization flow", () => {
     expect(caught.name).to.equal("CancelledError");
     expect(stubs.copy.called).to.equal(false);
     expect(stubs.exec.called).to.equal(false);
-    expect(stubs.spinnerFail.called).to.equal(false);
+    expect(stubs.output()).to.not.include(
+      "Failed to initialize git repository",
+    );
   });
 
   it("runs without a terminal when every answer is a flag", async () => {
@@ -300,7 +302,7 @@ describe("module init behavior: directory and git errors", () => {
 
     await moduleInitCommand(moduleDir(), {});
 
-    expect(stubs.spinnerFail.called).to.equal(true);
+    expect(stubs.output()).to.include("Failed to initialize git repository");
     expect(
       stubs.warning.calledWithMatch("Could not initialize git repository"),
     ).to.equal(true);
@@ -318,7 +320,8 @@ describe("module init behavior: unreachable template repository", () => {
     });
 
     const lines = stubs.output().split("\n");
-    expect(lines[0]).to.equal(
+    expect(lines[0]).to.equal(`${levels.success} Directory is valid`);
+    expect(lines[1]).to.equal(
       `${levels.error} Could not fetch templates from ${common.DEFAULT_GIT_REPO}`,
     );
     expect(

@@ -60,10 +60,6 @@ function stubInit(): InitStubs {
   const add = sinon
     .stub(projectModulesAddModule, "addModules")
     .resolves({ added: [], skipped: [], failed: [] });
-  sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-  sinon.stub(cliUi.Spinner.prototype, "succeed").resolves();
-  sinon.stub(cliUi.Spinner.prototype, "fail").resolves();
-  sinon.stub(cliUi.Spinner.prototype, "update").resolves();
   const feedback = collectStderr();
   sinon.stub(cliUi, "info");
   sinon.stub(cliUi, "warning");
@@ -101,7 +97,7 @@ function useProjectDir() {
 
   beforeEach(() => {
     dirs.tempRoot = makeTempDir();
-    dirs.projectDir = `${dirs.tempRoot}/my-project`;
+    dirs.projectDir = path.join(dirs.tempRoot, "my-project");
   });
 
   afterEach(() => {
@@ -438,6 +434,7 @@ describe("project init behavior: non-interactive flags and failures", () => {
 
     expect(stubs.feedback()).to.equal(
       [
+        `${levels.success} Project path ${dirs.projectDir} is available`,
         `${levels.error} Could not fetch templates`,
         "  The repository does not exist.",
         `  ${levels.hint} Or go back to the default repository: ajs config reset`,

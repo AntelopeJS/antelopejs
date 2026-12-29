@@ -92,7 +92,6 @@ describe("unknown --env", () => {
     );
     sinon.stub(logging, "setupAntelopeProjectLogging");
     sinon.stub(versionCheck, "startUpdateCheck").returns(undefined);
-    sinon.stub(cliUi.Spinner.prototype, "start").resolves();
     sinon.stub(cliUi, "error");
     sinon.stub(cliUi, "info");
     log = sinon.stub(console, "log");
@@ -175,8 +174,6 @@ describe("--env without declared environments", () => {
     await writeConfig(projectDir, { name: "acme-shop" });
     sinon.stub(logging, "setupAntelopeProjectLogging");
     sinon.stub(versionCheck, "startUpdateCheck").returns(undefined);
-    sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-    sinon.stub(cliUi.Spinner.prototype, "succeed").resolves();
     sinon.stub(cliUi, "info");
     sinon.stub(console, "log");
     sinon.stub(process.stderr, "write").returns(true);

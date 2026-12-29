@@ -6,7 +6,6 @@ import {
   isTerminalOutput,
   serializeLogValue,
   stripAnsi,
-  stripAnsiCodes,
 } from "../../../src/core/output";
 
 interface SelfReferencing {
@@ -55,18 +54,6 @@ function setTTY(stdout: boolean, stderr: boolean, columns?: number) {
   };
 }
 
-describe("stripAnsiCodes", () => {
-  it("should remove ANSI color codes", () => {
-    const colored = "\u001b[31mred\u001b[0m";
-    expect(stripAnsiCodes(colored)).to.equal("red");
-  });
-
-  it("keeps escape sequences that are not color codes", () => {
-    const erased = "\u001b[2Kline\u001b[1A";
-    expect(stripAnsiCodes(erased)).to.equal(erased);
-  });
-});
-
 describe("isTerminalOutput", () => {
   it("reflects stdout and stderr tty flags", () => {
     const restoreTrue = setTTY(true, true);
@@ -89,6 +76,13 @@ describe("stripAnsi", () => {
   it("removes mixed terminal sequences", () => {
     const text = "\u001b[31mred\u001b[0m\u001b]0;title\u0007";
     expect(stripAnsi(text)).to.equal("red");
+  });
+
+  it("leaves plain text untouched and strips nested color sequences", () => {
+    expect(stripAnsi("plain text")).to.equal("plain text");
+    expect(stripAnsi("\u001b[1;32mbold green\u001b[0m end")).to.equal(
+      "bold green end",
+    );
   });
 });
 

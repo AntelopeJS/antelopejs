@@ -52,7 +52,6 @@ export interface ModuleInitStubs {
   getInstallCommand: sinon.SinonStub;
   exec: sinon.SinonStub;
   gitInit: sinon.SinonStub;
-  spinnerFail: sinon.SinonStub;
   success: sinon.SinonStub;
   warning: sinon.SinonStub;
   output(): string;
@@ -89,9 +88,6 @@ export function stubModuleInit(
     .stub(command, "ExecuteCMD")
     .resolves({ code: 0, stdout: "", stderr: "" });
   const gitInit = sinon.stub(childProcess, "execSync");
-  sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-  sinon.stub(cliUi.Spinner.prototype, "succeed").resolves();
-  const spinnerFail = sinon.stub(cliUi.Spinner.prototype, "fail").resolves();
   const output = collectStderr();
   sinon.stub(cliUi, "info");
   const success = sinon.stub(cliUi, "success");
@@ -105,7 +101,6 @@ export function stubModuleInit(
     getInstallCommand,
     exec,
     gitInit,
-    spinnerFail,
     success,
     warning,
     output,

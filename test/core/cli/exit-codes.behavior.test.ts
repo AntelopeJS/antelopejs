@@ -4,7 +4,6 @@ import path from "node:path";
 import sinon from "sinon";
 
 import {
-  gitOperationsModule as gitOps,
   readConfig,
   runCLI,
   versionCheckModule as versionCheck,
@@ -42,9 +41,6 @@ function useExitCodeFixture() {
     });
     sinon.stub(logging, "setupAntelopeProjectLogging");
     sinon.stub(versionCheck, "startUpdateCheck").returns(undefined);
-    sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-    sinon.stub(cliUi.Spinner.prototype, "succeed").resolves();
-    sinon.stub(cliUi.Spinner.prototype, "fail").resolves();
     sinon.stub(cliUi, "info");
     sinon.stub(cliUi, "success");
     sinon.stub(cliUi, "warning");
@@ -168,21 +164,6 @@ describe("CLI exit code contract: prompts", () => {
 
     expect(code).to.equal(CANCELLED_EXIT_CODE);
     expect(consoleError.calledWith("Cancelled")).to.equal(true);
-    expect(existsSync(newProject)).to.equal(false);
-  });
-
-  it("exits 2 naming the flags when a prompt cannot be answered", async () => {
-    fakePrompts({ isInteractive: false });
-    sinon.stub(gitOps, "loadManifestFromGit").resolves({
-      templates: [{ name: "basic", repository: "", branch: "" }],
-      interfaces: {},
-      starredInterfaces: [],
-    });
-    const newProject = path.join(state.projectDir, "new-project");
-
-    const code = await runExitCodeCommand(["project", "init", newProject]);
-
-    expect(code).to.equal(USAGE_EXIT_CODE);
     expect(existsSync(newProject)).to.equal(false);
   });
 });

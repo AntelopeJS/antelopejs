@@ -2,7 +2,11 @@ import { expect } from "chai";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { MissingPackageError, Module } from "../../src/core/modules";
+import {
+  findMissingPackage,
+  MissingPackageError,
+  Module,
+} from "../../src/core/modules";
 import { manifestFixture } from "../helpers/module-fixtures";
 import { cleanupTempDir, makeTempDir } from "../helpers/temp";
 
@@ -208,5 +212,36 @@ describe("Module load failures that keep Node's error", () => {
 
     expect(failure).not.to.be.instanceOf(MissingPackageError);
     expect(String(failure)).to.contain("Cannot find module 'ajs-shared-lib'");
+  });
+
+  it("treats a hoisted package.json with no JS entry as installed and reports an uninstalled builtin-named dependency", () => {
+    const hoistedRoot = path.join(folder, "node_modules", "ajs-types-only");
+    mkdirSync(hoistedRoot, { recursive: true });
+    writeFileSync(
+      path.join(hoistedRoot, "package.json"),
+      JSON.stringify({ name: "ajs-types-only", version: "1.0.0" }),
+    );
+    const notFound = Object.assign(
+      new Error("Cannot find module 'ajs-types-only'"),
+      { code: "MODULE_NOT_FOUND" },
+    );
+    const manifest = {
+      name: "missing-consumer",
+      folder: moduleFolder,
+      manifest: {
+        name: "missing-consumer",
+        dependencies: { "ajs-types-only": "^1.0.0", events: "^3.0.0" },
+      },
+    };
+
+    expect(findMissingPackage(manifest, notFound)).to.equal(undefined);
+
+    const eventsNotFound = Object.assign(
+      new Error("Cannot find module 'events'"),
+      { code: "MODULE_NOT_FOUND" },
+    );
+    expect(findMissingPackage(manifest, eventsNotFound)).to.include({
+      packageName: "events",
+    });
   });
 });

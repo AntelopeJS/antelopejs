@@ -10,10 +10,8 @@ import {
   resolveProjectContext,
   validateProjectExists,
 } from "../../../../../src/cli";
-import {
-  cliUiModule as cliUi,
-  getProcessUi,
-} from "../../../../../src/core/output";
+import { getProcessTasks, getProcessUi } from "../../../../../src/core/output";
+import { collectStderr } from "../../../../helpers/capture-output";
 import {
   captureCliError,
   expectProjectNotFound,
@@ -148,31 +146,8 @@ describe("project command context", () => {
 describe("project command lookup", () => {
   useProjectFolder();
 
-  it("reports the project found behind a spinner", async () => {
-    sinon.stub(common, "readConfig").resolves({ name: "" });
-    sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-    const succeedStub = sinon.stub(cliUi.Spinner.prototype, "succeed");
-
-    const context = await findProject("/tmp/project");
-
-    expect(context.environment).to.equal("default");
-    expect(String(succeedStub.firstCall.args[0])).to.include("unnamed");
-  });
-
-  it("stops the spinner when the lookup fails", async () => {
-    sinon.stub(common, "readConfig").resolves(undefined);
-    sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-    const stopStub = sinon.stub(cliUi.Spinner.prototype, "stop").resolves();
-
-    await captureCliError(() => findProject("/tmp/project"));
-
-    expect(stopStub.calledOnce).to.equal(true);
-  });
-
   it("reports a missing project once and returns false", async () => {
     sinon.stub(common, "readConfig").resolves(undefined);
-    sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-    sinon.stub(cliUi.Spinner.prototype, "stop").resolves();
     const problemStub = sinon.stub(getProcessUi(), "problem");
 
     const hasProject = await validateProjectExists("/tmp/project");
@@ -187,8 +162,6 @@ describe("project command lookup", () => {
 
   it("propagates unexpected failures", async () => {
     sinon.stub(common, "readConfig").rejects(new Error("syntax error"));
-    sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-    sinon.stub(cliUi.Spinner.prototype, "stop").resolves();
 
     let caught: unknown;
     try {
@@ -199,5 +172,20 @@ describe("project command lookup", () => {
 
     expectInstanceOf(caught, Error);
     expect(caught.message).to.equal("syntax error");
+  });
+
+  it("writes the found project status to stderr and leaves no running tasks on failure", async () => {
+    const readStub = sinon.stub(common, "readConfig").resolves({ name: "" });
+    const feedback = collectStderr();
+
+    const context = await findProject("/tmp/project");
+
+    expect(context.environment).to.equal("default");
+    expect(feedback()).to.include("Found project: unnamed");
+    expect(getProcessTasks().hasRunningTasks()).to.equal(false);
+
+    readStub.resolves(undefined);
+    await captureCliError(() => findProject("/tmp/project"));
+    expect(getProcessTasks().hasRunningTasks()).to.equal(false);
   });
 });

@@ -162,21 +162,19 @@ async function analyzeConfig(
     )
   ).flat();
 
-  try {
-    const coreRoot = path.resolve(__dirname, "../../../../..");
-    const coreSource = {
-      type: "local",
-      path: coreRoot,
-      id: CORE_MODULE_ID,
-    } satisfies ModuleSourceLocal;
-    const coreManifest = await ModuleManifest.create(
-      coreRoot,
-      coreSource,
-      CORE_MODULE_ID,
-      fs,
-    );
-    manifests.push(coreManifest);
-  } catch {}
+  const coreRoot = path.resolve(__dirname, "../../../../..");
+  const coreSource = {
+    type: "local",
+    path: coreRoot,
+    id: CORE_MODULE_ID,
+  } satisfies ModuleSourceLocal;
+  const coreManifest = await ModuleManifest.create(
+    coreRoot,
+    coreSource,
+    CORE_MODULE_ID,
+    fs,
+  );
+  manifests.push(coreManifest);
 
   const providers = manifests.map((m) => ({
     name: m.manifest.name,

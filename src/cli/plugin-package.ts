@@ -16,7 +16,6 @@ import {
 
 const PACKAGE_JSON = "package.json";
 const NODE_MODULES = "node_modules";
-const MAX_LOOKUP_DEPTH = 12;
 
 export interface PluginPackageReader {
   realpath(target: string): Promise<string>;
@@ -124,7 +123,7 @@ async function readPackageFromBinary(
 ): Promise<PluginPackage | undefined> {
   let directory = dirname(await resolveRealPath(executablePath, reader));
 
-  for (let depth = 0; depth < MAX_LOOKUP_DEPTH; depth += 1) {
+  while (true) {
     const packageJson = await readPackageFromDirectory(
       packageName,
       directory,
@@ -139,7 +138,6 @@ async function readPackageFromBinary(
     }
     directory = parent;
   }
-  return undefined;
 }
 
 /**

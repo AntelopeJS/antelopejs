@@ -20,6 +20,7 @@ interface PackageJson {
   name?: string;
   version?: string;
   antelopeJs?: ResolvedPackage["antelopeJs"];
+  declaresExports: boolean;
 }
 
 const RESOLVER_FILE = "__antelope_resolver__.js";
@@ -256,6 +257,7 @@ function parsePackageJson(text: string): PackageJson | undefined {
     name: isString(parsed.name) ? parsed.name : undefined,
     version: readVersion(parsed),
     antelopeJs: readAntelopeJs(parsed),
+    declaresExports: parsed.exports !== undefined && parsed.exports !== null,
   };
 }
 
@@ -314,30 +316,6 @@ function requireFrom(folder: string): NodeJS.Require {
   return createRequire(path.join(path.resolve(folder), RESOLVER_FILE));
 }
 
-interface ResolutionManifest {
-  name: unknown;
-  declaresExports: boolean;
-}
-
-function readResolutionManifest(
-  packageRoot: string,
-): ResolutionManifest | undefined {
-  try {
-    const parsed: unknown = JSON.parse(
-      readFileSync(path.join(packageRoot, "package.json"), "utf8"),
-    );
-    return isObject(parsed)
-      ? {
-          name: parsed.name,
-          declaresExports:
-            parsed.exports !== undefined && parsed.exports !== null,
-        }
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * Whether the loader resolves `packageName` from `folder` by self-reference:
  * the nearest package.json above `folder`, short of a `node_modules` folder,
@@ -348,7 +326,7 @@ function resolvesBySelfReference(folder: string, packageName: string): boolean {
   let current = path.resolve(folder);
   while (path.basename(current) !== "node_modules") {
     if (existsSync(path.join(current, "package.json"))) {
-      const manifest = readResolutionManifest(current);
+      const manifest = readPackageJson(current);
       return (
         manifest === undefined ||
         (manifest.name === packageName && manifest.declaresExports)
@@ -391,7 +369,7 @@ function resolveCurrentEntry(packageName: string, fromFolder: string): string {
   }
   const root = realpathSync(folder);
   return requireFrom(root).resolve(
-    readResolutionManifest(root)?.declaresExports ? packageName : root,
+    readPackageJson(root)?.declaresExports ? packageName : root,
   );
 }
 

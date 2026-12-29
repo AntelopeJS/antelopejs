@@ -1,4 +1,5 @@
 import { expect } from "chai";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import sinon from "sinon";
 
@@ -11,7 +12,8 @@ import {
   createMemoryUi,
   type MemoryUi,
 } from "../../../../../helpers/memory-ui";
-import { loadedConfig } from "../../../fixtures";
+import { cleanupTempDir, makeTempDir } from "../../../../../helpers/temp";
+import { loadedConfig, rejectionOf } from "../../../fixtures";
 import { UNSET_EXIT_CODE } from "../../../../../helpers/exit-code";
 
 const PROJECT_ARGS = ["node", "test", "--project", "/tmp/project"];
@@ -36,27 +38,10 @@ const MIXED_MODULES = {
   },
   localModule: { source: { type: "local", path: "modules/local" } },
   folderModule: { source: { type: "local-folder", path: "modules" } },
-  unknownObject: { source: { path: "/tmp/no-type" } },
-  unknownString: { source: "bad-source" },
-  noSource: {},
-};
-
-const PROTOTYPE_NAMED_SOURCES = {
-  asConstructor: { source: { type: "constructor", path: "modules/a" } },
-  asToString: { source: { type: "toString", path: "modules/b" } },
-  asProto: { source: { type: "__proto__", path: "modules/c" } },
-};
-
-const INCOMPLETE_SOURCES = {
-  noVersion: { source: { type: "package", package: "@scope/pkg" } },
-  noRemote: { source: { type: "git" } },
-  noPath: { source: { type: "local" } },
 };
 
 type ModuleListFixture =
   | (typeof MIXED_MODULES)[keyof typeof MIXED_MODULES]
-  | (typeof INCOMPLETE_SOURCES)[keyof typeof INCOMPLETE_SOURCES]
-  | (typeof PROTOTYPE_NAMED_SOURCES)[keyof typeof PROTOTYPE_NAMED_SOURCES]
   | { source: { type: string; remote: string; branch?: string } };
 
 function stubProject(
@@ -114,52 +99,21 @@ describe("project modules list behavior", () => {
       "bareGit\tgit\thttps://github.com/org/bare.git",
       "localModule\tlocal\tmodules/local",
       "folderModule\tfolder\tmodules",
-      'unknownObject\tunknown\t{"path":"/tmp/no-type"}',
-      'unknownString\tunknown\t"bad-source"',
-      "noSource\tunknown\t-",
       "",
     ]);
-    expect(feedback.text).to.equal("ℹ 9 modules in test-project (staging)\n");
+    expect(feedback.text).to.equal("ℹ 6 modules in test-project (staging)\n");
   });
 
-  it("hides the credentials of a git remote, and of a source it cannot read", async () => {
+  it("hides the credentials of a git remote", async () => {
     const remote = "https://bot:hunter2@git.example.com/org/repo.git";
     stubProject({
       billing: { source: { type: "git", remote, branch: "main" } },
-      broken: { source: { type: "gti", remote } },
     });
 
     const { result } = await runList([]);
 
     expect(result.text.split("\n")).to.deep.equal([
       "billing\tgit\thttps://***@git.example.com/org/repo.git branch main",
-      'broken\tunknown\t{"type":"gti","remote":"https://***@git.example.com/org/repo.git"}',
-      "",
-    ]);
-  });
-
-  it("lists a source whose type is named like an Object.prototype member as unknown", async () => {
-    stubProject(PROTOTYPE_NAMED_SOURCES);
-
-    const { result } = await runList([]);
-
-    expect(result.text.split("\n")).to.deep.equal([
-      'asConstructor\tunknown\t{"type":"constructor","path":"modules/a"}',
-      'asToString\tunknown\t{"type":"toString","path":"modules/b"}',
-      'asProto\tunknown\t{"type":"__proto__","path":"modules/c"}',
-      "",
-    ]);
-  });
-
-  it("lists a source missing a field its type requires as unknown", async () => {
-    stubProject(INCOMPLETE_SOURCES);
-
-    const { result } = await runList([]);
-
-    expect(result.text.split("\n")).to.deep.equal([
-      'noVersion\tunknown\t{"type":"package","package":"@scope/pkg"}',
-      'noRemote\tunknown\t{"type":"git"}',
-      'noPath\tunknown\t{"type":"local"}',
       "",
     ]);
   });
@@ -196,4 +150,35 @@ describe("project modules list behavior", () => {
     expect(JSON.parse(result.text)).to.deep.equal([]);
     expect(feedback.text).to.equal("");
   });
+
+  for (const [label, source] of [
+    ["a package without version", { type: "package", package: "@scope/pkg" }],
+    ["a prototype-named type", { type: "constructor", path: "modules/a" }],
+    ["a git source without remote", { type: "git" }],
+  ] as const) {
+    it(`rejects ${label} through ConfigLoader before listing`, async () => {
+      const projectDir = makeTempDir("ajs-list-invalid-");
+      try {
+        writeFileSync(
+          path.join(projectDir, "antelope.config.ts"),
+          `export default ${JSON.stringify({ name: "bad", modules: { broken: { source } } })};\n`,
+        );
+        const memory = createMemoryUi();
+
+        const error = await rejectionOf(
+          cmdList(memory.ui).parseAsync([
+            "node",
+            "test",
+            "--project",
+            projectDir,
+          ]),
+        );
+
+        expect(error).to.be.instanceOf(Error);
+        expect(memory.result.text).to.equal("");
+      } finally {
+        cleanupTempDir(projectDir);
+      }
+    });
+  }
 });

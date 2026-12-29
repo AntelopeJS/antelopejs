@@ -297,3 +297,57 @@ describe("project modules install behavior: runs a local module's install comman
     ).to.deep.equal([["consumer", "0.1.0"]]);
   });
 });
+
+describe("project modules install behavior: core manifest", function () {
+  this.timeout(30000);
+  let projectFolder = "";
+  let output: ReturnType<typeof stubTaskOutput>;
+
+  beforeEach(() => {
+    projectFolder = makeTempDir("ajs-install-core-");
+    sinon
+      .stub(common, "readUserConfig")
+      .resolves({ git: common.DEFAULT_GIT_REPO });
+    sinon.stub(gitOps, "loadManifestFromGit").resolves({
+      interfaces: {},
+      starredInterfaces: [],
+      templates: [],
+    });
+    output = stubTaskOutput();
+  });
+
+  afterEach(() => {
+    sinon.restore();
+    cleanupTempDir(projectFolder);
+  });
+
+  it("counts @antelopejs/interface-core as implemented by the core manifest", async () => {
+    writeJson(path.join(projectFolder, "app", "package.json"), {
+      name: "app",
+      version: "1.0.0",
+      main: "index.js",
+      dependencies: { "@antelopejs/interface-core": "^0.5.0" },
+    });
+    writeJson(
+      path.join(
+        projectFolder,
+        "app",
+        "node_modules",
+        "@antelopejs",
+        "interface-core",
+        "package.json",
+      ),
+      { name: "@antelopejs/interface-core", version: "0.5.6" },
+    );
+    await common.writeConfig(projectFolder, {
+      name: "proj",
+      modules: { app: { source: { type: "local", path: "./app" } } },
+    });
+
+    await cmdInstall().parseAsync(["node", "test", "--project", projectFolder]);
+
+    expect(output.summary.firstCall.args[0]).to.deep.include({
+      headline: "All interfaces are implemented",
+    });
+  });
+});

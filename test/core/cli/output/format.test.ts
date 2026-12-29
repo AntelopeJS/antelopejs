@@ -72,10 +72,25 @@ describe("output format", () => {
 
   it("paints nothing when colors are off", () => {
     const palette = createPalette(false);
+    const names = [
+      "green",
+      "red",
+      "yellow",
+      "blue",
+      "cyan",
+      "dim",
+      "bold",
+    ] as const;
 
-    expect(Object.values(palette).map((paint) => paint("text"))).to.deep.equal(
-      Array(Object.keys(palette).length).fill("text"),
+    expect(names.map((name) => palette[name]("text"))).to.deep.equal(
+      names.map(() => "text"),
     );
+
+    const colored = createPalette(true);
+    for (const name of names) {
+      expect(colored[name]("text")).to.include("text");
+      expect(colored[name]("text")).to.not.equal("text");
+    }
   });
 
   it("shows paths relative to the working directory when inside it", () => {

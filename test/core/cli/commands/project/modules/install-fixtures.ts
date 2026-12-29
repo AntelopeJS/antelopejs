@@ -17,7 +17,6 @@ import { interfaceRangesModule } from "../../../../../../src/core/build";
 import { DownloaderRegistry } from "../../../../../../src/core/downloaders";
 import {
   ModuleCache,
-  ModuleManifest,
   type RelockBump,
 } from "../../../../../../src/core/modules";
 import {
@@ -171,7 +170,6 @@ export function installFixture() {
     sinon
       .stub(DownloaderRegistry.prototype, "getLoaderIdentifier")
       .callsFake((source: any) => `pkg:${source.package}`);
-    sinon.stub(ModuleManifest, "create").rejects(new Error("skip core"));
     const interfacesLoad = sinon
       .stub(gitOps, "loadInterfacesFromGit")
       .resolves(interfaceInfos(Object.values(catalog), modules));
@@ -232,7 +230,6 @@ export function stubEnvironments(
   });
   const loadStub = stubLoadedConfig();
   sinon.stub(ModuleCache.prototype, "load").resolves();
-  sinon.stub(ModuleManifest, "create").rejects(new Error("skip core"));
   const output = stubTaskOutput();
   sinon.stub(cliUi, "info");
   sinon.stub(cliUi, "warning");
