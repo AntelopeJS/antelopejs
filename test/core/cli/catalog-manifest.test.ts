@@ -6,6 +6,7 @@ import sinon from "sinon";
 import { gitOperationsModule as gitOps } from "../../../src/cli";
 import {
   commandModule as command,
+  ExecError,
   remoteFolderName,
 } from "../../../src/core/output";
 import { rejectionOf } from "./fixtures";
@@ -81,6 +82,33 @@ describe("catalog manifests read from a git catalog", () => {
 
     expect(await rejectionOf(gitOps.loadManifestFromGit(GIT_URL))).to.equal(
       cloneError,
+    );
+  });
+
+  it("re-clones when updating an incomplete cache fails and propagates a sparse-checkout ExecError", async () => {
+    const sparseError = new ExecError({
+      command: "git sparse-checkout add manifest.json --skip-checks",
+      stdout: "",
+      stderr: "sparse failed",
+      code: 1,
+    });
+    executeFileStub.callsFake(async (_file: string, args: string[]) => {
+      if (args.includes("fetch")) {
+        throw new ExecError({
+          command: "git fetch",
+          stdout: "",
+          stderr: "fetch failed",
+          code: 1,
+        });
+      }
+      if (args[0] === "sparse-checkout") {
+        throw sparseError;
+      }
+      return { code: 0, stdout: "", stderr: "" };
+    });
+
+    expect(await rejectionOf(gitOps.loadManifestFromGit(GIT_URL))).to.equal(
+      sparseError,
     );
   });
 

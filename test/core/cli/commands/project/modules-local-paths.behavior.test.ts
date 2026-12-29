@@ -90,9 +90,38 @@ describe("project modules behavior: local-paths", () => {
       });
       expect(rootDirName.startsWith(":")).to.equal(true);
       expect(rootDirConfig).to.have.nested.property("source.path", ".");
+
+      const nestedDir = `${tempDir}/sub/mod`;
+      writeJson(`${nestedDir}/package.json`, { name: "nested-mod" });
+      const siblingProject = `${tempDir}/project-dir`;
+      writeJson(`${siblingProject}/package.json`, { name: "project-root" });
+
+      const [parentName, parentConfig] = await localHandler("../sub/mod", {
+        mode: "local",
+        project: siblingProject,
+      });
+      expect(parentName).to.equal("nested-mod");
+      expect(parentConfig).to.have.nested.property("source.path", "../sub/mod");
+
+      const [parentDirName, parentDirConfig] = await dirHandler("../sub/mod", {
+        mode: "dir",
+        project: siblingProject,
+      });
+      expect(parentDirName).to.equal(`:${nestedDir}`);
+      expect(parentDirConfig).to.have.nested.property(
+        "source.path",
+        "../sub/mod",
+      );
     } finally {
       cleanupTempDir(tempDir);
     }
+  });
+});
+
+describe("project modules behavior: local manifest names", () => {
+  afterEach(() => {
+    sinon.restore();
+    process.exitCode = UNSET_EXIT_CODE;
   });
 
   async function addLocal(manifest: JsonValue): Promise<unknown[]> {

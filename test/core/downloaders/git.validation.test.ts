@@ -6,7 +6,10 @@ import {
   DownloaderRegistry,
   registerGitDownloader,
 } from "../../../src/core/downloaders";
-import { ModuleCache } from "../../../src/core/modules";
+import {
+  DownloadLockTakenOverError,
+  ModuleCache,
+} from "../../../src/core/modules";
 import {
   ExecError,
   getProcessTasks,
@@ -270,6 +273,38 @@ describe("GitDownloader", () => {
     } finally {
       messageStub.restore();
     }
+  });
+
+  it("propagates DownloadLockTakenOverError from rev-parse directly", async () => {
+    const fs = new InMemoryFileSystem();
+    const cache = new ModuleCache("/cache", fs);
+    await cache.load();
+
+    const takeover = new DownloadLockTakenOverError("taken over");
+    const exec = async (command: string, _options: { cwd?: string }) => {
+      if (command.startsWith("git clone")) {
+        await writeClonedManifest(fs, command);
+        return { stdout: "", stderr: "", code: 0 };
+      }
+      if (command.startsWith("git rev-parse")) {
+        throw takeover;
+      }
+      return { stdout: "", stderr: "", code: 0 };
+    };
+
+    const registry = new DownloaderRegistry();
+    registerGitDownloader(registry, { fs, exec });
+
+    const source: ModuleSourceGit = {
+      type: "git",
+      remote: "https://github.com/org/repo.git",
+      ignoreCache: true,
+    };
+
+    await assert.rejects(
+      registry.load("/project", cache, source),
+      (err) => err === takeover,
+    );
   });
 
   it("throws when install command fails with stdout only", async () => {

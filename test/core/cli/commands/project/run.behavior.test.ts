@@ -44,8 +44,6 @@ describe("project run behavior: direct launch", () => {
   it("warns when watch mode is enabled", async () => {
     sinon.stub(common, "readConfig").resolves({ name: "test-project" });
     const startStub = sinon.stub(indexModule, "launch").resolves();
-    sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-    sinon.stub(cliUi.Spinner.prototype, "succeed").resolves();
     collectStderr();
     const warningStub = sinon.stub(cliUi, "warning");
 
@@ -67,8 +65,6 @@ describe("project run behavior: direct launch", () => {
     const startStub = sinon
       .stub(indexModule, "launch")
       .rejects(new Error("boom"));
-    sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-    sinon.stub(cliUi.Spinner.prototype, "succeed").resolves();
     collectStderr();
     const errorStub = sinon.stub(getProcessUi(), "problem");
 
@@ -85,8 +81,6 @@ describe("project run behavior: direct launch", () => {
     const startStub = sinon.stub(indexModule, "launch").callsFake(async () => {
       throw 123;
     });
-    sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-    sinon.stub(cliUi.Spinner.prototype, "succeed").resolves();
     collectStderr();
     const errorStub = sinon.stub(getProcessUi(), "problem");
 
@@ -113,10 +107,6 @@ describe("project run behavior: forked inspector", () => {
     sinon.stub(fsPromises, "rm").resolves();
     sinon.stub(require("node:fs"), "writeFileSync");
 
-    const startStub = sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-    const succeedStub = sinon
-      .stub(cliUi.Spinner.prototype, "succeed")
-      .resolves();
     const feedback = collectStderr();
 
     const root = new Command();
@@ -141,8 +131,7 @@ describe("project run behavior: forked inspector", () => {
       "2",
     ]);
 
-    expect(startStub.called).to.equal(true);
-    expect(succeedStub.calledWithMatch("unnamed")).to.equal(true);
+    expect(feedback()).to.include("Found project: unnamed");
     expect(feedback()).to.match(/Inspector\s+127\.0\.0\.1:9333/);
 
     const forkOptions = forkStub.firstCall.args[2];
@@ -175,8 +164,6 @@ describe("project run behavior: forked inspector", () => {
         .rejects(new Error("rm failed"));
       sinon.stub(require("node:fs"), "writeFileSync");
 
-      sinon.stub(cliUi.Spinner.prototype, "start").resolves();
-      sinon.stub(cliUi.Spinner.prototype, "succeed").resolves();
       collectStderr();
       const exitStub = sinon.stub(process, "exit");
 

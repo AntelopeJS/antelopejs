@@ -6,6 +6,7 @@ import semver from "semver";
 import {
   getProcessUi,
   info,
+  isEnabledFlag,
   isQuietRun,
   isUpdateCheckDisabled,
 } from "../core/output";
@@ -25,7 +26,6 @@ const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const CACHE_DIRECTORY = ".antelopejs";
 const CACHE_FILE = "update-check.json";
 const CI_VARIABLE = "CI";
-const DISABLED_FLAG_VALUES = ["", "0", "false"];
 const SKIPPED_OPTIONS = ["-h", "--help", "-v", "--version", "-j", "--json"];
 const SKIPPED_COMMANDS = ["help"];
 
@@ -46,13 +46,6 @@ interface UpdateCheckCache {
   latestVersion?: string;
 }
 
-function isFlagEnabled(value: string | undefined): boolean {
-  return (
-    value !== undefined &&
-    !DISABLED_FLAG_VALUES.includes(value.trim().toLowerCase())
-  );
-}
-
 function isInformationalInvocation(args: string[]): boolean {
   return (
     args.length === 0 ||
@@ -64,7 +57,7 @@ function isInformationalInvocation(args: string[]): boolean {
 export function shouldCheckForUpdates(context: UpdateCheckContext): boolean {
   return (
     context.isStderrTerminal &&
-    !isFlagEnabled(context.env[CI_VARIABLE]) &&
+    !isEnabledFlag(context.env[CI_VARIABLE]) &&
     !isUpdateCheckDisabled(context.env) &&
     !isInformationalInvocation(context.args) &&
     !isQuietRun({ argv: context.args, env: context.env })

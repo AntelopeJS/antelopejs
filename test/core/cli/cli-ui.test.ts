@@ -6,36 +6,11 @@ import {
   error,
   getProcessUi,
   info,
-  Spinner,
   stripAnsi,
   success,
-  TaskList,
   warning,
-  type OutputCapabilities,
 } from "../../../src/core/output";
-import {
-  captureOutput,
-  captureOutputAsync,
-} from "../../helpers/capture-output";
-import { MemoryStream } from "../../helpers/memory-ui";
-
-const ERASE_ONE_LINE = "\x1b[1A\r\x1b[J";
-
-const LIVE_CAPABILITIES: OutputCapabilities = {
-  hasUnicode: true,
-  colors: { result: false, feedback: false },
-  terminals: { result: true, feedback: true },
-};
-
-interface SpinnerStatus {
-  method: "succeed" | "fail";
-  level: "success" | "error";
-}
-
-function setTerminal(isTerminal: boolean): void {
-  process.stdout.isTTY = isTerminal;
-  process.stderr.isTTY = isTerminal;
-}
+import { captureOutput } from "../../helpers/capture-output";
 
 const { symbols } = getProcessUi();
 const originalStdoutIsTTY = process.stdout.isTTY;
@@ -46,91 +21,6 @@ function restoreProcessStreams(): void {
   process.stdout.isTTY = originalStdoutIsTTY;
   process.stderr.isTTY = originalStderrIsTTY;
 }
-
-describe("CLI UI spinner", () => {
-  afterEach(restoreProcessStreams);
-
-  it("writes nothing to stdout in non-terminal mode", async () => {
-    setTerminal(false);
-
-    const output = await captureOutputAsync(async () => {
-      const spinner = new Spinner("Running");
-      await spinner.start();
-      await spinner.succeed("done");
-    });
-
-    expect(output.stdout).to.equal("");
-    expect(stripAnsi(output.stderr)).to.equal(
-      `${symbols.levels.success} done\n`,
-    );
-  });
-
-  it("draws itself as a live task and finishes with its final line", async () => {
-    const result = new MemoryStream(true);
-    const feedback = new MemoryStream(true);
-    const tasks = new TaskList({
-      streams: { result, feedback },
-      capabilities: LIVE_CAPABILITIES,
-      isLive: true,
-    });
-
-    const spinner = new Spinner("Start", tasks);
-    await spinner.start();
-    await spinner.start();
-    spinner.update("Updated");
-    await spinner.succeed();
-
-    expect(result.text).to.equal("");
-    expect(feedback.text).to.equal(
-      [
-        "⠋ Start\n",
-        ERASE_ONE_LINE,
-        "⠋ Updated\n",
-        ERASE_ONE_LINE,
-        "✔ Updated\n",
-      ].join(""),
-    );
-  });
-
-  it("stops without a final line", async () => {
-    const feedback = new MemoryStream();
-    const tasks = new TaskList({
-      streams: { result: new MemoryStream(), feedback },
-      capabilities: LIVE_CAPABILITIES,
-      isLive: false,
-    });
-
-    const spinner = new Spinner("Working", tasks);
-    await spinner.start();
-    await spinner.stop();
-    await spinner.succeed();
-
-    expect(feedback.text).to.equal("");
-  });
-
-  it("reports every final status on stderr with its level symbol", async () => {
-    setTerminal(false);
-    const statuses: SpinnerStatus[] = [
-      { method: "succeed", level: "success" },
-      { method: "fail", level: "error" },
-    ];
-
-    const output = await captureOutputAsync(async () => {
-      for (const { method } of statuses) {
-        const spinner = new Spinner(method);
-        await spinner.start();
-        await spinner[method]();
-      }
-    });
-
-    expect(output.stdout).to.equal("");
-    expect(stripAnsi(output.stderr)).to.equal(
-      statuses
-        .map(({ method, level }) => `${symbols.levels[level]} ${method}\n`)
-        .join(""),
-    );
-  });
-});
 
 describe("CLI UI display", () => {
   afterEach(restoreProcessStreams);

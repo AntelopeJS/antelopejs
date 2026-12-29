@@ -59,6 +59,30 @@ describe("Plugin package resolution", () => {
     expect(packageJson).to.equal(undefined);
   });
 
+  it("stops walking at the filesystem root when no ancestor holds the plugin package", async () => {
+    const visited: string[] = [];
+    const startDir = path.resolve(path.sep, "a", "b", "c");
+    const reader = {
+      realpath: async (target: string) => target,
+      readFile: async (target: string) => {
+        visited.push(target);
+        throw new Error("ENOENT");
+      },
+      readLinks: async () => [],
+    };
+
+    const packageJson = await resolvePluginPackage(
+      DMS_PACKAGE_NAME,
+      localExecutable(path.join(startDir, "ajs-dms")),
+      { reader },
+    );
+
+    expect(packageJson).to.equal(undefined);
+    expect(visited).to.include(
+      path.join(path.parse(startDir).root, "package.json"),
+    );
+  });
+
   it("never falls back to the global root for a local binary", async () => {
     const packageJson = await resolvePluginPackage(
       DMS_PACKAGE_NAME,

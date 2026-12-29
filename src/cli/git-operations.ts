@@ -5,7 +5,6 @@ import path from "node:path";
 
 import {
   type CommandResult,
-  ExecError,
   ExecuteFile,
   getProcessUi,
   remoteFolderName,
@@ -34,15 +33,8 @@ function execGit(args: string[], cwd: string): Promise<CommandResult> {
   return ExecuteFile("git", args, { cwd });
 }
 
-async function runGitCommand(args: string[], cwd: string): Promise<void> {
-  const result = await execGit(args, cwd);
-  if (result.code !== 0) {
-    throw new ExecError({ ...result, command: ["git", ...args].join(" ") });
-  }
-}
-
 async function setupGit(cachePath: string, git: string, folderName: string) {
-  await runGitCommand(
+  await execGit(
     [
       "clone",
       "--filter=blob:none",
@@ -56,11 +48,11 @@ async function setupGit(cachePath: string, git: string, folderName: string) {
     cachePath,
   );
   const folderPath = path.join(cachePath, folderName);
-  await runGitCommand(
+  await execGit(
     ["sparse-checkout", "add", "manifest.json", "--skip-checks"],
     folderPath,
   );
-  await runGitCommand(["checkout"], folderPath);
+  await execGit(["checkout"], folderPath);
 }
 
 const reportedStaleCatalogs = new Set<string>();
@@ -81,11 +73,11 @@ function reportStaleCatalog(git: string): void {
  * parent folders when the clone is incomplete.
  */
 async function updateGit(folderPath: string): Promise<void> {
-  await runGitCommand(
+  await execGit(
     ["--git-dir=.git", "fetch", "--depth=1", "--", "origin", "HEAD"],
     folderPath,
   );
-  await runGitCommand(
+  await execGit(
     ["--git-dir=.git", "reset", "--hard", "FETCH_HEAD"],
     folderPath,
   );

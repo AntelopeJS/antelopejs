@@ -7,7 +7,7 @@ import {
   CliError,
   getProcessPalette,
   reportCliError,
-  Spinner,
+  runTask,
   USAGE_EXIT_CODE,
 } from "../../../core/output";
 import { readConfig } from "../../common";
@@ -130,22 +130,14 @@ export async function findProject(
   projectFolder: string,
   environment?: string,
 ): Promise<ProjectContext> {
-  const checkSpinner = new Spinner(
+  return runTask(
     `Looking for AntelopeJS project at ${getProcessPalette().dim(projectFolder)}`,
+    () => resolveProjectContext(projectFolder, environment),
+    {
+      done: (context) =>
+        `Found project: ${getProcessPalette().bold(context.config.name || DEFAULT_PROJECT_NAME)}`,
+    },
   );
-  await checkSpinner.start();
-
-  try {
-    const context = await resolveProjectContext(projectFolder, environment);
-    const projectName = context.config.name || DEFAULT_PROJECT_NAME;
-    await checkSpinner.succeed(
-      `Found project: ${getProcessPalette().bold(projectName)}`,
-    );
-    return context;
-  } catch (err) {
-    await checkSpinner.stop();
-    throw err;
-  }
 }
 
 export async function validateProjectExists(

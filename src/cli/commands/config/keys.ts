@@ -1,29 +1,12 @@
 import { CliError, USAGE_EXIT_CODE } from "../../../core/output";
 import { isGitRepositoryUrl } from "../../git-url";
 
-interface ConfigValueRule {
-  name: string;
-  isValid(value: string): boolean;
-  expected: string;
-  example: string;
-}
+export const CONFIG_KEYS = ["git"] as const;
 
-const CONFIG_VALUE_RULES = {
-  git: {
-    name: "git repository URL",
-    isValid: isGitRepositoryUrl,
-    expected:
-      "an https or ssh URL, an scp-like address (git@host:org/repo.git) or an absolute path",
-    example: "https://github.com/acme/interfaces.git",
-  } satisfies ConfigValueRule,
-};
-
-export type ConfigKey = keyof typeof CONFIG_VALUE_RULES;
-
-export const CONFIG_KEYS = Object.keys(CONFIG_VALUE_RULES);
+export type ConfigKey = (typeof CONFIG_KEYS)[number];
 
 export function isConfigKey(key: string): key is ConfigKey {
-  return CONFIG_KEYS.includes(key);
+  return key === "git";
 }
 
 export function invalidConfigKeyError(key: string): CliError {
@@ -37,18 +20,17 @@ export function invalidConfigKeyError(key: string): CliError {
  * The usage error of a value the setting cannot hold, `undefined` when the
  * value is valid.
  */
-export function invalidConfigValueError(
-  key: ConfigKey,
-  value: string,
-): CliError | undefined {
-  const rule = CONFIG_VALUE_RULES[key];
-  if (rule.isValid(value)) {
+export function invalidConfigValueError(value: string): CliError | undefined {
+  if (isGitRepositoryUrl(value)) {
     return undefined;
   }
   return new CliError({
-    title: `Invalid ${rule.name} '${value}'`,
-    reason: `Expected ${rule.expected}.`,
-    fixes: [`Pass a valid value, e.g. ajs config set ${key} ${rule.example}`],
+    title: `Invalid git repository URL '${value}'`,
+    reason:
+      "Expected an https or ssh URL, an scp-like address (git@host:org/repo.git) or an absolute path.",
+    fixes: [
+      "Pass a valid value, e.g. ajs config set git https://github.com/acme/interfaces.git",
+    ],
     exitCode: USAGE_EXIT_CODE,
   });
 }

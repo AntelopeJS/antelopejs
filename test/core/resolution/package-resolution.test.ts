@@ -202,6 +202,44 @@ describe("package resolution after a relink", () => {
       cleanupTempDir(root);
     }
   });
+
+  it("ignores a non-string name in an ancestor package.json and resolves from node_modules", () => {
+    const root = makeTempDir("ajs-package-nonstring-name-");
+    try {
+      const consumer = path.join(root, "consumer");
+      const dep = path.join(consumer, "node_modules", "lib");
+      mkdirSync(dep, { recursive: true });
+      writeFileSync(
+        path.join(consumer, "package.json"),
+        JSON.stringify({ name: 42, exports: "./i.js" }),
+      );
+      writeFileSync(
+        path.join(dep, "package.json"),
+        JSON.stringify({ name: "lib", version: "1.0.0", main: "i.js" }),
+      );
+      writeFileSync(path.join(dep, "i.js"), "");
+
+      const resolvedPackage = resolvePackage("lib", consumer);
+
+      expect(resolvedPackage?.version).to.equal("1.0.0");
+      expect(resolvedPackage?.entry).to.equal(path.join(dep, "i.js"));
+    } finally {
+      cleanupTempDir(root);
+    }
+  });
+
+  it("returns undefined cleanly when an ancestor package.json is unreadable JSON", () => {
+    const root = makeTempDir("ajs-package-corrupt-self-");
+    try {
+      const consumer = path.join(root, "consumer");
+      mkdirSync(consumer, { recursive: true });
+      writeFileSync(path.join(consumer, "package.json"), "{not-valid-json");
+
+      expect(resolvePackage("lib", consumer)).to.equal(undefined);
+    } finally {
+      cleanupTempDir(root);
+    }
+  });
 });
 
 describe("package resolution of fields with the wrong type", () => {

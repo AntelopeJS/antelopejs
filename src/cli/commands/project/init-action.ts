@@ -10,11 +10,11 @@ import {
   createPrompter,
   displayPath,
   getProcessPalette,
+  getProcessTasks,
   getProcessUi,
   info,
   type NextStep,
   type Prompter,
-  Spinner,
   USAGE_EXIT_CODE,
 } from "../../../core/output";
 import { readConfig, writeConfig } from "../../common";
@@ -51,10 +51,9 @@ const DEV_COMMAND = `${RUN_CLI} project dev --watch`;
 const DEV_DESCRIPTION = "run the project and reload it on changes";
 
 async function ensureProjectPathAvailable(projectPath: string): Promise<void> {
-  const spinner = new Spinner("Checking project path");
-  await spinner.start();
+  const task = getProcessTasks().start("Checking project path");
   if (await readConfig(projectPath)) {
-    await spinner.stop();
+    task.dismiss();
     throw new CliError({
       title: `Project already exists at ${projectPath}`,
       fixes: [
@@ -64,7 +63,7 @@ async function ensureProjectPathAvailable(projectPath: string): Promise<void> {
     });
   }
   const shownPath = getProcessPalette().bold(projectPath);
-  await spinner.succeed(`Project path ${shownPath} is available`);
+  task.succeed(`Project path ${shownPath} is available`);
 }
 
 function displayWelcome(prompter: Prompter): void {
@@ -116,21 +115,23 @@ async function createProjectConfig(
   projectPath: string,
   name: string,
 ): Promise<boolean> {
-  const configSpinner = new Spinner("Creating project configuration");
-  await configSpinner.start();
+  const task = getProcessTasks().start("Creating project configuration");
+  try {
+    const isNewDirectory =
+      (await mkdir(projectPath, { recursive: true })) !== undefined;
+    if (isNewDirectory) {
+      task.update(
+        `Created project directory at ${getProcessPalette().bold(projectPath)}`,
+      );
+    }
 
-  const isNewDirectory =
-    (await mkdir(projectPath, { recursive: true })) !== undefined;
-  if (isNewDirectory) {
-    configSpinner.update(
-      `Created project directory at ${getProcessPalette().bold(projectPath)}`,
-    );
+    const projectConfig: Partial<AntelopeConfig> = { name, modules: {} };
+    await writeConfig(projectPath, projectConfig);
+    task.succeed("Project configuration created successfully");
+    return isNewDirectory;
+  } finally {
+    task.dismiss();
   }
-
-  const projectConfig: Partial<AntelopeConfig> = { name, modules: {} };
-  await writeConfig(projectPath, projectConfig);
-  await configSpinner.succeed("Project configuration created successfully");
-  return isNewDirectory;
 }
 
 /** The entries of the project directory that importing a module can create. */

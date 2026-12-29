@@ -1,3 +1,5 @@
+import { stripVTControlCharacters } from "node:util";
+
 import { ExecError } from "./command";
 import { describeInterfaceConflicts } from "./interface-conflicts";
 import { InterfaceResolutionError } from "./interface-resolution-error";
@@ -5,7 +7,6 @@ import {
   describeUnresolvedInterfaces,
   UnresolvedInterfacesError,
 } from "./interface-unresolved-error";
-import { stripAnsiCodes } from "./logging-utils";
 import type { CliProblem } from "./types";
 import { isString } from "../../utils";
 
@@ -135,7 +136,7 @@ function applyExecTranslation(
 }
 
 export function translateExecError(error: ExecError): CliProblem | undefined {
-  const output = stripAnsiCodes(error.output);
+  const output = stripVTControlCharacters(error.output);
   return EXEC_TRANSLATIONS.map((translation) =>
     applyExecTranslation(translation, error.command, output),
   ).find((problem) => problem !== undefined);

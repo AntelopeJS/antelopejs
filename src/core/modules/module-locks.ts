@@ -134,6 +134,7 @@ function keptVersions(
 export class ModuleLockStore {
   readonly folder: string;
   private readonly recorded = new Map<string, ModuleLockKey>();
+  private readonly changes = new Map<string, ModuleLockChange>();
 
   constructor(
     projectFolder: string,
@@ -197,15 +198,24 @@ export class ModuleLockStore {
 
   async write(record: ModuleLockRecord): Promise<ModuleLockChange> {
     const previous = await this.read(record);
+    const name = recordName(record);
     if (
       previous?.lockfile === record.lockfile &&
       previous.content === record.content
     ) {
+      this.changes.set(name, "unchanged");
       return "unchanged";
     }
     await this.replaceLockfile(record);
-    this.recorded.set(recordName(record), normalizeKey(record));
-    return previous ? "changed" : "added";
+    this.recorded.set(name, normalizeKey(record));
+    const change: ModuleLockChange = previous ? "changed" : "added";
+    this.changes.set(name, change);
+    return change;
+  }
+
+  /** The outcome of the last write for `key` on this store, if any. */
+  changeOf(key: ModuleLockKey): ModuleLockChange | undefined {
+    return this.changes.get(recordName(key));
   }
 
   /** The records written since the last call. */

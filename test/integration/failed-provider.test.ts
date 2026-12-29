@@ -1,12 +1,11 @@
-import type { AntelopeConfig } from "@antelopejs/interface-core/config";
 import { expect } from "chai";
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 
 import launch from "../../src";
+import { createConfigVariableGraphProject } from "../helpers/config-variable-project";
 import { flattenErrors } from "../helpers/flatten-errors";
 import { COMPILE_ONCE } from "../helpers/typescript-child";
 
@@ -18,11 +17,17 @@ interface ProcessResult {
   output: string;
 }
 
-async function createModuleFolders(projectFolder: string) {
-  for (const folder of ["iface-frontend", "api", "dms", "dms-api"]) {
-    await fs.mkdir(path.join(projectFolder, folder), { recursive: true });
-  }
-}
+const KEEPALIVE_PACKAGE = {
+  name: "keepalive",
+  files: {
+    "index.js": `const net = require("node:net");
+exports.construct = () =>
+  new Promise((resolve) => {
+    net.createServer().listen(0, "127.0.0.1", resolve);
+  });
+`,
+  },
+};
 
 /**
  * The shape that used to hang: `api` publishes a config variable `dms` reads,
@@ -31,135 +36,11 @@ async function createModuleFolders(projectFolder: string) {
  * it depends on `dms`. When `api` fails, `dms` is skipped and `dms-api` waits
  * on a proxy nobody will ever implement.
  */
-async function createFailedProviderProject(leaksHandle: boolean) {
-  const projectFolder = await fs.mkdtemp(
-    path.join(os.tmpdir(), "ajs-failed-provider-"),
-  );
-  const write = (file: string, content: string) =>
-    fs.writeFile(path.join(projectFolder, file), content);
-
-  await createModuleFolders(projectFolder);
-
-  await write(
-    "iface-frontend/package.json",
-    JSON.stringify({
-      name: "iface-frontend",
-      version: "1.0.0",
-      main: "index.js",
-      antelopeJs: {},
-    }),
-  );
-  await write(
-    "iface-frontend/index.js",
-    `const core = require("@antelopejs/interface-core");
-exports.Frontend = { AddFrontendModule: core.InterfaceFunction() };
-`,
-  );
-
-  await write(
-    "api/package.json",
-    JSON.stringify({
-      name: "api",
-      version: "1.0.0",
-      main: "index.js",
-      antelopeJs: { configVars: ["API_PUBLIC_BASE_URL"] },
-    }),
-  );
-  await write(
-    "api/index.js",
-    `exports.provide = () => {
-  throw new Error("publicBaseUrl is required outside dev");
-};
-`,
-  );
-
-  await write(
-    "dms/package.json",
-    JSON.stringify({
-      name: "dms",
-      version: "1.0.0",
-      main: "index.js",
-      dependencies: { "iface-frontend": "*" },
-      antelopeJs: { implements: ["iface-frontend"] },
-    }),
-  );
-  await write(
-    "dms/index.js",
-    `const core = require("@antelopejs/interface-core");
-const iface = require("iface-frontend");
-exports.construct = () => {
-  core.ImplementInterface(iface.Frontend, {
-    AddFrontendModule: async () => undefined,
+function createFailedProviderProject(leaksHandle: boolean): Promise<string> {
+  return createConfigVariableGraphProject({
+    provideBody: '  throw new Error("publicBaseUrl is required outside dev");',
+    extraPackages: leaksHandle ? [KEEPALIVE_PACKAGE] : undefined,
   });
-};
-`,
-  );
-
-  await write(
-    "dms-api/package.json",
-    JSON.stringify({
-      name: "dms-api",
-      version: "1.0.0",
-      main: "index.js",
-      dependencies: { "iface-frontend": "*" },
-    }),
-  );
-  await write(
-    "dms-api/index.js",
-    `const iface = require("iface-frontend");
-exports.construct = async () => {
-  await iface.Frontend.AddFrontendModule("dms-api");
-};
-`,
-  );
-
-  for (const folder of ["dms", "dms-api"]) {
-    await fs.mkdir(path.join(projectFolder, folder, "node_modules"), {
-      recursive: true,
-    });
-    await fs.symlink(
-      path.join(projectFolder, "iface-frontend"),
-      path.join(projectFolder, folder, "node_modules", "iface-frontend"),
-    );
-  }
-
-  const modules: NonNullable<AntelopeConfig["modules"]> = {
-    api: { source: { type: "local", path: "./api", main: "index.js" } },
-    dms: {
-      source: { type: "local", path: "./dms", main: "index.js" },
-      config: { apiBaseUrl: "${@api.API_PUBLIC_BASE_URL}" },
-    },
-    "dms-api": {
-      source: { type: "local", path: "./dms-api", main: "index.js" },
-    },
-  };
-
-  if (leaksHandle) {
-    await fs.mkdir(path.join(projectFolder, "keepalive"), { recursive: true });
-    await write(
-      "keepalive/package.json",
-      JSON.stringify({ name: "keepalive", version: "1.0.0", main: "index.js" }),
-    );
-    await write(
-      "keepalive/index.js",
-      `const net = require("node:net");
-exports.construct = () =>
-  new Promise((resolve) => {
-    net.createServer().listen(0, "127.0.0.1", resolve);
-  });
-`,
-    );
-    modules.keepalive = {
-      source: { type: "local", path: "./keepalive", main: "index.js" },
-    };
-  }
-
-  await write(
-    "antelope.config.ts",
-    `export default ${JSON.stringify({ name: "failed-provider", modules }, null, 2)};\n`,
-  );
-
-  return projectFolder;
 }
 
 function runCli(projectFolder: string): Promise<ProcessResult> {

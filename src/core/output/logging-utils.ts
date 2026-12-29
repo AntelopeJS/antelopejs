@@ -1,5 +1,5 @@
 import type { AntelopeLogging } from "@antelopejs/interface-core/config";
-import { inspect } from "node:util";
+import { inspect, stripVTControlCharacters } from "node:util";
 import { createColors } from "picocolors";
 
 import { hasProcessColorSupport } from "./capabilities";
@@ -49,57 +49,6 @@ const DEFAULT_LEVEL_INFO = { name: "LOG", color: "white" } as const;
 
 export function isTerminalOutput(): boolean {
   return process.stdout.isTTY && process.stderr.isTTY;
-}
-
-const ESCAPE = "\u001b";
-const SGR_PARAMETERS = "0123456789;";
-
-/**
- * The index just past the SGR sequence that starts at `start`: `ESC [`, then
- * digits and semicolons, then `m`. `undefined` when none starts there.
- */
-function sgrSequenceEnd(str: string, start: number): number | undefined {
-  if (str[start + 1] !== "[") return undefined;
-  let index = start + 2;
-  while (index < str.length && SGR_PARAMETERS.includes(str[index])) index++;
-  return str[index] === "m" ? index + 1 : undefined;
-}
-
-export function stripAnsiCodes(str: string): string {
-  let stripped = "";
-  let kept = 0;
-  let escape = str.indexOf(ESCAPE);
-  while (escape !== -1) {
-    const end = sgrSequenceEnd(str, escape);
-    if (end !== undefined) {
-      stripped += str.slice(kept, escape);
-      kept = end;
-    }
-    escape = str.indexOf(ESCAPE, end ?? escape + 1);
-  }
-  return stripped + str.slice(kept);
-}
-
-const ESC = "\\u001B";
-const BEL = "\\u0007";
-
-function colorEscapeSequenceRegex(): RegExp {
-  return new RegExp(`${ESC}\\[[0-9;]*m`, "g");
-}
-
-function terminalTitleSequenceRegex(): RegExp {
-  return new RegExp(`${ESC}\\].*?${BEL}`, "g");
-}
-
-function miscTerminalSequenceRegex(): RegExp {
-  return new RegExp(`${ESC}\\].*?(?=${ESC}\\[|$)`, "g");
-}
-
-export function stripAnsi(str: string): string {
-  return str
-    .replace(colorEscapeSequenceRegex(), "")
-    .replace(terminalTitleSequenceRegex(), "")
-    .replace(miscTerminalSequenceRegex(), "");
 }
 
 function indentWithMarker(text: string, marker: string): string {
@@ -251,14 +200,17 @@ export function formatLogMessageWithRightAlignedDate(
   }
 
   const terminalWidth = process.stdout.columns || DEFAULT_TERMINAL_WIDTH;
-  const dateWidth = stripAnsi(dateText).length;
+  const dateWidth = stripVTControlCharacters(dateText).length;
   const minGap = 2;
   const lastLine = messageWithLevel.slice(
     messageWithLevel.lastIndexOf("\n") + 1,
   );
   const padding = Math.max(
     1,
-    terminalWidth - dateWidth - stripAnsi(lastLine).length - minGap,
+    terminalWidth -
+      dateWidth -
+      stripVTControlCharacters(lastLine).length -
+      minGap,
   );
   return `${messageWithLevel}${" ".repeat(padding)}${dateText}`;
 }

@@ -85,15 +85,7 @@ async function commitAt(
   cwd: string,
   exec: CommandRunner,
 ): Promise<string> {
-  let res: { stdout: string; stderr: string; code: number };
-  try {
-    res = await exec(`git rev-parse ${branch}`, { cwd });
-  } catch (err) {
-    if (err instanceof DownloadLockTakenOverError) {
-      throw err;
-    }
-    throw new Error(`Failed to get commit hash for ${branch}: ${String(err)}`);
-  }
+  const res = await execToResult(exec, `git rev-parse ${branch}`, cwd);
   if (res.code !== 0) {
     throw new Error(`Failed to get commit hash for ${branch}: ${res.stderr}`);
   }

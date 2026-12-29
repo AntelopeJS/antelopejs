@@ -14,29 +14,17 @@ import {
   decodeModulePackageJson,
   type ModulePackageJson,
 } from "./module-package-json";
-import { isString } from "../../utils";
-
-export interface PathMapping {
-  key: string;
-  values: string[];
-}
-
-export interface ModuleAliasEntry {
-  alias: string;
-  replace: string;
-}
+import { areVariantsWithin, isString } from "../../utils";
 
 interface ModuleManifestState {
   main: string;
   baseUrl: string;
-  paths: PathMapping[];
+  paths: BuildPathEntry[];
   implements: string[];
-  srcAliases?: ModuleAliasEntry[];
+  srcAliases?: BuildAliasEntry[];
 }
 
-function clonePathEntries(
-  entries: BuildPathEntry[] | PathMapping[],
-): PathMapping[] {
+function clonePathEntries(entries: BuildPathEntry[]): BuildPathEntry[] {
   return entries.map((entry) => ({
     key: entry.key,
     values: [...entry.values],
@@ -44,8 +32,8 @@ function clonePathEntries(
 }
 
 function cloneAliasEntries(
-  entries?: BuildAliasEntry[] | ModuleAliasEntry[],
-): ModuleAliasEntry[] | undefined {
+  entries?: BuildAliasEntry[],
+): BuildAliasEntry[] | undefined {
   if (!entries) {
     return undefined;
   }
@@ -93,7 +81,7 @@ function resolveMainPath(folder: string, source: ModuleSource): string {
 function resolvePathMappings(
   baseUrl: string,
   manifest: ModulePackageJson,
-): PathMapping[] {
+): BuildPathEntry[] {
   if (!manifest.antelopeJs?.paths) {
     return [];
   }
@@ -107,7 +95,7 @@ function resolvePathMappings(
 function resolveAliasEntries(
   folder: string,
   manifest: ModulePackageJson,
-): ModuleAliasEntry[] | undefined {
+): BuildAliasEntry[] | undefined {
   const aliases = [
     manifest._moduleAliases,
     manifest.antelopeJs?.moduleAliases,
@@ -123,16 +111,10 @@ function resolveAliasEntries(
 }
 
 function relocatePath(target: string, from: string, to: string): string {
-  const relative = path.relative(from, target);
-  const isInside =
-    relative === "" ||
-    (!relative.startsWith(`..${path.sep}`) &&
-      relative !== ".." &&
-      !path.isAbsolute(relative));
-  if (!isInside) {
+  if (!areVariantsWithin([target], [from])) {
     return target;
   }
-  const moved = path.join(to, relative);
+  const moved = path.join(to, path.relative(from, target));
   return target.endsWith(path.sep) && !moved.endsWith(path.sep)
     ? `${moved}${path.sep}`
     : moved;
@@ -164,13 +146,13 @@ export class ModuleManifest {
 
   public main: string;
   public baseUrl: string;
-  public paths: PathMapping[] = [];
+  public paths: BuildPathEntry[] = [];
 
   public manifest: ModulePackageJson;
 
   public implements: string[] = [];
 
-  public srcAliases?: ModuleAliasEntry[];
+  public srcAliases?: BuildAliasEntry[];
 
   private constructor(
     folder: string,

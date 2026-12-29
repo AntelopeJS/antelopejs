@@ -162,36 +162,6 @@ export function isChangedLock(refreshed: RefreshedLock): boolean {
   return refreshed.change === "added" || refreshed.change === "changed";
 }
 
-async function recordedContents(
-  store: ModuleLockStore,
-  pkg: string,
-): Promise<Map<string, string>> {
-  const versions = await store.versions(pkg);
-  const records = await Promise.all(
-    versions.map((version) => store.read({ package: pkg, version })),
-  );
-  const contents = new Map<string, string>();
-  records.forEach((record) => {
-    if (record) {
-      contents.set(record.version, record.content);
-    }
-  });
-  return contents;
-}
-
-function describeChange(
-  previous: string | undefined,
-  current: string | undefined,
-): RefreshedLock["change"] {
-  if (current === undefined) {
-    return "missing";
-  }
-  if (previous === undefined) {
-    return "added";
-  }
-  return previous === current ? "unchanged" : "changed";
-}
-
 /** What `modules update` resolves the locks of the modules with. */
 interface RefreshContext {
   project: string;
@@ -204,8 +174,6 @@ async function refreshModuleLock(
   context: RefreshContext,
   module: LockedModule,
 ): Promise<RefreshedLock> {
-  const { store } = context;
-  const before = await recordedContents(store, module.source.package);
   const [manifest] = await context.registry.load(
     context.project,
     context.cache,
@@ -220,10 +188,9 @@ async function refreshModuleLock(
   if (context.cache.wasKeptInUse(entry)) {
     return { key, change: "kept" };
   }
-  const after = await store.read(key);
   return {
     key,
-    change: describeChange(before.get(key.version), after?.content),
+    change: context.store.changeOf(key) ?? "missing",
   };
 }
 
@@ -264,15 +231,12 @@ export async function refreshModuleLocks(
   if (modules.length === 0) {
     return [];
   }
+  const store = context?.store ?? new ModuleLockStore(project);
   const refreshContext = context ?? {
     project,
-    store: new ModuleLockStore(project),
+    store,
     cache: await openModuleCache(project, config),
-    registry: createModuleRegistry(
-      project,
-      new ModuleLockStore(project),
-      "refresh",
-    ),
+    registry: createModuleRegistry(project, store, "refresh"),
   };
   const refreshed = await runTask(
     "Resolving module dependencies",

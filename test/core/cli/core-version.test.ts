@@ -14,14 +14,14 @@ describe("Core version", () => {
     expect(getCoreVersion()).to.equal(packageJson.version);
   });
 
-  it("falls back when the package.json cannot be read", () => {
-    sinon.stub(fs, "readFileSync").throws(new Error("ENOENT"));
+  it("falls back when the package.json has no version", () => {
+    sinon.stub(fs, "readFileSync").returns(JSON.stringify({}));
 
     expect(getCoreVersion()).to.equal("0.0.0");
   });
 
-  it("falls back when the package.json has no version", () => {
-    sinon.stub(fs, "readFileSync").returns(JSON.stringify({}));
+  it("falls back when the package.json version is not a string", () => {
+    sinon.stub(fs, "readFileSync").returns(JSON.stringify({ version: 123 }));
 
     expect(getCoreVersion()).to.equal("0.0.0");
   });

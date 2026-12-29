@@ -116,6 +116,18 @@ describe("shouldCheckForUpdates", () => {
     };
 
     expect(shouldCheckForUpdates(context)).to.equal(true);
+    expect(
+      shouldCheckForUpdates({ ...INTERACTIVE_CONTEXT, env: { CI: "0" } }),
+    ).to.equal(true);
+    expect(
+      shouldCheckForUpdates({ ...INTERACTIVE_CONTEXT, env: { CI: "FALSE" } }),
+    ).to.equal(true);
+    expect(
+      shouldCheckForUpdates({ ...INTERACTIVE_CONTEXT, env: { CI: "" } }),
+    ).to.equal(true);
+    expect(
+      shouldCheckForUpdates({ ...INTERACTIVE_CONTEXT, env: { CI: "yes" } }),
+    ).to.equal(false);
   });
 });
 
