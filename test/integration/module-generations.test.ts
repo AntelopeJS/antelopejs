@@ -335,6 +335,43 @@ describe("two runtimes in one process", () => {
     ]);
   });
 
+  it("each announce their start and stop to their own modules and interfaces only", async () => {
+    const listener = (name: string, listens: string) => `
+const { Events } = require("@antelopejs/interface-core/modules");
+Events.ModulesStarted.register(() => ${LOG}.push("${name} ${listens} started"));
+Events.ModulesStopping.register(() => ${LOG}.push("${name} ${listens} stopping"));
+`;
+    const [first, second] = ["first", "second"].map((name) =>
+      project(
+        name,
+        {
+          "node_modules/@fixture/ping/index.js":
+            listener(name, "interface") +
+            PING_INTERFACE_FILES["node_modules/@fixture/ping/index.js"],
+          ...pingProvider("p", name, listener(name, "module")),
+        },
+        { modules: { p: { path: "p" } }, uses: [PING_INTERFACE] },
+      ),
+    );
+    const during = async (step: () => Promise<void>) => {
+      log.length = 0;
+      await step();
+      return [...log].sort();
+    };
+
+    expect({
+      firstStart: await during(() => first.start()),
+      secondStart: await during(() => second.start()),
+      firstStop: await during(() => first.stop()),
+      secondStop: await during(() => second.stop()),
+    }).to.deep.equal({
+      firstStart: ["first interface started", "first module started"],
+      secondStart: ["second interface started", "second module started"],
+      firstStop: ["first interface stopping", "first module stopping"],
+      secondStop: ["second interface stopping", "second module stopping"],
+    });
+  });
+
   describe("whose modules share an id", () => {
     const LOADER = `const { ImplementInterface } = require("@antelopejs/interface-core");
 const { GetModuleInfo, ListModules, LoadModule } = require("@antelopejs/interface-core/modules");
