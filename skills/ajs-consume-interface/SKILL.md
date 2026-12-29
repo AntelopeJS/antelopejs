@@ -52,6 +52,8 @@ ImplementInterface(DBInterface, {
 });
 ```
 
+In a module whose `package.json` sets `"type": "module"`, name the contract's exports instead (`import { internal } from …`, then `ImplementInterface(internal, …)`): `import * as` and `await import()` of a CommonJS contract add a `default` member, and `ImplementInterface` throws.
+
 The proxy layer attaches the implementation on module load and detaches on unload/hot-reload — implement idempotently and clean up resources in the module's shutdown lifecycle.
 
 ## Resolving unresolved imports
