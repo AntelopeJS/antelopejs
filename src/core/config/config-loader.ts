@@ -175,8 +175,8 @@ export class ConfigLoader {
 
   /**
    * Resolves the project configuration for `environment`, with the
-   * `envOverrides` it declares read through `variables`. Calls `warn` with
-   * each setting of the environment that has no effect.
+   * `envOverrides` it declares read through `variables`. Calls `warn` for
+   * each module version of the environment that is ignored.
    */
   async load(
     projectFolder: string,

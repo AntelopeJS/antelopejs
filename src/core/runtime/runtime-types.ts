@@ -39,7 +39,7 @@ export interface NormalizedLoadedConfig extends LoadedConfig {
 export interface ProjectRuntimeConfig {
   fs: NodeFileSystem;
   normalizedConfig: NormalizedLoadedConfig;
-  /** What the configuration sets without effect, to log once logging is set up. */
+  /** One for each module version of the environment that is ignored. */
   warnings: string[];
 }
 

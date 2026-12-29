@@ -68,7 +68,6 @@ function cacheCurrentCopy(filePath: string): void {
   }
 }
 
-/** What the Bun plugin asks: Bun cannot remove a plugin, only this. */
 let findBunResolver: FindResolver | undefined;
 let isBunPluginInstalled = false;
 
@@ -100,7 +99,10 @@ function refuseUnboundCopy(
   );
 }
 
-/** Applies {@link refuseUnboundCopy} to each import until deregistered. */
+/**
+ * Applies {@link refuseUnboundCopy} to each import until deregistered. The
+ * plugin stays installed, since Bun can only remove every plugin at once.
+ */
 function checkBunImports(
   bun: NonNullable<typeof globalThis.Bun>,
   findResolver: FindResolver,

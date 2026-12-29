@@ -8,7 +8,6 @@ interface LoadedSource {
 interface ResolveRequest {
   path: string;
   importer: string;
-  /** Such as `import-statement`, `dynamic-import` or `require-call`. */
   kind?: string;
 }
 

@@ -205,7 +205,7 @@ export interface RefreshedBuild {
   readAgain: () => Promise<BuildArtifact>;
   /** The `optional: true` modules the configuration declares and `build` does not hold. */
   missingOptionalModules: (build: BuildArtifact) => string[];
-  /** What the configuration sets without effect. */
+  /** One for each module version of the environment that is ignored. */
   warnings: string[];
 }
 
