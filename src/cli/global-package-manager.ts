@@ -73,6 +73,8 @@ const GLOBAL_LOCATION_MARKERS: GlobalLocationMarker[] = [
   { packageManager: "npm", pattern: /[\\/]npm[\\/]node_modules[\\/]/i },
 ];
 
+const INSTALLED_PACKAGE = /[\\/]node_modules[\\/]/;
+
 function resolveBinaryPath(
   binaryPath: string,
   resolvePath: PathResolver,
@@ -91,6 +93,12 @@ function windowsNodeModules(nodePath: string): string {
     .toLowerCase();
 }
 
+/**
+ * The global installation this CLI runs from. pnpm 11 and later launch it from
+ * their global folder but keep its files in the store that projects share, so
+ * the path it was launched from counts too, unless it links to a source
+ * checkout.
+ */
 export function detectGlobalInstallation(
   detection: GlobalInstallationDetection = {},
 ): GlobalInstallation | undefined {
@@ -100,8 +108,11 @@ export function detectGlobalInstallation(
   }
   const resolvePath = detection.resolvePath ?? realpathSync;
   const resolved = resolveBinaryPath(binaryPath, resolvePath);
+  const locations = INSTALLED_PACKAGE.test(resolved)
+    ? [resolved, binaryPath]
+    : [resolved];
   const marker = GLOBAL_LOCATION_MARKERS.find(({ pattern }) =>
-    pattern.test(resolved),
+    locations.some((location) => pattern.test(location)),
   );
   if (marker) {
     return { packageManager: marker.packageManager, binaryPath: resolved };
