@@ -3,6 +3,7 @@ import type {
   ModuleSource,
   ModuleSourceLocal,
 } from "@antelopejs/interface-core/config";
+import { runAsCapturedCaller } from "@antelopejs/interface-core/internal";
 import { Logging } from "@antelopejs/interface-core/logging";
 import * as moduleInterfaceBeta from "@antelopejs/interface-core/modules";
 import path from "node:path";
@@ -138,36 +139,81 @@ async function retireReplacedModules(
   }
 }
 
+interface CoreRuntime {
+  manager: ModuleManager;
+  loadContext: LoaderContextProvider;
+  onModulesRead?: (manifests: ModuleManifest[]) => Promise<void>;
+}
+
+/** The runtimes of the process, the last one started first. */
+let runtimes: CoreRuntime[] = [];
+
+function isDestroyed({ manager }: CoreRuntime): boolean {
+  return manager.closing !== undefined && manager.listModules().length === 0;
+}
+
 /**
- * Implements the hold functions outside any module context, so that each runs
- * in its caller's: the hold belongs to the module generation that took it.
+ * The runtime that holds the module whose work is running. A caller that no
+ * runtime holds, such as host code, gets the last runtime started, and one
+ * that is stopping only when no other runs.
  */
-function registerReloadHolds(): void {
-  coreInterfaceBeta.ImplementInterface(
-    {
-      HoldReloads: moduleInterfaceBeta.HoldReloads,
-      ReleaseReloads: moduleInterfaceBeta.ReleaseReloads,
-    },
-    {
-      HoldReloads: async () =>
-        reloadHolds.take(moduleInterfaceBeta.GetModuleContext()?.module),
-      ReleaseReloads: async (holdId: string) => reloadHolds.release(holdId),
-    },
+function callingRuntime(): CoreRuntime {
+  const running = runtimes.find(({ manager }) => !manager.closing);
+  const caller = moduleInterfaceBeta.GetModuleContext();
+  if (!caller) {
+    return running ?? runtimes[0];
+  }
+  const holders = runtimes.filter(({ manager }) =>
+    manager.getModule(caller.module),
+  );
+  return (
+    holders.find(
+      ({ manager }) =>
+        manager.getModule(caller.module)?.contextOwner === caller.owner,
+    ) ??
+    holders.find(({ manager }) => !manager.closing) ??
+    running ??
+    runtimes[0]
   );
 }
 
+/** Runs `answer` in the core's context, with the runtime of its caller. */
+function inCallingRuntime<Args extends unknown[], Result>(
+  answer: (runtime: CoreRuntime, ...args: Args) => Result,
+): (...args: Args) => Result {
+  return (...args) => {
+    const runtime = callingRuntime();
+    return moduleInterfaceBeta.RunWithModuleContext(
+      { module: CORE_MODULE_ID },
+      () => answer(runtime, ...args),
+    );
+  };
+}
+
+/**
+ * Adds the runtime of `manager` to those the core module functions answer
+ * for. They are attached outside any module context, so that each runs in its
+ * caller's: that context names the runtime to answer for, and the module
+ * generation a hold belongs to.
+ */
 export function registerCoreModuleInterface(
   manager: ModuleManager,
   loadContext: LoaderContextProvider,
   onModulesRead?: (manifests: ModuleManifest[]) => Promise<void>,
 ): void {
-  const { HoldReloads, ReleaseReloads, ...moduleFunctions } =
-    moduleInterfaceBeta;
-  registerReloadHolds();
-  moduleInterfaceBeta.RunWithModuleContext({ module: CORE_MODULE_ID }, () =>
-    coreInterfaceBeta.ImplementInterface(moduleFunctions, {
-      ListModules: async () => manager.listModules(),
-      GetModuleInfo: async (moduleId: string) => {
+  runtimes = [
+    { manager, loadContext, onModulesRead },
+    ...runtimes.filter((runtime) => !isDestroyed(runtime)),
+  ];
+  runAsCapturedCaller(undefined, () =>
+    coreInterfaceBeta.ImplementInterface(moduleInterfaceBeta, {
+      HoldReloads: async () =>
+        reloadHolds.take(moduleInterfaceBeta.GetModuleContext()?.module),
+      ReleaseReloads: async (holdId: string) => reloadHolds.release(holdId),
+      ListModules: inCallingRuntime(async ({ manager }) =>
+        manager.listModules(),
+      ),
+      GetModuleInfo: inCallingRuntime(async ({ manager }, moduleId: string) => {
         const entry = manager.getModuleEntry(moduleId);
         if (!entry) {
           throw new Error(`Module not found: ${moduleId}`);
@@ -183,78 +229,92 @@ export function registerCoreModuleInterface(
           localPath: entry.module.manifest.folder,
           status: getModuleStatus(entry.module),
         };
-      },
-      LoadModule: async (
-        moduleId: string,
-        declaration: moduleInterfaceBeta.ModuleDefinition,
-        autostart = false,
-      ) => {
-        const source = toModuleSource(declaration.source);
-        const moduleConfig: ModuleConfig = {
-          config: declaration.config,
-          disabledExports: new Set(declaration.disabledExports ?? []),
-          importOverrides: declaration.connections
-            ? buildModuleOverrides(declaration.connections)
-            : mapImportOverrides(declaration.importOverrides),
-          exportPriority: new Map(
-            Object.entries(
-              readExportPriority(moduleId, declaration.exportPriority ?? {}),
+      }),
+      LoadModule: inCallingRuntime(
+        async (
+          { manager, loadContext, onModulesRead },
+          moduleId: string,
+          declaration: moduleInterfaceBeta.ModuleDefinition,
+          autostart: boolean = false,
+        ) => {
+          const source = toModuleSource(declaration.source);
+          const moduleConfig: ModuleConfig = {
+            config: declaration.config,
+            disabledExports: new Set(declaration.disabledExports ?? []),
+            importOverrides: declaration.connections
+              ? buildModuleOverrides(declaration.connections)
+              : mapImportOverrides(declaration.importOverrides),
+            exportPriority: new Map(
+              Object.entries(
+                readExportPriority(moduleId, declaration.exportPriority ?? {}),
+              ),
             ),
-          ),
-        };
-        return replaceInTurn(manager, moduleId, async () => {
-          const loaderContext = await loadContext();
-          const manifests = await loaderContext.registry.load(
-            loaderContext.projectFolder,
-            loaderContext.cache,
-            {
-              ...source,
-              id: moduleId,
-            },
-          );
+          };
+          return replaceInTurn(manager, moduleId, async () => {
+            const loaderContext = await loadContext();
+            const manifests = await loaderContext.registry.load(
+              loaderContext.projectFolder,
+              loaderContext.cache,
+              {
+                ...source,
+                id: moduleId,
+              },
+            );
 
-          await retireReplacedModules(manager, manifests);
-          await onModulesRead?.(manifests);
+            await retireReplacedModules(manager, manifests);
+            await onModulesRead?.(manifests);
 
-          const created = manager.addModules(
-            manifests.map((manifest) => ({ manifest, config: moduleConfig })),
-          );
-          await activateLoadedModules(manager, created, autostart);
-          return created.map(({ module }) => module.id);
-        });
-      },
-      StartModule: async (moduleId: string) => {
+            const created = manager.addModules(
+              manifests.map((manifest) => ({ manifest, config: moduleConfig })),
+            );
+            await activateLoadedModules(manager, created, autostart);
+            return created.map(({ module }) => module.id);
+          });
+        },
+      ),
+      StartModule: inCallingRuntime(async ({ manager }, moduleId: string) => {
         const entry = manager.getModuleEntry(moduleId);
         if (entry) {
           await manager.startModules([entry]);
         }
-      },
-      StopModule: async (moduleId: string) => {
+      }),
+      StopModule: inCallingRuntime(async ({ manager }, moduleId: string) => {
         await manager.getModule(moduleId)?.stop();
-      },
-      DestroyModule: async (moduleId: string) => {
+      }),
+      DestroyModule: inCallingRuntime(async ({ manager }, moduleId: string) => {
         await manager.getModule(moduleId)?.destroy();
-      },
-      ListModuleDeclarations: async () =>
+      }),
+      ListModuleDeclarations: inCallingRuntime(async ({ loadContext }) =>
         listModuleDeclarations((await loadContext()).projectFolder),
-      SaveModuleDeclaration: async (
-        moduleId: string,
-        changes: ModuleDeclarationChanges,
-      ) =>
-        saveModuleDeclaration(
-          (await loadContext()).projectFolder,
-          moduleId,
-          changes,
-        ),
-      RemoveModuleDeclaration: async (moduleId: string) =>
-        removeModuleDeclaration((await loadContext()).projectFolder, moduleId),
-      ReloadModule: async (moduleId: string) => {
-        await reloadLoadedModuleFromSource(
-          manager,
-          await loadContext(),
-          moduleId,
-        );
-      },
+      ),
+      SaveModuleDeclaration: inCallingRuntime(
+        async (
+          { loadContext },
+          moduleId: string,
+          changes: ModuleDeclarationChanges,
+        ) =>
+          saveModuleDeclaration(
+            (await loadContext()).projectFolder,
+            moduleId,
+            changes,
+          ),
+      ),
+      RemoveModuleDeclaration: inCallingRuntime(
+        async ({ loadContext }, moduleId: string) =>
+          removeModuleDeclaration(
+            (await loadContext()).projectFolder,
+            moduleId,
+          ),
+      ),
+      ReloadModule: inCallingRuntime(
+        async ({ manager, loadContext }, moduleId: string) => {
+          await reloadLoadedModuleFromSource(
+            manager,
+            await loadContext(),
+            moduleId,
+          );
+        },
+      ),
     }),
   );
 }
