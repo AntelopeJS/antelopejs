@@ -6,3 +6,6 @@ pre-commit:
     antelopejs-lint:
       glob: "*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,vue}"
       run: pnpm exec antelopejs-lint-staged {staged_files}
+    antelopejs-docs-length:
+      glob: "*.{md,mdc}"
+      run: pnpm exec antelopejs-check-docs-length {staged_files}

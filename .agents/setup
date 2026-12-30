@@ -21,8 +21,14 @@ fi
 node_bin="$(dirname "$(node -p process.execPath)")"
 shims="$HOME/.local/bin"
 mkdir -p "$shims"
-for t in node npm npx corepack; do ln -sfn "$node_bin/$t" "$shims/$t"; done
+for t in node npm npx; do ln -sfn "$node_bin/$t" "$shims/$t"; done
 export PATH="$shims:$PATH"
+if [[ -x "$node_bin/corepack" ]]; then
+  ln -sfn "$node_bin/corepack" "$shims/corepack"
+else
+  rm -f "$shims/corepack"
+  npm install --global --prefix "$HOME/.local" --no-audit --no-fund corepack@latest
+fi
 pin="$(node -p 'JSON.parse(require("node:fs").readFileSync("package.json", "utf8")).packageManager || "pnpm"')"
 manager="${pin%%@*}"
 corepack enable --install-directory "$shims"
