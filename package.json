@@ -78,7 +78,7 @@
     "@antelopejs/interface-core": "~0.5.8",
     "@clack/prompts": "^1.9.0",
     "@types/proper-lockfile": "^4.1.4",
-    "commander": "^13.1.0",
+    "commander": "^15.0.0",
     "jiti": "^2.6.1",
     "picocolors": "^1.1.1",
     "picomatch": "^4.0.7",
